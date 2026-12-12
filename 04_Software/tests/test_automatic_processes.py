@@ -75,6 +75,7 @@ def test_branch_preview_background_regex_keeps_json_stdin(monkeypatch, system):
     def launch(argv, **kwargs):
         assert kwargs["env"]["GIT_PAGER"] == "cat"
         assert kwargs.get("creationflags", 0) == (0x08000000 if system == "win32" else 0)
+        assert "-I" in argv and "-S" in argv
         assert "input" in kwargs and "stdin" not in kwargs and kwargs["timeout"] == 1
         return SimpleNamespace(returncode=0, stdout="true")
 

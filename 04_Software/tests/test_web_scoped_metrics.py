@@ -620,7 +620,9 @@ def test_usage_selection_boundary(tmp_path):
         client.post("/api/v1/session", json={"username": "admin", "password": "admin"})
         url = "/api/v1/projects/alpha/usage"
         for invalid in ([""], ["../other"], ["job-0", "job-0"], ["x" * 161], [*ids, "extra"]):
-            assert client.get(url, params={"run_id": invalid}).status_code == 422
+            refused = client.get(url, params={"run_id": invalid})
+            assert refused.status_code == 422
+            assert refused.json()["detail"]["code"] == "invalid_request"
         store.journal(ids[-1], "usage", **versioned_usage(ids[-1], 1, tokens_in=7))
         response = client.get(url, params={"run_id": ids})
         assert response.status_code == 200
