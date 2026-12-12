@@ -208,6 +208,9 @@ def test_admission_refuses_storage_loss_between_capacity_scans(tmp_path, monkeyp
 
     monkeypatch.setattr(Path, "read_text", denied_after_valid_scan)
     monkeypatch.setattr("adore.state.time.sleep", lambda _: None)
+    # A previous inventory succeeded. Admission must still read the reservation anew.
+    runs, invalid = engine.store.run_inventory()
+    assert not invalid and [run.run_id for run in runs] == [reserved["run_id"]]
     with pytest.raises(StateError, match="storage unavailable"):
         engine.poll_once(ticket_iid=8, admit_only=True)
     assert len(reads) == 7

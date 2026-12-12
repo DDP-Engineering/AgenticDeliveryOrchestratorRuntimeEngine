@@ -5654,7 +5654,7 @@ def create_app(home: str | Path | None = None,
             not 1 <= len(run_id) <= 32 or len(set(run_id)) != len(run_id)
             or any(not analytics.RUN_ID.fullmatch(key) for key in run_id)
         ):
-            raise _error(422, "invalid_run_id")
+            raise _error(422, "invalid_request")
         return _usage_view(profiles, item, user["role"] == "admin",
                            web, day_from, day_to, executor, model,
                            timezone, granularity, run_ids=run_id)

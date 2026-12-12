@@ -831,7 +831,8 @@ def branch_naming_preview(template: str, rule: str, slug: str, *,
         code = ("import json,re,sys; rule,name=json.load(sys.stdin); "
                 "print(json.dumps(re.match(rule,name) is not None))")
         try:
-            checked = subprocess.run([sys.executable, "-I", "-c", code],
+            # Keep third-party site initialization outside the one-second regex budget.
+            checked = subprocess.run([sys.executable, "-I", "-S", "-c", code],
                                      input=json.dumps([rule, name]), capture_output=True,
                                      text=True, timeout=1,
                                      env=automatic_environment(), **background_process_options())

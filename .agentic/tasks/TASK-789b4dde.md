@@ -3,7 +3,7 @@
 stage: validate
 type: change
 interaction: autopilot
-requirements: REQ-DATA-5a620f4e REQ-REL-3c89dba2 REQ-UX-c65b3022 REQ-NFR-dbbac0b8 REQ-REL-6bc83b64 REQ-FUNC-a5862277
+requirements: REQ-DATA-5a620f4e REQ-REL-3c89dba2 REQ-UX-c65b3022 REQ-NFR-dbbac0b8 REQ-REL-6bc83b64 REQ-FUNC-a5862277 REQ-REL-83b9fc8c REQ-FUNC-84f30174 REQ-PLAT-967d0c80
 parent:
 branch: master
 base: 92f06376f85dff870e2f29d8b040e7b196a0d501
@@ -54,6 +54,9 @@ Proposed behaviors: INFERRED Group displayed IDs by project, validate both ways 
 | Preserve amounts and roles | REQ-DATA-5a620f4e | Reuse existing usage computation |
 | Preserve projection | REQ-REL-3c89dba2 | Retain guarded reconciliation |
 | Keep visible semantics | REQ-UX-c65b3022 | Existing amounts component |
+| Revalidate admission on storage contention | REQ-REL-83b9fc8c | Explicit earlier successful inventory in test |
+| Keep preview bounded | REQ-FUNC-84f30174 | Avoid site initialization at isolated startup |
+| Background launch | REQ-PLAT-967d0c80 | Preserve process options |
 
 
 ## Design
@@ -93,6 +96,11 @@ REQ-REL-3c89dba2 and REQ-DATA-5a620f4e retain reconciliation and amount rules.
 - 2026-12-12 build: red: pytest usage_selection_boundary failed 422 for mixed 32-job batch including a 160-character ID (REQ-REL-6bc83b64).
 - 2026-12-12 build: green: pytest usage_selection_boundary and selected_job_usage pass with measured usage on a 160-character ID plus 31 short IDs, 161 refused. Ruff exit 0. No other review changes.
 - 2026-12-12 build: completed; next validate
+- 2026-12-12 validate: final: strict --run exit 1. 3979 Python passed, 22 skipped. Two timing-sensitive branch previews passed on immediate rerun. Admission test assumed two reads despite a single inventory. Ruff passed. Node identified untranslated invalid_run_id, blocking Chromium. 155 older journal references.
+- 2026-12-12 validate: returned to build - Use existing localized invalid request, verify admission revalidation across separate scans, reduce isolated preview startup overhead
+- 2026-12-12 build: red: admission regression did not reach unavailable storage, scoped invalid selection returned an unlocalized code, isolated previews included site startup. Two targeted branch reruns passed without changes, timeout attribution uncertain.
+- 2026-12-12 build: green: 26 affected Python tests, full Ruff and 196 Node tests passed after validation corrections. One-second isolated preview retained, admission storage denial after first inventory observed, invalid selection uses translated invalid_request.
+- 2026-12-12 build: completed; next validate
 
 ## Rulings
 
@@ -108,4 +116,4 @@ evidence:
 issues:
 spec_compliance: approved
 implementation_quality: approved
-review_round: 2
+review_round: 3
