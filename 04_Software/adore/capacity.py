@@ -10,6 +10,22 @@ from adore.state import StateError
 from adore.util import strict_json_loads
 
 
+def occupied_slots(state, runs: list) -> set[str]:
+    """
+    Mirror admission's working/reserved slots, including owned execution locks.
+    state: Current project StateStore.
+    runs: Validated current runs.
+    Returns: Distinct occupied run identities; parked idle waits do not reserve slots.
+    """
+    return state.execution_slots() | {
+        run.run_id
+        for run in runs
+        if run.lifecycle in ("working", "handoff-pending")
+        or run.lifecycle == "parked-clarification"
+        and run.parked_polls == 0
+    }
+
+
 def initial_start_slots(state, runs: list) -> set[str]:
     """
     Count started execution/cleanup slots, excluding queued reservations.

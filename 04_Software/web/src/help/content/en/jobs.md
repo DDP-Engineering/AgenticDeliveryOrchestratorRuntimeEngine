@@ -49,6 +49,8 @@ Reply with a normal comment on the ticket, then add `agent-answered`. Both are n
 
 ## Approval {#approval}
 
+Checking a waiting job without a change no longer counts as new activity.
+
 Job details refresh separately. If the list fails, a valid detail stays available.
 
 The last allowed launch can finish the job. ADORE passes all new answers to Pi on clarification.

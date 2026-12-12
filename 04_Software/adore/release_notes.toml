@@ -12,6 +12,11 @@ schema = 1
 version = "Unreleased"
 
 [[release.entry]]
+category = "improved"
+topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Joburi" }
+text = { en = "Faster ticket lists and more accurate activity times for waiting jobs.", fr = "Listes de tickets plus rapides et activité plus précise pour les tâches en attente.", de = "Schnellere Ticketlisten und genauere Aktivitätszeiten für wartende Aufträge.", ro = "Liste de tichete mai rapide și ore de activitate mai precise pentru joburile în așteptare." }
+
+[[release.entry]]
 category = "fixed"
 topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Joburi" }
 text = { en = "Follow slow operations and open job details even when the list cannot refresh.", fr = "Suivez les opérations lentes même si la liste ne s’actualise pas.", de = "Langsame Vorgänge bleiben auch bei Listenfehlern sichtbar.", ro = "Urmărește operațiile lente chiar dacă lista nu se actualizează." }

@@ -31,7 +31,7 @@ export type Job = {
 };
 export type JobPage = { items: Job[]; total: number; counts: Record<string, number>; groups: Record<string, number>;
   limit: number; offset: number; complete: true; snapshot: string; snapshot_semantics: "optimistic-source-revision";
-  unreadable_projects?: string[] };
+  unreadable_projects?: string[]; active_items?: unknown[] };
 export class IncompleteJobs extends Error { constructor() { super("incomplete"); } }
 const lifecycleGroup = (value: string) => ["working", "publishing"].includes(value) ? "active" :
   ["parked-clarification", "awaiting-approval", "handoff-pending"].includes(value) ? "waiting" : value === "in-review" ? "review" : "terminal";

@@ -407,9 +407,11 @@ test("overview uses compact attention and active tables without reporting noise"
 
 test("overview surfaces worker faults and withholds corrupt active evidence", async ({ page }) => {
   await page.route("**/api/v1/ready", route => route.fulfill({ status: 503, contentType: "application/json", body: '{"detail":{"code":"worker_unavailable","components":["supervisor"]}}' }));
-  await page.route("**/api/v1/jobs-page?*", route => {
-    if (new URL(route.request().url()).searchParams.get("status_group") === "active") return route.fulfill({ status: 200, contentType: "application/json", body: '{"complete":false}' });
-    return route.continue();
+  await page.route("**/api/v1/jobs-page?*", async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.active_items = null;
+    await route.fulfill({response, json: data});
   });
   await signIn(page);
   await expect(page.getByText("Supervisor · No heartbeat", { exact: true })).toBeVisible();

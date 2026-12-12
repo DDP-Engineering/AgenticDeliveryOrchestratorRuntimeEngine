@@ -49,6 +49,8 @@ Antworten Sie mit einem normalen Kommentar am Ticket und setzen Sie dann `agent-
 
 ## Freigabe {#approval}
 
+Eine Prüfung ohne Änderung zählt nicht als neue Aktivität.
+
 Details werden separat aktualisiert und bleiben bei Listenfehlern verfügbar.
 
 Der letzte erlaubte Start kann den Auftrag abschließen. Pi erhält alle neuen Antworten.

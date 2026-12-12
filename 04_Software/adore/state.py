@@ -701,70 +701,67 @@ class StateStore:
                  enumeration is omitted; unrelated I/O errors still propagate.
         Returns: All loadable runs found under `<root>/runs`.
         """
+        return self.run_inventory()[0]
+
+    def run_inventory(self) -> tuple[list[RunState], list[str]]:
+        """Load readable runs and identify corrupt records in the same pass."""
         runs: list[RunState] = []
-        for entry in self._run_dirs():
-            try:
-                runs.append(self.load(entry.name))
-            except StateStorageError:
-                raise
-            except (StateError, FileNotFoundError):
-                continue
-        return runs
-
-    def latest_run_id(self, base_run_id: str) -> str:
-        """
-        Resolve a ticket's highest readable execution generation.
-        base_run_id: Deterministic ticket identity without a generation suffix.
-        Returns: Latest run ID, or the base identity when no execution exists.
-        Raises StateError: A family member is unsafe, unreadable or corrupt.
-        Note: Retained cancelled executions stay at their original paths.
-        """
-        self.run_dir(base_run_id)
-        ticket = re.search(r"-([1-9][0-9]*)$", base_run_id)
-        if ticket is None:
-            raise StateError("invalid ticket execution family")
-        pattern = re.compile(re.escape(base_run_id) + r"(?:-r([1-9][0-9]{0,8}))?\Z")
-        latest, generation = base_run_id, -1
-        try:
-            entries = list(self.runs_root.iterdir()) if self.runs_root.exists() else []
-            for entry in entries:
-                match = pattern.fullmatch(entry.name)
-                if match is None:
-                    if entry.name.startswith(base_run_id + "-r"):
-                        raise StateError("invalid ticket execution generation")
-                    continue
-                if entry.is_symlink() or not entry.is_dir():
-                    raise StateError("unsafe ticket execution history")
-                run = self.load(entry.name)
-                if run.run_id != entry.name or run.ticket_iid != int(ticket.group(1)):
-                    raise StateError("ticket execution family differs from recorded ticket")
-                current = int(match.group(1) or 0)
-                if current > generation:
-                    latest, generation = entry.name, current
-        except OSError as exc:
-            raise StateStorageError("ticket execution history is unavailable") from exc
-        return latest
-
-    def invalid_runs(self) -> list[str]:
-        """
-        Run-ids whose state exists on disk but fails to load.
-        The fail-closed counterpart of list_runs(): these runs need a
-                 human (or `adore cleanup`); the poller must not touch them.
-                 State removed after enumeration is not corrupt and is omitted;
-                 unrelated I/O errors still propagate.
-        Returns: Sorted run-ids with corrupt state.json.
-        """
         invalid: list[str] = []
         for entry in self._run_dirs():
             try:
-                self.load(entry.name)
+                runs.append(self.load(entry.name))
             except StateStorageError:
                 raise
             except FileNotFoundError:
                 continue
             except StateError:
                 invalid.append(entry.name)
-        return invalid
+        return runs, invalid
+
+    def invalid_runs(self) -> list[str]:
+        """Return corrupt run identities without suppressing storage failures."""
+        return self.run_inventory()[1]
+
+    def latest_run_id(self, base_run_id: str) -> str:
+        """Resolve the latest generation using fresh admission-time evidence."""
+        return self.latest_run_ids([base_run_id])[base_run_id]
+
+    def latest_run_ids(self, bases: list[str]) -> dict[str, str]:
+        """Resolve ticket families from one inventory, rejecting unsafe or malformed siblings."""
+        tickets = {}
+        for base in bases:
+            self.run_dir(base)
+            ticket = re.search(r"-([1-9][0-9]*)$", base)
+            if ticket is None:
+                raise StateError("invalid ticket execution family")
+            tickets[base] = int(ticket.group(1))
+        latest = {base: base for base in tickets}
+        generation = dict.fromkeys(tickets, -1)
+        try:
+            if not tickets or not self.runs_root.exists():
+                return latest
+            for entry in self.runs_root.iterdir():
+                name = entry.name
+                # A repository slug may contain "-r". Validate every matching prefix,
+                # including malformed suffixes such as -r1-r2.
+                families = [name[:m.start()] for m in re.finditer("-r", name)]
+                for base in [name, *families]:
+                    if base not in tickets:
+                        continue
+                    suffix = name[len(base):]
+                    if suffix and not re.fullmatch(r"-r[1-9][0-9]{0,8}", suffix):
+                        raise StateError("invalid ticket execution generation")
+                    if entry.is_symlink() or not entry.is_dir():
+                        raise StateError("unsafe ticket execution history")
+                    run = self.load(name)
+                    if run.run_id != name or run.ticket_iid != tickets[base]:
+                        raise StateError("ticket execution family differs from recorded ticket")
+                    current = int(suffix[2:] or 0)
+                    if current > generation[base]:
+                        latest[base], generation[base] = name, current
+        except OSError as exc:
+            raise StateStorageError("ticket execution history is unavailable") from exc
+        return latest
 
     def delete_run(self, run_id: str) -> None:
         """

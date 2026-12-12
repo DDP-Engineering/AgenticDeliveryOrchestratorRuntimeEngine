@@ -5,9 +5,13 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
-### Fixed
-- Keep ticket results, operation progress and authorized job details usable across slow or failed reads.
+### Changed
 
+- Read ticket families and project capacity in batches and keep idle waits from updating job activity.
+
+### Fixed
+
+- Keep ticket results, operation progress and authorized job details usable across slow or failed reads.
 - Respect the last permitted AEGIS launch and Direct file limits, and pass all new clarification replies to Pi.
 
 ## [0.22.0] - 2026-11-19

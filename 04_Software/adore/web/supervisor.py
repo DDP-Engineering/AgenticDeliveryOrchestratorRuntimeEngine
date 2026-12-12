@@ -16,7 +16,7 @@ import sys
 from threading import Event, Thread
 import time
 
-from adore.capacity import admission_limit
+from adore.capacity import admission_limit, occupied_slots
 from adore.config import load_config, validate_config
 from adore.polling import PollCadence
 from adore.profiles import ProfileError, ProfileStore
@@ -239,13 +239,11 @@ class ProjectWorker:
             if key == "poll":
                 self.next_poll = now + self.cadence.next_delay(config.polling, failed=code != 0)
         self.web.recover_interrupted(project_id=self.project_id, role="run")
-        if state.invalid_runs():
+        runs, invalid = state.run_inventory()
+        if invalid:
             raise StateError("corrupt run state prevents project dispatch")
-        runs = state.list_runs()
         limit = admission_limit(config)
-        occupied = state.execution_slots() | {
-            run.run_id for run in runs if run.lifecycle in ("working", "handoff-pending")
-            or run.lifecycle == "parked-clarification" and run.parked_polls == 0}
+        occupied = occupied_slots(state, runs)
         capacity = len(occupied) < limit
         environment = _environment(self.profiles)
         environment[_OWNER] = json.dumps(asdict(self.owner))

@@ -497,7 +497,9 @@ def redact_text(value: str) -> str:
     return _SECRET.sub(r"\1[REDACTED]", _AUTH.sub(r"\1[REDACTED]", value))
 
 
-def read_jobs(profiles: ProfileStore, items: list[Profile], *, run_id: str | None = None) -> tuple[list[dict], str]:
+def read_jobs(
+    profiles: ProfileStore, items: list[Profile], *, run_id: str | None = None,
+) -> tuple[list[dict], str]:
     """
     Capture authorized evidence for the entire selection or one exact job.
     profiles: Profile home used to resolve default state locations.

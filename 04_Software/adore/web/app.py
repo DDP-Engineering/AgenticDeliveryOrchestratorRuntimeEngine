@@ -36,7 +36,7 @@ from adore import __version__, chatgpt, doctor, metrics
 from adore.aegis import RUN_KINDS
 from adore.branding import EXECUTOR_BASE_IMAGE, EXECUTOR_NAME
 from adore.build_bundle import BuildBundleError, export_build_bundle
-from adore.capacity import admission_limit
+from adore.capacity import admission_limit, occupied_slots
 from adore.cli import _NOT_SECRET_KEYS, _SECRET_KEY_RE, _is_secret_key, _newline, _set_toml_scalar
 from adore.clone_cleanup import project_clone_decision
 from adore.config import (
@@ -159,7 +159,7 @@ from adore.web.repository_source import (
     clone as clone_repository,
 )
 from adore.web.settings_batch import BATCH_KEY, parse_batch
-from adore.web.status import capacity_status, occupied_slots, worker_status
+from adore.web.status import capacity_status, worker_status
 from adore.web.store import WebStore, WebStoreError
 from adore.web.tickets import (
     RunReadError,
@@ -4206,7 +4206,8 @@ def create_app(home: str | Path | None = None,
         except (OSError, ValueError, TypeError, tomllib.TOMLDecodeError) as exc:
             raise _error(503, "config_corrupt") from exc
         state = _store_for(profiles, item)
-        if state.invalid_runs():
+        runs, invalid = state.run_inventory()
+        if invalid:
             raise _error(503, "run_state_corrupt")
         queued, recent = web.project_operation_status(item.project_id, user["id"])
         try:
@@ -4214,7 +4215,7 @@ def create_app(home: str | Path | None = None,
             workers += web.worker_heartbeats(role="supervisor", project_id="")
             workers += web.worker_heartbeats(role="configuration", project_id="")
             result = capacity_status(item.project_id, admission_limit(config), state,
-                                     state.list_runs(), workers, queued,
+                                     runs, workers, queued,
                                      archived=item.archived,
                                      active_limit=config.polling.max_concurrent_runs)
         except StateError as exc:
@@ -5383,9 +5384,16 @@ def create_app(home: str | Path | None = None,
         descending = (order or ("desc" if sort == "activity" else "asc")) == "desc"
         matched = sort_jobs(matched, sort, descending)
         page_limit = len(matched) if limit == "all" else int(limit)
-        visible = [{key: value for key, value in row.items() if key not in {"timeline", "direct"}}
-                   for row in matched[offset:offset + page_limit]]
-        return {"items": visible, "total": len(matched),
+
+        def summary(row: dict) -> dict:
+            return {key: value for key, value in row.items() if key not in {"timeline", "direct"}}
+
+        visible = [summary(row) for row in matched[offset:offset + page_limit]]
+        extra = {}
+        if overview and attention:
+            active = [row for row in searched if row["status_group"] == "active"]
+            extra["active_items"] = [summary(row) for row in sort_jobs(active, sort, descending)]
+        return {"items": visible, "total": len(matched), **extra,
                 "counts": counts, "groups": groups, "limit": page_limit, "offset": offset,
                 "complete": True, "snapshot": revision,
                 "snapshot_semantics": "optimistic-source-revision",

@@ -55,7 +55,8 @@ def _bounded(runner: CommandRunner) -> CommandRunner:
     return bounded
 
 
-def _job(state: StateStore, config: Config, iid: int) -> dict[str, str] | None:
+def _job(state: StateStore, config: Config, iid: int,
+         *, resolved: str | None = None) -> dict[str, str] | None:
     """
     Describe the run ADORE holds for a ticket, if any.
     state: Project state store.
@@ -67,7 +68,8 @@ def _job(state: StateStore, config: Config, iid: int) -> dict[str, str] | None:
     try:
         from hashlib import sha256
 
-        run_id = state.latest_run_id(derive_run_id(config.platform.kind, config.platform.repo, iid))
+        run_id = resolved or state.latest_run_id(
+            derive_run_id(config.platform.kind, config.platform.repo, iid))
         if not state.exists(run_id):
             return None
         run = state.load(run_id)
@@ -117,8 +119,15 @@ def ticket_view(forge: Forge, config: Config, state: StateStore) -> dict[str, An
     except ForgeResponseError as exc:
         raise TicketReadError("malformed issue record") from exc
     rows = []
-    for ticket in tickets[:TICKET_LIMIT]:
-        job = _job(state, config, ticket.iid)
+    visible = tickets[:TICKET_LIMIT]
+    bases = [derive_run_id(config.platform.kind, config.platform.repo, ticket.iid)
+             for ticket in visible]
+    try:
+        latest = state.latest_run_ids(bases)
+    except (OSError, StateError) as exc:
+        raise RunReadError("run state is unreadable") from exc
+    for ticket, base in zip(visible, bases, strict=True):
+        job = _job(state, config, ticket.iid, resolved=latest[base])
         reason = ineligibility(ticket, config, has_run=job is not None)
         preparation = start_preparation(ticket, config, has_run=job is not None)
         blocked_by = (None if preparation is not None

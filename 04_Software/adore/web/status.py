@@ -1,6 +1,6 @@
 """Read-only project capacity and component worker projections."""
 
-from adore.capacity import initial_start_slots
+from adore.capacity import initial_start_slots, occupied_slots
 
 CURRENT_JOB_STATES = (
     "working", "publishing", "parked-clarification", "awaiting-approval",
@@ -36,22 +36,6 @@ def worker_status(rows: list[dict], role: str, project_id: str = "", run_id: str
             else "unknown"
         ),
         "updated_at": max((row["updated_at"] for row in selected), default=None),
-    }
-
-
-def occupied_slots(state, runs: list) -> set[str]:
-    """
-    Mirror admission's working/reserved slots, including owned execution locks.
-    state: Current project StateStore.
-    runs: Validated current runs.
-    Returns: Distinct occupied run identities; parked idle waits do not reserve slots.
-    """
-    return state.execution_slots() | {
-        run.run_id
-        for run in runs
-        if run.lifecycle in ("working", "handoff-pending")
-        or run.lifecycle == "parked-clarification"
-        and run.parked_polls == 0
     }
 
 

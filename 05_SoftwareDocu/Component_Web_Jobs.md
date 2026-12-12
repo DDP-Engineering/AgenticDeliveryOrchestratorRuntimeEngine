@@ -55,6 +55,8 @@ The response contains `items`, matching `total`, `counts`, `groups`, `limit`,
 the authorized, project-filtered, searched population before status-group and
 attention selection. Archived jobs are included and each row carries `project_archived`.
 
+With `overview=true&attention=true`, the result includes `active_items` from the
+same verified population, independent of the attention page offset.
 With `overview=true`, each authorized project is validated independently.
 Projects with `run_state_corrupt` contribute no rows or counts. Their IDs appear
 in `unreadable_projects` when present, and paging applies to the combined verified
@@ -64,7 +66,7 @@ scope for changes during the read. Other errors still fail the request.
 
 `GET /api/v1/jobs/{project_id}/{run_id}` returns
 `{job, complete: true, snapshot}` for the composite identity. Its strict read
-validates the selected project's retained history. An unassigned or absent
+validates the selected job and rechecks its evidence. An unassigned or absent
 project returns 404 `project_not_found`; an absent run returns 404 `run_not_found`.
 Project `/projects/{name}/runs`, `runs-page` and run-detail routes serve the
 project workspace alongside this composite global projection.

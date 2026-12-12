@@ -96,12 +96,14 @@ export function JobWorkspace(props: Props) {
     if (page.offset !== offset) throw new ApiError("unexpected_response");
     let activePage: JobPage | null = null;
     if (compactOverview) {
-      const activeQuery = new URLSearchParams({ overview: "true", limit: "all", offset: "0", status_group: "active" });
-      if (scope) activeQuery.set("project_id", scope);
-      activePage = readJobPage(await request(`/jobs-page?${activeQuery}`, "GET", undefined, undefined, signal), authorized, true);
-      if (activePage.offset !== 0 || activePage.items.length !== activePage.total ||
-        activePage.items.some(row => !["working", "publishing"].includes(row.lifecycle))) throw new ApiError("unexpected_response");
-      if ((page.unreadable_projects ?? []).slice().sort().join() !== (activePage.unreadable_projects ?? []).slice().sort().join()) throw new ApiError("job_snapshot_changed");
+      const active = page.active_items;
+      if (!Array.isArray(active)) throw new IncompleteJobs();
+      activePage = readJobPage({ ...page, items: active, total: page.groups.active,
+        limit: page.groups.active, offset: 0 }, authorized, true);
+      const identities = new Set(page.items.map(row => JSON.stringify([row.project_id, row.run_id])));
+      if (activePage.items.length !== activePage.total || activePage.items.some(row =>
+        !["working", "publishing"].includes(row.lifecycle) ||
+        identities.has(JSON.stringify([row.project_id, row.run_id])))) throw new ApiError("unexpected_response");
     }
     return { page, activePage };
   }, 15000, refresh + reload);
@@ -120,21 +122,31 @@ export function JobWorkspace(props: Props) {
     15000, refresh + reload, false);
   const detailState = readState(detailRead.data, detailRead.failure), detailFailure = detailRead.failure;
   const visibleDetail = detailRead.data;
-  const consumptionProjects = [...new Set([...(visible?.items.map(job => job.project_id) ?? []), ...(visibleDetail ? [visibleDetail.project_id] : [])])].sort().join(",");
+  const consumptionProjects = [...new Set([...(run ? [] : visible?.items.map(job => job.project_id) ?? []), ...(visibleDetail ? [visibleDetail.project_id] : [])])].sort().join(",");
   const consumptionKey = JSON.stringify([consumptionProjects, ids, renderKey, detailKey]);
   const consumption = useSnapshot(compactOverview ? null : consumptionKey, async signal => {
     const lifetime = { from: "", through: "", timezone: "UTC", granularity: "day" } as const;
-    const values = await Promise.all(consumptionProjects.split(",").filter(Boolean).map(async id => {
+    const requested = consumptionProjects.split(",").filter(Boolean);
+    const values = await Promise.allSettled(requested.map(async id => {
       if (!ids.split(",").includes(id)) throw new ApiError("unexpected_response");
       return readConsumption(await request(`/projects/${encodeURIComponent(id)}/usage?timezone=UTC&granularity=day`, "GET", undefined, undefined, signal), id, lifetime, props.admin);
     }));
-    return values.flatMap(value => value.jobs ?? []) as JobConsumption[];
+    const failed: string[] = [];
+    const jobs: JobConsumption[] = [];
+    values.forEach((value, index) => {
+      if (value.status === "rejected") failed.push(requested[index]);
+      else jobs.push(...(value.value.jobs ?? []));
+    });
+    if (failed.length === requested.length && values[0]?.status === "rejected") throw values[0].reason;
+    return { jobs, failed };
   }, 30000, refresh + reload);
   const statisticsText = statisticsCopy[locale];
   const consumptionView = (job: Job, full = false) => {
-    if (!consumption.data) return <><DataFeedback state={consumption.failure ? "error" : "loading"} t={t} />
-      {!!consumption.failure && <button className="ghost" aria-disabled={consumption.reading} onClick={() => void consumption.refresh()}>{copy.refreshConsumption}</button>}</>;
-    const usage = consumption.data.find(row => consumptionIdentity(row) === consumptionIdentity(job));
+    const failed = !!consumption.failure || consumption.data?.failed.includes(job.project_id);
+    if (!consumption.data || consumption.data.failed.includes(job.project_id)) return <>
+      <DataFeedback state={failed ? "error" : "loading"} t={t} />
+      {failed && <button className="ghost" aria-disabled={consumption.reading} onClick={() => void consumption.refresh()}>{copy.refreshConsumption}</button>}</>;
+    const usage = consumption.data.jobs.find(row => consumptionIdentity(row) === consumptionIdentity(job));
     return usage ? <JobAmounts job={usage} locale={locale} admin={props.admin} t={t} compact={!full} /> : <span>{statisticsText.unavailable}</span>;
   };
   const date = (value: string | null) => value ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(value)) : copy.unknown;

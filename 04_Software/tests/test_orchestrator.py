@@ -3925,8 +3925,10 @@ def test_ignore_mode_never_reads_the_pipeline(
     run = _review_run(engine, forge)
     monkeypatch.setattr(orchestrator_module, "AegisClient", _ReviewClient)
 
-    engine._reconcile_review(run, {"revised": 0})
-
+    state = engine.store.run_dir(run.run_id) / "state.json"
+    before = state.read_bytes()
+    engine.poll_once()
+    assert state.read_bytes() == before
     assert asked == []
     assert engine.store.load(run.run_id).lifecycle == "in-review"
 
@@ -5625,6 +5627,10 @@ def test_full_clarification_batch(tmp_path, monkeypatch):
 
     executor.attempts.extend([ask, direct_edit(worktrees)])
     engine.poll_once(ticket_iid=7)
+    state = engine.store.run_dir("github-owner-repo-7") / "state.json"
+    before = state.read_bytes()
+    assert engine.poll_once()["resumed"] == 0
+    assert state.read_bytes() == before
     forge.ticket_comments.update({i: f"answer-{i}" for i in range(200, 221)})
     forge.ticket.labels.append(engine.config.labels.lifecycle.answered)
     assert engine.poll_once()["resumed"] == 1

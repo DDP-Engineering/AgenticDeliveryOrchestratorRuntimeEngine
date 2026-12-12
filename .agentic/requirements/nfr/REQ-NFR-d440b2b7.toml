@@ -1,11 +1,11 @@
 schema = 1
 id = "REQ-NFR-d440b2b7"
 title = "Avoid activity from unchanged waits"
-status = "draft"
+status = "active"
 requirement = "The conductor shall preserve persisted activity on unchanged settled clarification and review polls."
 verification = "Poll a parked run twice and compare saved state before a new answer."
 affected_paths = ["04_Software/adore/orchestrator.py"]
-linked_tests = []
+linked_tests = ["04_Software/tests/test_orchestrator.py::test_full_clarification_batch"]
 spec = ""
 priority = "high"
 rationale = "Keep job outcomes accurate and reads responsive."

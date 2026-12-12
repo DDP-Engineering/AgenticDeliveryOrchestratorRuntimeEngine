@@ -49,6 +49,8 @@ Răspundeți cu un comentariu obișnuit pe tichet, apoi adăugați `agent-answer
 
 ## Aprobare {#approval}
 
+O verificare fără modificări nu mai apare ca activitate nouă.
+
 Detaliile se actualizează separat și rămân disponibile dacă lista nu se încarcă.
 
 Ultima lansare permisă poate încheia lucrarea. Pi primește toate răspunsurile noi la clarificare.
