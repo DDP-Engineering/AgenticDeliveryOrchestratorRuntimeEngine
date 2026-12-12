@@ -40,7 +40,7 @@ environment for that account on the ADORE host.
 
 ## Pi installed on the server
 
-The Windows/Linux **offline** delivery includes Node 22.23.4, Pi 1.5.2, pi-web-access 0.46.0,
+The Windows/Linux **offline** delivery includes Node 22.23.4, Pi 1.10.0, pi-web-access 0.46.0,
 fd and ripgrep. Extract the complete archive; `adore pi verify` checks these
 files offline. `adore pi install` verifies the bundled runtime without downloading
 or copying it into user data. The smaller **online** delivery and source-checkout installations need
