@@ -5,6 +5,10 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- Respect the last permitted AEGIS launch and Direct file limits, and pass all new clarification replies to Pi.
+
 ## [0.22.0] - 2026-11-19
 
 ### Added

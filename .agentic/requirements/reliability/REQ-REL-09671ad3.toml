@@ -1,0 +1,11 @@
+schema = 1
+id = "REQ-REL-09671ad3"
+title = "Accept final permitted AEGIS completion"
+status = "active"
+requirement = "The conductor shall accept a finished AEGIS validation at the launch limit without allowing another launch."
+verification = "Run validation at one remaining launch and compare done with an incomplete stage."
+affected_paths = ["04_Software/adore/orchestrator.py"]
+linked_tests = ["04_Software/tests/test_orchestrator.py::test_last_allowed_validation"]
+spec = ""
+priority = "high"
+rationale = "Keep job outcomes accurate and reads responsive."

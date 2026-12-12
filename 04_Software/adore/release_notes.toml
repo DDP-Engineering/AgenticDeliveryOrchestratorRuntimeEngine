@@ -11,6 +11,11 @@ schema = 1
 [[release]]
 version = "Unreleased"
 
+[[release.entry]]
+category = "fixed"
+topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Joburi" }
+text = { en = "Keep all new replies and enforce limits when handing off completed work.", fr = "Conservez les réponses et appliquez les limites à la remise du travail.", de = "Alle neuen Antworten bleiben erhalten und Limits gelten bei der Übergabe.", ro = "Păstrează toate răspunsurile noi și respectă limitele la predarea lucrării." }
+
 [[release]]
 version = "0.22.0"
 date = "2026-11-19"

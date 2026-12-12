@@ -1,0 +1,11 @@
+schema = 1
+id = "REQ-REL-d7e82e84"
+title = "Serialize visible operation reads"
+status = "draft"
+requirement = "The web client shall allow only one pending status read per tracked operation while polling."
+verification = "Delay responses beyond two ticks and verify completion without overlapping requests."
+affected_paths = ["04_Software/web/src/polling.ts"]
+linked_tests = []
+spec = ""
+priority = "high"
+rationale = "Keep job outcomes accurate and reads responsive."

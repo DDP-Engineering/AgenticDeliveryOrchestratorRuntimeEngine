@@ -5604,3 +5604,49 @@ def test_execution_slot_gives_up_after_bounded_waits(tmp_path: Path) -> None:
     with pytest.raises(LockHeldError), engine._execution_slot(engine._run_id(7)):
         pass
     assert delays == [0.05, 0.1, 0.2, 0.4]
+
+
+def test_last_allowed_validation(tmp_path):
+    engine, forge, _, _, executor = make_engine(tmp_path)
+    engine.config.budgets.max_iterations = 1
+    run = make_run(engine)
+    run.stage = "validate"
+    engine._conduct_task(run, forge.ticket, FakeAegis(sequence("validate", "done")), "")
+    assert engine.store.load(run.run_id).lifecycle == "awaiting-approval"
+    assert len(executor.prompts) == 1
+
+
+def test_full_clarification_batch(tmp_path, monkeypatch):
+    engine, forge, worktrees, _, executor, _ = direct_engine(tmp_path, monkeypatch)
+
+    def ask(root):
+        (root / engine.questions_file).write_text("Which version?")
+        return GateRun(exit_code=1)
+
+    executor.attempts.extend([ask, direct_edit(worktrees)])
+    engine.poll_once(ticket_iid=7)
+    forge.ticket_comments.update({i: f"answer-{i}" for i in range(200, 221)})
+    forge.ticket.labels.append(engine.config.labels.lifecycle.answered)
+    assert engine.poll_once()["resumed"] == 1
+    assert all(f"answer-{i}" in executor.prompts[-1] for i in range(200, 221))
+
+
+@pytest.mark.parametrize("approval", [True, False])
+def test_final_count_budget(tmp_path, monkeypatch, approval):
+    engine, forge, worktrees, _, executor, _ = direct_engine(tmp_path, monkeypatch)
+    engine.config.budgets.max_files_touched = 1
+    engine.config.delivery.require_human_approval = approval
+    executor.attempts.append(direct_edit(worktrees))
+    counts = iter([0, None, None])
+
+    def count(*args):
+        value = next(counts, 2)
+        if value is None:
+            raise IsolationError("temporary read failure")
+        return value
+
+    worktrees.changed_files = count
+    engine.poll_once(ticket_iid=7)
+    saved = engine.store.load("github-owner-repo-7")
+    assert saved.outcome.startswith("BUDGET_EXHAUSTED")
+    assert not saved.approval_comment_id and not forge.opened

@@ -1,0 +1,11 @@
+schema = 1
+id = "REQ-PLAT-a06828f1"
+title = "Generate command keys on local network origins"
+status = "draft"
+requirement = "The client shall generate random UUID v4 command keys using browser cryptography even when randomUUID is unavailable."
+verification = "Disable randomUUID and verify distinct valid keys and refusal without randomness."
+affected_paths = ["04_Software/web/src/polling.ts"]
+linked_tests = []
+spec = ""
+priority = "high"
+rationale = "Keep job outcomes accurate and reads responsive."
