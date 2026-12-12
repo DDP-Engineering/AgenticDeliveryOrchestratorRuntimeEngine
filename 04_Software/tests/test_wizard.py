@@ -37,7 +37,7 @@ def isolated_branch_rule_process(monkeypatch):
     """
     def evaluate(argv, **kwargs):
         """Simulate only the known JSON-in/boolean-out regex boundary."""
-        assert argv[1:3] == ["-I", "-c"]
+        assert argv[1:4] == ["-I", "-S", "-c"]
         assert kwargs["timeout"] == 1 and kwargs["capture_output"]
         rule, name = json.loads(kwargs["input"])
         return subprocess.CompletedProcess(
