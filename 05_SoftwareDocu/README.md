@@ -1,6 +1,6 @@
 # Software component documentation
 
-Current implementation reference: **ADORE 0.22.0** (2026-11-19).
+Current implementation reference: **ADORE 0.22.1** (2026-12-12).
 
 This folder describes the implementation that exists in the checkout. It is the
 entry point for component ownership, data contracts, dependencies and recovery

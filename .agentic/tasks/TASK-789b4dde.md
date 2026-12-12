@@ -15,16 +15,16 @@ end each session with `advance` or `pause`.
 
 ## Done checklist (current stage)
 
-- [ ] diff reviewed against scope, requirements, design, error paths,
+- [x] diff reviewed against scope, requirements, design, error paths,
       portability, security and unrequested work
-- [ ] knowledge pages of changed components current with the reviewed code
-- [ ] project and environment context reconciled with the candidate
-- [ ] requirements re-read: status, prose, verification, paths and links true
-- [ ] manual or inspection verification recorded where applicable
-- [ ] explicit review approved, when enabled
-- [ ] final `check --strict --run` result logged truthfully after the last edit
-- [ ] remaining warnings and pre-existing failures explained
-- [ ] `report` appended
+- [x] knowledge pages of changed components current with the reviewed code
+- [x] project and environment context reconciled with the candidate
+- [x] requirements re-read: status, prose, verification, paths and links true
+- [x] manual or inspection verification recorded where applicable
+- [x] explicit review approved, when enabled
+- [x] final `check --strict --run` result logged truthfully after the last edit
+- [x] remaining warnings and pre-existing failures explained
+- [x] `report` appended
 
 ## Frame
 
@@ -105,19 +105,58 @@ REQ-REL-3c89dba2 and REQ-DATA-5a620f4e retain reconciliation and amount rules.
 - 2026-12-12 validate: returned to build - Align offline wizard and browser fixtures without changing runtime behavior
 - 2026-12-12 build: green: wizard test module 30 passed, corrected test-only regex command. Type check passed. All three targeted Playwright tests passed via local CLI after gracefully closing interrupted fixture. No implementation or help changes.
 - 2026-12-12 build: completed; next validate
+- 2026-12-12 validate: final: python .agentic/aegis.py check --task TASK-789b4dde --strict --run --json exit 1. Python and Ruff passed, Node 196 passed, TypeScript and web build passed. Chromium 362 passed and 2 Settings failures (socket disconnect, wait timeout). Local Playwright CLI test --last-failed exit 0, both passed unchanged. Full advisory check confirmed 155 historical journal-header errors, preserving task history. Warnings cover prior metadata, context size, layout, untracked assets, indirect test links and release-only files. Focused and complete behavior checks cover the implementation. Package unittest discovery exit 0 (9 passed, 2 skipped). set_version.py --check and check_release_notes.py --since 92f06376 exit 0. All 43 slides in five PPTX inspected as ZIP/XML, only version text changed. Four release locales updated. No UI or workflow changes requiring help edits.
 
 ## Rulings
 
 
 ## State
 
-status: working
-reported: validate - in_progress
-next: continue validate
+status: blocked
+reported: validate - blocked
+next: Clarificarea separata a referintelor istorice pentru inchiderea validarii stricte
 must_read: .agentic/tasks/TASK-789b4dde.md, .agentic/steps/5_validate.md
-changed:
-evidence:
-issues:
+changed: Consum filtrat pentru Jobs, versiunea 0.22.1, manuale si 5 prezentari
+evidence: check --strict --run exit 1 / Playwright --last-failed exit 0 (2/2) / set_version.py --check exit 0
+issues: 155 de referinte invalide in jurnale istorice. Doua teste Settings au trecut la reluare.
 spec_compliance: approved
 implementation_quality: approved
 review_round: 4
+
+## Delivery report (2026-12-12)
+
+- stage: validate; type: change; branch: master
+- requirements:
+  - REQ-DATA-5a620f4e - Expose composite job lifetime and period consumption
+  - REQ-REL-3c89dba2 - Preserve concurrent consumption snapshots
+  - REQ-UX-c65b3022 - Present composite job lifetime consumption
+  - REQ-NFR-dbbac0b8 - Scope consumption to visible job identities
+  - REQ-REL-6bc83b64 - Refuse invalid usage selections
+  - REQ-FUNC-a5862277 - Request only current page or detail usage
+  - REQ-REL-83b9fc8c - Bound transient run-state sharing contention without losing valid evidence
+  - REQ-FUNC-84f30174 - Shared bounded branch naming preview and validation
+  - REQ-PLAT-967d0c80 - Launch automated Windows console processes without visible windows
+- deviations: none recorded
+- explicit review: enabled; spec_compliance=approved; implementation_quality=approved; review_round=4
+- diff vs task base 92f0637: 53 file(s) changed, 1564 line(s) added; 5 file(s) not content-scanned
+- checks: errors=155 warnings=50 notes=14
+- checklist: 0/9 done; open: diff reviewed against scope, requirements, design, error paths, portability, security and unrequested work; knowledge pages of changed components current with the reviewed code; project and environment context reconciled with the candidate; requirements re-read: status, prose, verification, paths and links true; manual or inspection verification recorded where applicable; explicit review approved, when enabled; final `check --strict --run` result logged truthfully after the last edit; remaining warnings and pre-existing failures explained; `report` appended
+
+## Delivery report (2026-12-12)
+
+- stage: validate; type: change; branch: master
+- requirements:
+  - REQ-DATA-5a620f4e - Expose composite job lifetime and period consumption
+  - REQ-REL-3c89dba2 - Preserve concurrent consumption snapshots
+  - REQ-UX-c65b3022 - Present composite job lifetime consumption
+  - REQ-NFR-dbbac0b8 - Scope consumption to visible job identities
+  - REQ-REL-6bc83b64 - Refuse invalid usage selections
+  - REQ-FUNC-a5862277 - Request only current page or detail usage
+  - REQ-REL-83b9fc8c - Bound transient run-state sharing contention without losing valid evidence
+  - REQ-FUNC-84f30174 - Shared bounded branch naming preview and validation
+  - REQ-PLAT-967d0c80 - Launch automated Windows console processes without visible windows
+- deviations: none recorded
+- explicit review: enabled; spec_compliance=approved; implementation_quality=approved; review_round=4
+- diff vs task base 92f0637: 53 file(s) changed, 1583 line(s) added; 5 file(s) not content-scanned
+- checks: errors=155 warnings=50 notes=14
+- checklist: 9/9 done

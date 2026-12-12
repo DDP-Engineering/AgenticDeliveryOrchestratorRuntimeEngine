@@ -11,6 +11,10 @@ schema = 1
 [[release]]
 version = "Unreleased"
 
+[[release]]
+version = "0.22.1"
+date = "2026-12-12"
+
 [[release.entry]]
 category = "improved"
 topic = { en = "Consumption", fr = "Consommation", de = "Verbrauch", ro = "Consum" }

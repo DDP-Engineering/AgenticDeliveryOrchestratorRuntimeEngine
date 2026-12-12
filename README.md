@@ -13,7 +13,7 @@ a draft or ready MR/PR according to `delivery.draft` and never merges.
 
 [![Watch the ADORE product walkthrough (8:39, English captions)](09_Others/Promo/ADORE-Walkthrough-thumbnail.png)](09_Others/Promo/ADORE-Walkthrough.md)
 
-Current release: **ADORE 0.22.0**.
+Current release: **ADORE 0.22.1**.
 
 ## How it works
 

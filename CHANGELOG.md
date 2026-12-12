@@ -5,6 +5,8 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-12
+
 ### Changed
 
 - Limit consumption reads to the jobs on the current page or the open job.
