@@ -144,7 +144,9 @@ refs refuse publication; target branches are never progress-pushed.
 
 Settled clarification waits and unchanged review observations do not rewrite activity.
 The last allowed launch may finish validation. Revalidation requires another available launch.
-Direct checks the final recorded file count against the budget before handoff.
+File measurement retries only Git reads under the infrastructure limit. An unavailable
+or invalid count blocks work. Direct records completed implementation before measuring
+and reuses the final post-integration count for both the budget and handoff evidence.
 Clarification forwards all new human replies. The latest 20 limit applies only to review history.
 
 Direct success requires product changes and no blocking questions. The conductor

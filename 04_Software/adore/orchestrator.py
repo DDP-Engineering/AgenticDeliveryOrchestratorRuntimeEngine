@@ -1670,14 +1670,14 @@ class Orchestrator:
                             + run.validation_evidence["summary"],
                         )
                         return
-                    budget = self._budget_exceeded(run, include_launch=False)
-                    if budget:
-                        self._fail_immediately(run, "BUDGET_EXHAUSTED", budget)
-                        return
                     run.validation_evidence["implementation"] = "completed"
                     # Persist completion and its recovery stage in one state write:
                     # Retry must not spend another launch after durable success.
                     self._successful_transition(run, "build", "validate")
+                    budget = self._budget_exceeded(run, include_launch=False)
+                    if budget:
+                        self._fail_immediately(run, "BUDGET_EXHAUSTED", budget)
+                        return
                 self._checkpoint(run, "ADORE direct implementation")
                 if not self._integrate_target(run):
                     if run.lifecycle != "working":
@@ -1687,19 +1687,12 @@ class Orchestrator:
                     self.store.save(run)
                     failure_context = self.prompts.render("recovery/integration-conflict.md")
                     continue
-                budget = self._budget_exceeded(run, include_launch=False)
+                changed = self._file_count(run, final=True)
+                budget = self._budget_exceeded(run, include_launch=False, measured=changed)
                 if budget:
                     self._fail_immediately(run, "BUDGET_EXHAUSTED", budget)
                     return
                 try:
-                    changed = self.worktrees.changed_files(run.run_id, run.base_ref)
-                    if type(changed) is not int or changed < 0:
-                        raise IsolationError("invalid changed-file count")
-                    limit = self.config.budgets.max_files_touched
-                    if changed > limit:
-                        self._fail_immediately(run, "BUDGET_EXHAUSTED",
-                                               f"file budget exceeded ({changed}/{limit})")
-                        return
                     run.candidate_fingerprint = self.worktrees.candidate_fingerprint(
                         run.run_id, run.base_ref,
                     )
@@ -4235,7 +4228,23 @@ class Orchestrator:
                                f"iteration budget reached ({run.iterations}/{limit})")
         return False
 
-    def _budget_exceeded(self, run: RunState, *, include_launch: bool = True) -> str:
+    def _file_count(self, run: RunState, *, final: bool = False) -> int:
+        """Retry only Git reads. An unresolved integration permits repair, never handoff."""
+        def measure() -> int:
+            if not final and self.worktrees.merge_in_progress(run.run_id):
+                return 0
+            return self.worktrees.changed_files(run.run_id, run.base_ref)
+
+        try:
+            count = self._transient(run, "changed-files", measure)
+        except IsolationError as exc:
+            raise ExecutionRecoveryError(f"file measurement failed: {exc}") from exc
+        if type(count) is not int or count < 0:
+            raise ExecutionRecoveryError("invalid changed-file count")
+        return count
+
+    def _budget_exceeded(self, run: RunState, *, include_launch: bool = True,
+                         measured: int | None = None) -> str:
         """Return an exhausted budget; completion does not authorize another launch."""
         budgets = self.config.budgets
         if include_launch and run.iterations >= budgets.max_iterations:
@@ -4246,14 +4255,10 @@ class Orchestrator:
             cost_spent = self._cost_spent(run)
             if cost_spent >= budgets.max_cost_usd:
                 return f"cost budget reached (${cost_spent:.2f})"
-        if run.base_ref and self.worktrees.exists(run.run_id):
-            try:
-                if not self.worktrees.merge_in_progress(run.run_id):
-                    touched = self.worktrees.changed_files(run.run_id, run.base_ref)
-                    if touched > budgets.max_files_touched:
-                        return f"file budget exceeded ({touched}/{budgets.max_files_touched})"
-            except IsolationError:
-                pass
+        if measured is None and run.base_ref and self.worktrees.exists(run.run_id):
+            measured = self._file_count(run, final=run.stage == "done")
+        if measured is not None and measured > budgets.max_files_touched:
+            return f"file budget exceeded ({measured}/{budgets.max_files_touched})"
         return ""
 
     def _ticket_from_snapshot(self, run: RunState) -> Ticket:

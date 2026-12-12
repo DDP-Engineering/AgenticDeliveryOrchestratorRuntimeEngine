@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-NFR-6d6bd8b1"
+
+title = "Avoid discarded job timelines"
+
+status = "draft"
+
+requirement = "When serving job collections the backend shall omit timeline construction while retaining journal validation."
+
+verification = "Read summaries and detail then corrupt a stage and check summary refusal."
+
+affected_paths = ["04_Software/adore/web/jobs.py", "04_Software/adore/web/app.py"]
+
+linked_tests = ["04_Software/tests/test_web_jobs.py::test_summary_journal_validation"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-12
+updated = 2026-12-12

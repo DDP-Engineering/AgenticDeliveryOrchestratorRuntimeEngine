@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-NFR-71afeb08"
+
+title = "Bound idle run inventory scans"
+
+status = "draft"
+
+requirement = "While idle the project worker shall reuse a scan-free interval of at most two seconds with immediate revalidation for queued commands and due work."
+
+verification = "Tick a paused worker under a fake clock and verify scan counts and immediate command handling."
+
+affected_paths = ["04_Software/adore/web/supervisor.py"]
+
+linked_tests = ["04_Software/tests/test_web_supervisor.py::test_idle_inventory"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-12
+updated = 2026-12-12
