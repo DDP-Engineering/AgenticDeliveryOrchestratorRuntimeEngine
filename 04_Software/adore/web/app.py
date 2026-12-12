@@ -5385,14 +5385,11 @@ def create_app(home: str | Path | None = None,
         matched = sort_jobs(matched, sort, descending)
         page_limit = len(matched) if limit == "all" else int(limit)
 
-        def summary(row: dict) -> dict:
-            return {key: value for key, value in row.items() if key not in {"timeline", "direct"}}
-
-        visible = [summary(row) for row in matched[offset:offset + page_limit]]
+        visible = matched[offset:offset + page_limit]
         extra = {}
         if overview and attention:
             active = [row for row in searched if row["status_group"] == "active"]
-            extra["active_items"] = [summary(row) for row in sort_jobs(active, sort, descending)]
+            extra["active_items"] = sort_jobs(active, sort, descending)
         return {"items": visible, "total": len(matched), **extra,
                 "counts": counts, "groups": groups, "limit": page_limit, "offset": offset,
                 "complete": True, "snapshot": revision,

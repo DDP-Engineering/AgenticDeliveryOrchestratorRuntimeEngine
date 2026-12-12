@@ -135,7 +135,9 @@ The projection exposes agent attempts without independent command/result/output
 verification panels; repository checks belong to the agent.
 
 `_direct_evidence` consumes the same captured run/events as `_view`, before filters,
-counts or paging. `jobs_page` strips `direct` along with timeline from list rows.
+counts or paging. Collection readers validate events in a single pass, retaining the last parked
+event and activity, plus restart links. Only exact job detail builds a timeline
+and Direct attempt object. Both reads still verify the complete source snapshot.
 AEGIS details omit `direct`. Direct execution stages are build/validate/done.
 The failed `publishing` recovery pointer is also readable, and a `reset` event may
 record `publishing` even after Retry has completed. Other events cannot introduce
