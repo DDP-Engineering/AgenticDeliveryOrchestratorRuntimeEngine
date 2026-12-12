@@ -745,7 +745,7 @@ class WebStore:
         if (not isinstance(project_id, str)
                 or not re.fullmatch(r"[0-9a-f]{32}", project_id)
                 or not isinstance(run_id, str)
-                or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", run_id)):
+                or not re.fullmatch(r"[A-Za-z0-9._-]{1,160}", run_id)):
             raise WebStoreError("invalid usage identity")
         try:
             encoded_journal = json.dumps(

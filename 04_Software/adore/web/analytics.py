@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from adore import metrics
 from adore.state import RunState, StateError, StateStore
 
+RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 TERMINAL = {
     "done": {"done"},
     "failed": {"failed", "immediate-failure", "stage-failed", "notification-blocked"},
@@ -236,8 +237,7 @@ def read_sources(store: StateStore, *,
     Returns: Run and validated journal pairs in stable order.
     Raises AnalyticsError: Unsupported schema, corrupt/unreadable or linked source.
     """
-    if run_id is not None and (not isinstance(run_id, str)
-            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", run_id)):
+    if run_id is not None and (not isinstance(run_id, str) or not RUN_ID.fullmatch(run_id)):
         raise AnalyticsError("run_state_corrupt")
     root = store.runs_root
     if not root.exists():
@@ -253,7 +253,7 @@ def read_sources(store: StateStore, *,
             if (
                 not entry.is_dir()
                 or entry.is_symlink()
-                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", entry.name)
+                or not RUN_ID.fullmatch(entry.name)
             ):
                 raise AnalyticsError("run_state_corrupt")
             state_path = entry / "state.json"

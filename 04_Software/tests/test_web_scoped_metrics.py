@@ -613,13 +613,17 @@ def test_usage_selection_boundary(tmp_path):
     profiles = ProfileStore(tmp_path / "home")
     profile = profiles.create("alpha", store_root=str(tmp_path / "state"))
     store = StateStore(profile.store_root)
-    ids = [f"job-{i}" for i in range(32)]
+    ids = [f"job-{i}" for i in range(31)] + ["x" * 160]
     for index, key in enumerate(ids, 1):
         store.save(RunState(run_id=key, ticket_iid=index, execution=execution_record()))
     with TestClient(create_app(profiles.home)) as client:
         client.post("/api/v1/session", json={"username": "admin", "password": "admin"})
         url = "/api/v1/projects/alpha/usage"
-        for invalid in ([""], ["../other"], ["job-0", "job-0"], ["x" * 129], [*ids, "extra"]):
+        for invalid in ([""], ["../other"], ["job-0", "job-0"], ["x" * 161], [*ids, "extra"]):
             assert client.get(url, params={"run_id": invalid}).status_code == 422
-        assert len(client.get(url, params={"run_id": ids}).json()["jobs"]) == 32
+        store.journal(ids[-1], "usage", **versioned_usage(ids[-1], 1, tokens_in=7))
+        response = client.get(url, params={"run_id": ids})
+        assert response.status_code == 200
+        assert {job["run_id"] for job in response.json()["jobs"]} == set(ids)
+        assert response.json()["lifetime"]["tokens_in"] == 7
         assert client.get(url, params={"run_id": ["job-0", "missing"]}).status_code == 503

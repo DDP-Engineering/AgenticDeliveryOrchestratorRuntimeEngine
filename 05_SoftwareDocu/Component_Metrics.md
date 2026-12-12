@@ -114,7 +114,8 @@ initialize nor migrate runtime data.
 CSV includes scope/project provenance, empty unavailable cells and spreadsheet
 escaping; `X-ADORE-Scope`/`X-ADORE-Coverage` describe empty exports too.
 Project `GET /api/v1/projects/{name}/usage` accepts repeated `run_id` for one
-to 32 distinct retained jobs. Invalid identifiers, duplicates and larger batches
+to 32 distinct retained jobs with IDs up to 160 characters, matching Jobs.
+Invalid identifiers, duplicates and larger batches
 return 422. Exact reads validate and reconcile only the selected journals and
 load matching rows from the configured summary database. Missing or corrupt
 selected evidence fails the batch. Omitting the selection keeps full project

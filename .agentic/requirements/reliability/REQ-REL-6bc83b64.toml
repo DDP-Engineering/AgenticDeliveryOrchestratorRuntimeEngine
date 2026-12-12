@@ -8,9 +8,9 @@ status = "active"
 
 requirement = "When a project usage selection contains a malformed, repeated or excess identifier, the API shall reject the selection before reading job evidence."
 
-verification = "Submit empty, unsafe, duplicate and 33-entry selections and check 422, with 32 accepted."
+verification = "Submit empty, unsafe, duplicate and 33-entry selections and check 422, with 32 accepted including a 160-character ID and 161 characters refused."
 
-affected_paths = ["04_Software/adore/web/app.py"]
+affected_paths = ["04_Software/adore/web/app.py", "04_Software/adore/web/analytics.py", "04_Software/adore/web/store.py"]
 
 linked_tests = ["04_Software/tests/test_web_scoped_metrics.py::test_usage_selection_boundary"]
 

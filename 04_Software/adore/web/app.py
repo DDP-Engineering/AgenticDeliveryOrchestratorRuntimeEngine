@@ -5652,7 +5652,7 @@ def create_app(home: str | Path | None = None,
         item = project(name, user)
         if run_id is not None and (
             not 1 <= len(run_id) <= 32 or len(set(run_id)) != len(run_id)
-            or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", key) for key in run_id)
+            or any(not analytics.RUN_ID.fullmatch(key) for key in run_id)
         ):
             raise _error(422, "invalid_run_id")
         return _usage_view(profiles, item, user["role"] == "admin",
