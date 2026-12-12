@@ -101,6 +101,10 @@ REQ-REL-3c89dba2 and REQ-DATA-5a620f4e retain reconciliation and amount rules.
 - 2026-12-12 build: red: admission regression did not reach unavailable storage, scoped invalid selection returned an unlocalized code, isolated previews included site startup. Two targeted branch reruns passed without changes, timeout attribution uncertain.
 - 2026-12-12 build: green: 26 affected Python tests, full Ruff and 196 Node tests passed after validation corrections. One-second isolated preview retained, admission storage denial after first inventory observed, invalid selection uses translated invalid_request.
 - 2026-12-12 build: completed; next validate
+- 2026-12-12 validate: final: strict --run exit 1. Python 3961 passed, 22 skipped, 21 rejected -S in one wizard fake. Ruff and Node 196 passed. Chromium 362 passed, 2 failed. Trace showed second fast-forward before first request finished. Statistics fixture emitted only one job for a complete selection. 155 historical journal errors.
+- 2026-12-12 validate: returned to build - Align offline wizard and browser fixtures without changing runtime behavior
+- 2026-12-12 build: green: wizard test module 30 passed, corrected test-only regex command. Type check passed. All three targeted Playwright tests passed via local CLI after gracefully closing interrupted fixture. No implementation or help changes.
+- 2026-12-12 build: completed; next validate
 
 ## Rulings
 
@@ -116,4 +120,4 @@ evidence:
 issues:
 spec_compliance: approved
 implementation_quality: approved
-review_round: 3
+review_round: 4

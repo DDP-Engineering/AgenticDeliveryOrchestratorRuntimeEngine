@@ -947,15 +947,23 @@ test("overview background poll stays visible while pending and fails closed", as
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   let requests = 0;
-  await page.route("**/api/v1/jobs-page?*", async route => { requests++; await pending; await route.continue(); });
+  await page.route("**/api/v1/jobs-page?*", async route => {
+    requests++;
+    if (requests > 1) return route.fulfill({ json: { complete: false } });
+    const response = await route.fetch();
+    const data = await response.json();
+    data.items[0].ticket_title = "Refreshed ticket";
+    await pending;
+    await route.fulfill({ response, json: data });
+  });
   await page.clock.fastForward(15000);
   await expect.poll(() => requests).toBeGreaterThan(0);
   try {
     await expect(table).toBeVisible();
     await expect(page.getByText("Loading data…", { exact: true })).toHaveCount(0);
   } finally { release(); }
-  await page.unrouteAll({ behavior: "wait" });
-  await page.route("**/api/v1/jobs-page?*", route => route.fulfill({ status: 200, contentType: "application/json", body: '{"complete":false}' }));
+  // Advance the clock only after the previous single-flight read reached the table.
+  await expect(table).toContainText("Refreshed ticket");
   await page.clock.fastForward(15000);
   await expect(page.getByRole("heading", { name: "Incomplete job response", exact: true })).toBeVisible();
   await expect(page.locator(".overview-jobs-table")).toHaveCount(0);

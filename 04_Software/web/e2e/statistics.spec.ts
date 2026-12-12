@@ -313,7 +313,12 @@ test("known zero, partial coverage, job duration and trend table bars work in fo
 test("job list and direct detail show lifetime consumption without same-run collisions", async ({ page }) => {
   await signIn(page);
   await page.route("**/api/v1/projects/*/usage?*", async route => {
-    const value = await (await route.fetch()).json(); const id = value.scope.project_ids[0]; value.jobs = [consumption(id, id.startsWith("a") ? 0 : 7)]; await route.fulfill({ json: value });
+    const value = await (await route.fetch()).json();
+    const id = value.scope.project_ids[0];
+    // Preserve the full selection so the response cannot omit a displayed job.
+    value.jobs = value.jobs.map((job: { run_id: string }) =>
+      job.run_id === "ux-working" ? consumption(id, id.startsWith("a") ? 0 : 7) : job);
+    await route.fulfill({ json: value });
   });
   const alpha = (await (await page.request.get("/api/v1/projects")).json()).find((item: any) => item.name === "alpha").id;
   await page.goto("/jobs?view=jobs");
