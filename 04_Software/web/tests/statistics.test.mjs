@@ -60,3 +60,13 @@ test("consumption preserves reported versus estimated and rejects missing or cor
   delete value.jobs[0].lifetime.tokens_out;
   assert.throws(() => readConsumption(value, "alpha", selection, true));
 });
+
+test("selected consumption requires exactly the requested job identities", () => {
+  const value = { scope: scope(), totals: amounts(0, 0), lifetime: amounts(7, 5), unallocated: amounts(), jobs: [job()], daily: [], coverage: {} };
+  assert.deepEqual(readConsumption(value, "alpha", selection, false, ["same-run"]).jobs, [job()]);
+  for (const ids of [["other"], ["same-run", "missing"]]) {
+    assert.throws(() => readConsumption(value, "alpha", selection, false, ids), RangeError);
+  }
+  value.jobs.push({ ...job(), run_id: "extra" });
+  assert.throws(() => readConsumption(value, "alpha", selection, false, ["same-run"]), RangeError);
+});

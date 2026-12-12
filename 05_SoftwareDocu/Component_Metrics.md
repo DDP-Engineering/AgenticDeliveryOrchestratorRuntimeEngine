@@ -113,6 +113,14 @@ Invalid scope/identity filters return 422. Analytical summary reads neither
 initialize nor migrate runtime data.
 CSV includes scope/project provenance, empty unavailable cells and spreadsheet
 escaping; `X-ADORE-Scope`/`X-ADORE-Coverage` describe empty exports too.
+Project `GET /api/v1/projects/{name}/usage` accepts repeated `run_id` for one
+to 32 distinct retained jobs. Invalid identifiers, duplicates and larger batches
+return 422. Exact reads validate and reconcile only the selected journals and
+load matching rows from the configured summary database. Missing or corrupt
+selected evidence fails the batch. Omitting the selection keeps full project
+reporting, including historical summary-only runs. The same role checks and
+amount semantics apply to both paths.
+
 Project `/api/v1/projects/{name}/jobs-usage.csv` and Admin global
 `/api/v1/jobs-usage.csv` share usage date/timezone/group/executor/model filters.
 

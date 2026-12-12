@@ -564,3 +564,62 @@ def test_empty_global_csv_still_describes_requested_scope(tmp_path):
             scope = json.loads(response.headers["X-ADORE-Scope"])[0]
             assert scope["project_ids"] == []
             assert scope["interval_seconds"] == 25 * 3600
+
+
+def test_selected_job_usage(tmp_path):
+    """A retained job uses its own journal and configured summary, even beside broken history."""
+    profiles = ProfileStore(tmp_path / "home")
+    profile = profiles.create("alpha", store_root=str(tmp_path / "runs"))
+    profiles.create("beta", store_root=str(tmp_path / "other"))
+    store = StateStore(profile.store_root)
+    database = tmp_path / "configured.db"
+    profiles.config_path("alpha").write_text('[metrics]\ndb_path = ' + json.dumps(str(database)))
+    for index, key in enumerate(("known", "fallback", "off-page"), 1):
+        store.save(RunState(run_id=key, ticket_iid=index, execution=execution_record()))
+    store.journal("known", "usage", **versioned_usage(
+        "known", 1, tokens_in=12, tokens_out=0, cost_usd=1, cost_reported=True))
+    for key in ("fallback", "off-page"):
+        metrics.record_summary(database, metrics.RunSummary(run_id=key, tokens_in=9))
+    app = create_app(profiles.home)
+    dev = app.state.web_store.create_user("dev", "longer-password", "developer")
+    app.state.web_store.set_memberships(dev["id"], ["alpha"])
+    url = f"/api/v1/projects/{profile.project_id}/usage"
+    selected = {"run_id": ["known", "fallback"]}
+    with TestClient(app) as client:
+        client.post("/api/v1/session", json={"username": "admin", "password": "admin"})
+        full = client.get(url).json()
+        expected = {row["run_id"]: row for row in full["jobs"] if row["run_id"] != "off-page"}
+        assert len(full["jobs"]) == 3 and expected["fallback"]["source"] == "summary"
+        (store.run_dir("off-page") / "journal.jsonl").write_text("broken")
+        response = client.get(url, params=selected)
+        assert response.status_code == 200
+        assert {row["run_id"]: row for row in response.json()["jobs"]} == expected
+        assert response.json()["lifetime"]["tokens_in"] == 21
+        assert client.get(url).status_code == 503
+        assert client.get(url, params={"run_id": "off-page"}).status_code == 503
+        (store.run_dir("off-page") / "journal.jsonl").write_text("")
+        with sqlite3.connect(database) as db:
+            db.execute("UPDATE run_summaries SET tokens_in = -1 WHERE run_id = 'off-page'")
+        assert client.get(url).status_code == 503
+        client.post("/api/v1/session", json={"username": "dev", "password": "longer-password"})
+        response = client.get(url, params=selected)
+        assert response.status_code == 200 and "cost" not in response.text
+        assert "off-page" not in response.text
+        assert client.get("/api/v1/projects/beta/usage", params=selected).status_code == 404
+
+
+def test_usage_selection_boundary(tmp_path):
+    """Reject an invalid batch as a whole instead of falling back to project history."""
+    profiles = ProfileStore(tmp_path / "home")
+    profile = profiles.create("alpha", store_root=str(tmp_path / "state"))
+    store = StateStore(profile.store_root)
+    ids = [f"job-{i}" for i in range(32)]
+    for index, key in enumerate(ids, 1):
+        store.save(RunState(run_id=key, ticket_iid=index, execution=execution_record()))
+    with TestClient(create_app(profiles.home)) as client:
+        client.post("/api/v1/session", json={"username": "admin", "password": "admin"})
+        url = "/api/v1/projects/alpha/usage"
+        for invalid in ([""], ["../other"], ["job-0", "job-0"], ["x" * 129], [*ids, "extra"]):
+            assert client.get(url, params={"run_id": invalid}).status_code == 422
+        assert len(client.get(url, params={"run_id": ids}).json()["jobs"]) == 32
+        assert client.get(url, params={"run_id": ["job-0", "missing"]}).status_code == 503

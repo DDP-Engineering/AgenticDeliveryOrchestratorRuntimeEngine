@@ -36,7 +36,7 @@ function amounts(value: unknown) {
   for (const key of ["tokens_in", "tokens_out", "cache_read_tokens", "cache_write_tokens"]) tokens(row[key]);
   for (const key of ["reported_cost_usd", "estimated_cost_usd"]) if (key in row) amount(row[key]);
 }
-function jobs(value: unknown, project: string) {
+function jobs(value: unknown, project: string, requested?: readonly string[]) {
   if (!Array.isArray(value)) invalid();
   const seen = new Set<string>();
   for (const item of value as unknown[]) {
@@ -50,6 +50,7 @@ function jobs(value: unknown, project: string) {
       if (count(coverage[key]) !== object(row[source]).events) invalid();
     }
   }
+  if (requested && (seen.size !== requested.length || requested.some(id => !seen.has(id)))) invalid();
 }
 
 /** Validate the explicit analytical contract before making it visible. */
@@ -93,9 +94,10 @@ export function readStatistics(value: unknown, project: string, selection: Repor
 }
 
 /** Project usage has the same canonical scope and composite identity contract. */
-export function readConsumption(value: unknown, project: string, selection: ReportingSelection, admin: boolean): Usage {
+export function readConsumption(value: unknown, project: string, selection: ReportingSelection,
+  admin: boolean, requested?: readonly string[]): Usage {
   const row = object(value);
-  scope(row.scope, project, selection); financial(row, admin); jobs(row.jobs, project);
+  scope(row.scope, project, selection); financial(row, admin); jobs(row.jobs, project, requested);
   for (const key of ["totals", "lifetime", "unallocated"]) amounts(row[key]);
   for (const value of Object.values(object(row.coverage))) count(value);
   if (!Array.isArray(row.daily)) invalid();

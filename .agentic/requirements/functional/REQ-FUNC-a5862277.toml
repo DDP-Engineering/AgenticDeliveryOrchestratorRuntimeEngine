@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-a5862277"
+
+title = "Request only current page or detail usage"
+
+status = "active"
+
+requirement = "When Jobs displays a list or detail, the client shall load consumption only for those composite identities in project batches of up to 32."
+
+verification = "Compare GET selections to displayed identities, including detail and mismatched responses."
+
+affected_paths = ["04_Software/web/src/JobWorkspace.tsx", "04_Software/web/src/statistics.ts"]
+
+linked_tests = ["04_Software/web/e2e/jobs.spec.ts","04_Software/web/tests/statistics.test.mjs"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-12
+updated = 2026-12-12

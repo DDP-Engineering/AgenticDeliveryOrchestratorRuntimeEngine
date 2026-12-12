@@ -2742,10 +2742,11 @@ def _check_reporting_scope(day_from, day_to, timezone, granularity, executor=Non
         raise _error(exc.status, exc.code) from exc
 
 
-def _analytics_sources(profiles, profile, web, admin):
+def _analytics_sources(profiles, profile, web, admin, run_ids: list[str] | None = None):
     """Strictly inspect authorized evidence and preserve projection cursors."""
     store = _store_for(profiles, profile)
-    sources = analytics.read_sources(store)
+    sources = (analytics.read_sources(store) if run_ids is None else
+               [source for key in run_ids for source in analytics.read_sources(store, run_id=key)])
     try:
         prices = web.list_prices(profile.name) if admin else []
     except WebStoreError as exc:
@@ -2764,13 +2765,14 @@ def _usage_view(profiles: ProfileStore, profile, admin: bool, web: WebStore,
                 day_from: date | None, day_to: date | None,
                 executor: str | None, model: str | None,
                 timezone: str = "UTC",
-                granularity: Literal["day", "week", "month"] = "day") -> dict:
+                granularity: Literal["day", "week", "month"] = "day",
+                *, run_ids: list[str] | None = None) -> dict:
     """Return shared scoped, nullable consumption with composite jobs."""
     try:
         scope = analytics.Scope.create(day_from, day_to, timezone, granularity)
         analytics.usage_report([], "", scope, [], False, executor, model)
-        store, sources, prices = _analytics_sources(profiles, profile, web, admin)
-        summaries = _configured_summaries(profiles, profile, store)
+        store, sources, prices = _analytics_sources(profiles, profile, web, admin, run_ids)
+        summaries = _configured_summaries(profiles, profile, store, run_ids)
         result = analytics.usage_report(sources, profile.project_id, scope, prices,
                                         admin, executor, model, summaries)
     except metrics.MetricsError as exc:
@@ -2847,13 +2849,14 @@ def _usage_csv(views: list[tuple[object, dict]], admin: bool, global_view: bool,
 
 
 def _configured_summaries(
-    profiles: ProfileStore, profile, store: StateStore,
+    profiles: ProfileStore, profile, store: StateStore, run_ids: list[str] | None = None,
 ) -> list[metrics.RunSummary]:
     """
     Read analytical summaries from the same configured path as CLI.
     profiles: Profile configuration owner.
     profile: Authorized project identity.
     store: Historical state owner for metadata-only profiles.
+    run_ids: Selected retained jobs or None for complete statistics.
     Returns: Validated summaries without creating or modifying the database.
     Raises metrics.MetricsError: Unreadable or malformed configuration/evidence.
     Note: Relative paths use the process working folder, matching CLI.
@@ -2874,7 +2877,7 @@ def _configured_summaries(
         database = store.root / "metrics.db"
     except (OSError, ValueError, TypeError, AttributeError) as exc:
         raise metrics.MetricsError("statistics configuration invalid") from exc
-    return metrics.load_analytical_summaries(database)
+    return metrics.load_analytical_summaries(database, run_ids=run_ids)
 
 
 def _metric_view(profiles: ProfileStore, profile, admin: bool,
@@ -5643,11 +5646,18 @@ def create_app(home: str | Path | None = None,
         model: Annotated[str | None, Query(max_length=200)] = None,
         timezone: Annotated[str, Query(max_length=64)] = "UTC",
         granularity: Literal["day", "week", "month"] = "day",
+        run_id: Annotated[list[str] | None, Query()] = None,
     ) -> dict:
-        """Return project-scoped dated usage with observed model identity."""
-        return _usage_view(profiles, project(name, user), user["role"] == "admin",
+        """Return project usage, optionally limited to a batch of retained jobs."""
+        item = project(name, user)
+        if run_id is not None and (
+            not 1 <= len(run_id) <= 32 or len(set(run_id)) != len(run_id)
+            or any(not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", key) for key in run_id)
+        ):
+            raise _error(422, "invalid_run_id")
+        return _usage_view(profiles, item, user["role"] == "admin",
                            web, day_from, day_to, executor, model,
-                           timezone, granularity)
+                           timezone, granularity, run_ids=run_id)
 
     @app.get("/api/v1/projects/{name}/usage.csv")
     def project_usage_csv(
