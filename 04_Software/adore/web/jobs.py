@@ -1,8 +1,10 @@
 """Strict, complete local projections of authorized jobs."""
 
+from collections.abc import Iterator
 from dataclasses import asdict
 from datetime import UTC, datetime
 from hashlib import sha256
+from io import BytesIO
 import ipaddress
 import json
 from pathlib import Path
@@ -205,23 +207,28 @@ def _sources(profiles: ProfileStore, items: list[Profile], run_id: str | None = 
 
 
 def _journal(raw: bytes | None) -> list[dict]:
+    """Materialize events only for consumers that need reverse traversal."""
+    return [event for event, _ in _journal_events(raw)]
+
+
+def _journal_events(raw: bytes | None) -> Iterator[tuple[dict, str]]:
     """
     Strictly read evidence JSONL, preserving the operational reader unchanged.
     raw: Persisted journal bytes, or None for a run without a journal.
-    Returns: Validated event objects in saved order.
+    Yields: Validated events and normalized timestamps in saved order.
     Raises JobReadError: For malformed records or selected evidence fields.
     """
     if raw is None:
-        return []
-    events = []
-    for line in raw.splitlines():
+        return
+    for line in BytesIO(raw):
         if not line.strip():
             continue
         event = _object(line, "run_journal_corrupt")
         if not isinstance(event.get("event"), str) or not event["event"]:
             raise JobReadError("run_journal_corrupt")
         _text(event["event"], "run_journal_corrupt")
-        if _stamp(event.get("ts"), "run_journal_corrupt") is None:
+        stamp = _stamp(event.get("ts"), "run_journal_corrupt")
+        if stamp is None:
             raise JobReadError("run_journal_corrupt")  # The journal stamps every event.
         if event["event"] == "stage-launch" and (
                 type(event.get("attempt")) is not int or not 1 <= event["attempt"] <= 2**53 - 1):
@@ -237,8 +244,7 @@ def _journal(raw: bytes | None) -> list[dict]:
                                     or not event["executor"].strip()
                                     or len(event["executor"]) > 200):
             raise JobReadError("run_journal_corrupt")
-        events.append(event)
-    return events
+        yield event, stamp
 
 
 def _event_stage(event: dict) -> str | None:
@@ -260,12 +266,12 @@ def _event_stage(event: dict) -> str | None:
     return stage
 
 
-def _waiting(run: RunState, events: list[dict], ticket_url: str | None,
+def _waiting(run: RunState, parked: dict, ticket_url: str | None,
              mr_url: str | None, platform: str) -> dict:
     """
     Derive actions from evidence matching the current lifecycle and wait.
     run: Validated state with observed comment/candidate references.
-    events: Validated saved journal events.
+    parked: Last validated parked event, if present.
     ticket_url: Safe actual ticket link, when available.
     mr_url: Safe actual MR/PR link, when available.
     platform: Recorded forge kind for comment anchors.
@@ -283,7 +289,6 @@ def _waiting(run: RunState, events: list[dict], ticket_url: str | None,
             return f"{ticket_url}#issuecomment-{comment_id}"
         return ticket_url
     if run.lifecycle == "parked-clarification":
-        parked = next((event for event in reversed(events) if event["event"] == "parked"), {})
         parked_at = _stamp(run.parked_at, "run_state_corrupt")
         event_at = _stamp(parked.get("ts", ""), "run_journal_corrupt")
         if (parked.get("questions") and parked_at and event_at
@@ -308,31 +313,52 @@ def _waiting(run: RunState, events: list[dict], ticket_url: str | None,
     return result
 
 
-def _direct_evidence(run: RunState, events: list[dict]) -> dict:
-    """
-    Project saved direct attempts and independent verification, never config.
-    run: Validated captured run state.
-    events: Captured journal in append order.
-    Returns: Closed redacted detail evidence with explicit unrecorded values.
-    Raises JobReadError: For malformed selected state or journal evidence.
-    """
-    if (run.stage not in {"build", "validate", "done"}
+def _job_history(run: RunState, raw: bytes | None, updated: str | None,
+                 detail: bool) -> tuple[dict, dict]:
+    """Validate all events in one pass, retaining a timeline only for job detail."""
+    direct = run.workflow == "direct"
+    if (direct and run.stage not in {"build", "validate", "done"}
             and not (run.stage == "publishing" and run.lifecycle == "failed")):
         raise JobReadError("run_state_corrupt")
+    base_id = re.sub(r"-r[1-9][0-9]*$", "", run.run_id)
+    history = {"previous_run_id": None, "restarted_run_id": None}
+    parked = {}
+    last = datetime.fromisoformat(updated) if updated else None
     attempt = None
-    for event in events:
+    timeline = []
+    for event, stamp in _journal_events(raw):
         stage = _event_stage(event)
-        if (stage is not None and stage not in {"build", "validate", "done"}
-                and not (stage == "publishing" and event["event"] == "reset")):
+        name = event["event"]
+        if (direct and stage is not None and stage not in {"build", "validate", "done"}
+                and not (stage == "publishing" and name == "reset")):
             raise JobReadError("run_journal_corrupt")
-        if event["event"] == "stage-launch":
-            attempt = event.get("attempt")
-            if type(attempt) is not int or not 1 <= attempt <= 2**53 - 1:
+        if name == "stage-launch":
+            attempt = event["attempt"]
+        elif name == "parked":
+            parked = event
+        elif name in {"restarted-from", "restart-admitted"}:
+            previous = name == "restarted-from"
+            link = event.get("previous_run_id" if previous else "new_run_id")
+            if (not isinstance(link, str) or link == run.run_id or len(link) > 160
+                    or re.fullmatch(re.escape(base_id) + r"(?:-r[1-9][0-9]*)?", link) is None):
                 raise JobReadError("run_journal_corrupt")
-    return {"attempt": attempt}
+            history["previous_run_id" if previous else "restarted_run_id"] = link
+        instant = datetime.fromisoformat(stamp)
+        if last is None or instant > last:
+            last = instant
+        if detail:
+            timeline.append({"ts": stamp, "event": _text(name, "run_journal_corrupt"),
+                             "stage": stage,
+                             "attempt": attempt if name == "stage-launch" else None})
+    history["last_activity_at"] = last.isoformat() if last else None
+    if detail:
+        history["timeline"] = timeline
+        if direct:
+            history["direct"] = {"attempt": attempt}
+    return history, parked
 
 
-def _view(item: Profile, run_id: str, sources: dict) -> dict:
+def _view(item: Profile, run_id: str, sources: dict, *, detail: bool) -> dict:
     """
     Validate schema-1 inputs and return the job evidence allowlist.
     item: Authorized owning profile.
@@ -376,20 +402,7 @@ def _view(item: Profile, run_id: str, sources: dict) -> dict:
     title = title or None
     ticket_url, mr_url = _url(ticket.get("web_url", "")), _url(run.mr_url)
     raw_journal = sources[(item.project_id, run_id, "journal.jsonl")]
-    events = _journal(raw_journal)
-    history = {}
-    base_id = re.sub(r"-r[1-9][0-9]*$", "", run_id)
-    for event_name, field, target in (("restarted-from", "previous_run_id", "previous_run_id"),
-                                      ("restart-admitted", "new_run_id", "restarted_run_id")):
-        links = [event.get(field) for event in events if event.get("event") == event_name]
-        if any(not isinstance(link, str) or link == run_id or len(link) > 160
-               or re.fullmatch(re.escape(base_id) + r"(?:-r[1-9][0-9]*)?", link) is None
-               for link in links):
-            raise JobReadError("run_journal_corrupt")
-        history[target] = links[-1] if links else None
-    activity = [stamp for stamp in [updated, *(_stamp(event["ts"],
-                "run_journal_corrupt") for event in events)] if stamp is not None]
-    last = max(activity, key=datetime.fromisoformat) if activity else None
+    history, parked = _job_history(run, raw_journal, updated, detail)
     branch = _text(run.branch, "run_state_corrupt")
     if len(branch) > 4096 or re.search(r"[\x00-\x20\x7f]", branch):
         raise JobReadError("run_state_corrupt")
@@ -401,13 +414,12 @@ def _view(item: Profile, run_id: str, sources: dict) -> dict:
         "ticket_title": title, "ticket_url": ticket_url, "mr_url": mr_url,
         "branch": branch or None, "published_commit": run.checkpoint_remote_commit or None,
         "lifecycle": run.lifecycle, "stage": run.stage, "workflow": run.workflow,
-        **({"direct": _direct_evidence(run, events)} if run.workflow == "direct" else {}),
         "state_revision": sha256(sources[(item.project_id, run_id, "state.json")]).hexdigest(),
         **history,
         "status_group": _GROUPS[run.lifecycle], "outcome": _text(run.outcome, "run_state_corrupt"),
         "stage_failures": run.stage_failures, "review_rounds": run.review_rounds,
-        "created_at": created, "updated_at": updated, "last_activity_at": last,
-        "waiting": _waiting(run, events, ticket_url, mr_url, item.platform),
+        "created_at": created, "updated_at": updated,
+        "waiting": _waiting(run, parked, ticket_url, mr_url, item.platform),
         "evidence_url": detail_url,
         "consumption": {"availability": "unknown"},
         "preparation": ({"status": run.execution["status"],
@@ -416,15 +428,10 @@ def _view(item: Profile, run_id: str, sources: dict) -> dict:
                          "fingerprint": run.execution["plan"]["fingerprint"],
                          "steps": run.execution["steps"]}
                         if run.execution and run.execution["plan"]["selection"] else None),
-        "timeline": [{"ts": _stamp(event["ts"], "run_journal_corrupt"),
-                      "event": _text(event["event"], "run_journal_corrupt"),
-                      "stage": _event_stage(event),
-                      "attempt": (event["attempt"] if event["event"] == "stage-launch" else None)}
-                     for event in events],
         "coverage": {"ticket": "missing" if raw_ticket is None else "present",
                      "journal": "missing" if raw_journal is None else "present",
                      "title": "unknown" if title is None else "observed",
-                     "last_activity": "unknown" if last is None else "observed"},
+                     "last_activity": "observed" if history["last_activity_at"] else "unknown"},
     }
 
 
@@ -458,9 +465,9 @@ def _current_budget_limits(path: Path) -> dict:
         raise JobReadError("config_corrupt") from exc
 
 
-def _job_rows(item: Profile, sources: dict) -> list[dict]:
+def _job_rows(item: Profile, sources: dict, *, detail: bool = False) -> list[dict]:
     """Validate saved evidence for one project in a captured snapshot."""
-    return [_view(item, key[1], sources) for key in sorted(sources)
+    return [_view(item, key[1], sources, detail=detail) for key in sorted(sources)
             if key[0] == item.project_id and key[2] == "state.json"]
 
 
@@ -511,7 +518,7 @@ def read_jobs(
     if len({item.project_id for item in items}) != len(items):
         raise JobReadError("project_identity_ambiguous")
     sources = _sources(profiles, items, run_id)
-    rows = [row for item in items for row in _job_rows(item, sources)]
+    rows = [row for item in items for row in _job_rows(item, sources, detail=run_id is not None)]
     if sources != _sources(profiles, items, run_id):
         raise JobReadError("job_snapshot_changed", 409)
     # Normalize offsets before comparing; textual ISO offsets do not order UTC instants.

@@ -11,7 +11,7 @@ from adore.executor.diagnostics import record_diagnostics
 from adore.profiles import ProfileStore
 from adore.state import RunState, StateStore
 from adore.web.app import create_app
-from adore.web.jobs import redact_text
+from adore.web.jobs import JobReadError, read_jobs, read_overview_jobs, redact_text
 from fastapi.testclient import TestClient
 import pytest
 
@@ -1183,3 +1183,20 @@ def test_job_instruction_api_refuses_nonworking_job(tmp_path, lifecycle):
         assert (
             response.status_code == 409 and response.json()["detail"]["code"] == "job_not_working"
         )
+
+
+def test_summary_journal_validation(tmp_path):
+    """Collections validate even hidden events without returning a timeline."""
+    profiles, items, stores, _ = _fixture(tmp_path)
+    stores[0].journal("same", "usage", context="build")
+    summaries, _ = read_jobs(profiles, items)
+    overview, _, _ = read_overview_jobs(profiles, items)
+    for row in summaries + overview:
+        assert "timeline" not in row and "direct" not in row
+    detail, _ = read_jobs(profiles, items[:1], run_id="same")
+    assert [event["stage"] for event in detail[0]["timeline"]] == ["build"]
+    stores[0].journal("same", "usage", context="invalid-stage")
+    for reader in (read_jobs, read_overview_jobs):
+        with pytest.raises(JobReadError) as error:
+            reader(profiles, items)
+        assert error.value.code == "run_journal_corrupt"
