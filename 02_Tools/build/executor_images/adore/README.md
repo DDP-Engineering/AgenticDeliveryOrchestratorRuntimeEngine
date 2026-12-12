@@ -29,7 +29,7 @@ The recipe does not embed a shared machine identity: if tests need a machine-id,
 prepare a unique identity in that job's container, never copy the server's ID.
 
 `build.json` declares every exported input and the new
-`adore-executor-adore:pi1.5.2-pw1.63.0` tag. Build and select this image explicitly;
+`adore-executor-adore:pi1.10.0-pw1.63.0` tag. Build and select this image explicitly;
 existing image tags and active job containers remain untouched. Register it as
 `02_Tools/build/executor_images/adore/build.json@<full-source-commit>` in
 `container.build_definition`, after that commit is available in the enrolled

@@ -17,7 +17,7 @@ refused with a complete-reextraction instruction; host tools are never selected
 for an incomplete delivery. Bundled pi install/verify perform offline checks.
 The controlled native PATH prepends bundled Node/npm and fd/ripgrep; project
 SDKs and Git/forge tools remain external operator requirements.
-The current pin is Pi 1.5.2 with pi-web-access 0.46.0, using Node 22.23.4 or
+The current pin is Pi 1.10.0 with pi-web-access 0.46.0, using Node 22.23.4 or
 later in the 22.x line. `adore pi install` installs and verifies that exact Pi
 release under the service account's ADORE home; it does not rewrite project or
 job data. `adore pi verify` checks the current pinned installation offline.

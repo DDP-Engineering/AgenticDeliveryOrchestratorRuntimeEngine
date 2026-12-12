@@ -25,7 +25,7 @@ never choose Node. ADORE invokes npm and Pi with that executable directly,
 including paths with spaces; it does not run an npm shim or require a global Pi.
 
 Installation requires registry access and write permission under
-`<ADORE home>/tools/pi`. npm installs Pi 1.5.2 and pi-web-access 0.46.0
+`<ADORE home>/tools/pi`. npm installs Pi 1.10.0 and pi-web-access 0.46.0
 there without lifecycle scripts or personal npm settings. ADORE checks Node,
 the package versions and Pi's version before publishing the version directory.
 On a build with a new Pi pin, run `adore pi install` again; the build selects its
@@ -39,7 +39,7 @@ The smaller **online** archive includes Python and application dependencies only
 For native execution, prepare Node.js 22.23.4+ in the 22.x line with npm, then
 run `adore pi install` with registry access. Node is not downloaded automatically.
 
-Windows/Linux **offline** delivery archives include Node 22.23.4, Pi 1.5.2, pi-web-access
+Windows/Linux **offline** delivery archives include Node 22.23.4, Pi 1.10.0, pi-web-access
 0.46.0, fd 10.5.1 and ripgrep 15.2.0 with their licenses. The bundled Python
 runtime marks this installation as an offline delivery; Pi is read directly from
 the application-owned payload. No host Node or npm installation is needed.

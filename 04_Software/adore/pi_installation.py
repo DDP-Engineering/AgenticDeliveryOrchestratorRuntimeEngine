@@ -12,7 +12,7 @@ from adore.profiles import adore_home
 from adore.resource_lock import ResourceLockError, resource_lock
 from adore.util import run_command, strict_json_loads
 
-PI_VERSION = "1.5.2"
+PI_VERSION = "1.10.0"
 WEB_VERSION = "0.46.0"
 PI_PACKAGE = "@earendil-works/pi-coding-agent"
 WEB_PACKAGE = "pi-web-access"

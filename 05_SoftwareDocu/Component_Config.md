@@ -120,7 +120,7 @@ table as an unknown `[labels]` key. Unknown keys inside `[executor]` and
 is no migration.
 
 `_provider_issues` checks the provider rules against the shipped Pi catalog
-(`adore/pi_providers.py`, `pi_catalog.json`), generated from Pi 1.5.2:
+(`adore/pi_providers.py`, `pi_catalog.json`), generated from Pi 1.10.0:
 `provider` is a Pi API-key provider id from the catalog, `chatgpt` or `custom`; `model` matches
 `MODEL_ID_RE` (`[A-Za-z0-9~][A-Za-z0-9._:/@+~-]{0,199}`: no whitespace,
 quotes or control characters, at most 200 characters). `[executor.endpoint]`

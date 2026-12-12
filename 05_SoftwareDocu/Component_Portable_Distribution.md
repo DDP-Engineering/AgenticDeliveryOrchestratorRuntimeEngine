@@ -25,7 +25,7 @@ Application code remains in `04_Software/`.
   existing instance for the same data home, and provide explicit stop controls.
 - Keep runtime user data and rotating logs outside extracted installation files.
 
-Offline native delivery includes Node 22.23.4, Pi 1.5.2, pi-web-access 0.46.0, fd 10.5.1
+Offline native delivery includes Node 22.23.4, Pi 1.10.0, pi-web-access 0.46.0, fd 10.5.1
 and ripgrep 15.2.0. Git, forge authentication, project toolchain provisioning, model credentials,
 containers and service-manager installation remain project/operator setup.
 `--runtime-mode online` omits the native payload. It still includes Python and

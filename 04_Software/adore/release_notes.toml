@@ -13,6 +13,11 @@ version = "Unreleased"
 
 [[release.entry]]
 category = "improved"
+topic = { en = "Pi", fr = "Pi", de = "Pi", ro = "Pi" }
+text = { en = "Pi 1.10.0 adds GPT-6.2 Astra and GPT-6.3 Astra to the model list.", fr = "Pi 1.10.0 ajoute GPT-6.2 Astra et GPT-6.3 Astra à la liste des modèles.", de = "Pi 1.10.0 ergänzt die Modellliste um GPT-6.2 Astra und GPT-6.3 Astra.", ro = "Pi 1.10.0 adaugă GPT-6.2 Astra și GPT-6.3 Astra în lista de modele." }
+
+[[release.entry]]
+category = "improved"
 topic = { en = "Job details", fr = "Détails", de = "Auftragsdetails", ro = "Detalii job" }
 text = { en = "See the next step and read activity on a phone without scrolling sideways.", fr = "Consultez la prochaine étape et l’activité sur mobile sans défilement horizontal.", de = "Nächsten Schritt und Aktivität auf dem Handy ohne seitliches Scrollen lesen.", ro = "Vezi pasul următor și citește activitatea pe telefon fără derulare laterală." }
 

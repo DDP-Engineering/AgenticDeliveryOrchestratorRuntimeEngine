@@ -74,7 +74,7 @@ def test_chatgpt_models_come_from_pis_chatgpt_catalog() -> None:
     catalog = pi_providers.catalog()
     models = catalog["chatgpt_models"]
     assert "gpt-5.6-luna" in models
-    assert "gpt-6.2-sol" in models
+    assert {"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"} <= set(models)
     assert pi_providers.thinking_levels("chatgpt", "gpt-6.2-sol") == [
         "low", "medium", "high", "xhigh", "max",
     ]
