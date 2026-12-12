@@ -7,6 +7,7 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 ### Changed
 
+- Limit consumption reads to the jobs on the current page or the open job.
 - Validate job lists in one journal pass without allocating detail timelines.
 - Coalesce idle project scans and keep queued cancellation responsive.
 - Update managed and container Pi to 1.10.0 and refresh the offline model catalog.

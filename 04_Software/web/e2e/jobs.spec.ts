@@ -1850,3 +1850,30 @@ test("mixed usage failures clear previous project consumption", async ({ page })
   await expect(amounts).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Refresh consumption", exact: true }).first()).toBeVisible();
 });
+
+test("Jobs requests consumption only for displayed rows and the open detail", async ({ page }) => {
+  await signIn(page);
+  const requested = new Set<string>();
+  const sizes: number[] = [];
+  page.on("request", request => {
+    const url = new URL(request.url());
+    const match = url.pathname.match(/^\/api\/v1\/projects\/([^/]+)\/usage$/);
+    if (!match) return;
+    const runs = url.searchParams.getAll("run_id");
+    sizes.push(runs.length);
+    for (const run of runs) requested.add(JSON.stringify([match[1], run]));
+  });
+  await page.goto("/jobs");
+  const rows = page.locator(".action-jobs-table tbody tr");
+  await expect(rows.first()).toBeVisible();
+  const rendered = rows.locator(".job-consumption");
+  await expect(rendered).toHaveCount(await rows.count());
+  const identities = await rendered.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-identity")));
+  expect([...requested].sort()).toEqual(identities.sort());
+  expect(sizes.every(size => size > 0 && size <= 32)).toBe(true);
+  requested.clear();
+  await page.goto("/jobs?project=alpha&run=ux-working");
+  const detail = page.locator(".job-consumption").first();
+  await expect(detail).toBeVisible();
+  expect([...requested]).toEqual([await detail.getAttribute("data-identity")]);
+});

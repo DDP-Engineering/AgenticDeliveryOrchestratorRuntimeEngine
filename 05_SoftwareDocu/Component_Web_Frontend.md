@@ -167,6 +167,11 @@ abort older reads and revalidate without removing the same-context snapshot.
 Requests have a 30-second deadline (10 seconds for audit), abort on context exit,
 and fence late completions. `polling.ts` also races cancellation against transports
 that ignore AbortSignal, so a stalled read releases its single-flight slot.
+Jobs and History group displayed run IDs by project and fetch lifetime usage in
+batches of up to 32. Detail selects one run. Overview requests no consumption.
+Snapshot keys include the displayed identities. A missing, extra or duplicate
+job invalidates its project response without clearing valid projects.
+
 Identical validated data retains object identity; usage buckets must have unique
 date/executor/model identities before their stable row keys are rendered.
 

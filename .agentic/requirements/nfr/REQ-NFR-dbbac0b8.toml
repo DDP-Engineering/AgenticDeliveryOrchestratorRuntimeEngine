@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-NFR-dbbac0b8"
+
+title = "Scope consumption to visible job identities"
+
+status = "active"
+
+requirement = "When an authorized caller selects retained runs for project usage, the service shall read only those runs and their matching summary rows."
+
+verification = "Select two jobs beside corrupt unrelated evidence and confirm accurate amounts, unchanged role restrictions and a strict unfiltered report."
+
+affected_paths = ["04_Software/adore/web/app.py", "04_Software/adore/metrics.py"]
+
+linked_tests = ["04_Software/tests/test_web_scoped_metrics.py::test_selected_job_usage"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-12
+updated = 2026-12-12

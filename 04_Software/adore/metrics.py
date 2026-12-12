@@ -418,10 +418,13 @@ def load_summaries(db_path: str | Path,
     return summaries
 
 
-def load_analytical_summaries(db_path: str | Path) -> list[RunSummary]:
+def load_analytical_summaries(
+    db_path: str | Path, *, run_ids: list[str] | None = None,
+) -> list[RunSummary]:
     """
     Read summary evidence without creating or extending its database.
     db_path: Existing metrics database; absence is an empty source.
+    run_ids: Only read matching rows when a job selection is supplied.
     Returns: Validated summaries.
     Raises MetricsError: Corrupt, unsupported or unreadable summary source.
     """
@@ -437,7 +440,10 @@ def load_analytical_summaries(db_path: str | Path) -> list[RunSummary]:
             fields_by_name = {f.name: f for f in fields(RunSummary)}
             if set(names) != fields_by_name.keys():
                 raise MetricsError("unsupported metrics table")
-            rows = connection.execute(f"SELECT {', '.join(names)} FROM {_TABLE}").fetchall()
+            query = f"SELECT {', '.join(names)} FROM {_TABLE}"
+            if run_ids is not None:
+                query += f" WHERE run_id IN ({', '.join('?' for _ in run_ids)})"
+            rows = connection.execute(query, run_ids or ()).fetchall()
         result = []
         for row in rows:
             values = dict(zip(names, row, strict=True))

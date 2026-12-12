@@ -122,20 +122,37 @@ export function JobWorkspace(props: Props) {
     15000, refresh + reload, false);
   const detailState = readState(detailRead.data, detailRead.failure), detailFailure = detailRead.failure;
   const visibleDetail = detailRead.data;
-  const consumptionProjects = [...new Set([...(run ? [] : visible?.items.map(job => job.project_id) ?? []), ...(visibleDetail ? [visibleDetail.project_id] : [])])].sort().join(",");
-  const consumptionKey = JSON.stringify([consumptionProjects, ids, renderKey, detailKey]);
-  const consumption = useSnapshot(compactOverview ? null : consumptionKey, async signal => {
+  const displayed = run ? (visibleDetail ? [visibleDetail] : []) : visible?.items ?? [];
+  const byProject = new Map<string, string[]>();
+  for (const job of displayed) {
+    const runs = byProject.get(job.project_id) ?? [];
+    runs.push(job.run_id);
+    byProject.set(job.project_id, runs);
+  }
+  const requested = [...byProject].sort(([a], [b]) => a.localeCompare(b));
+  for (const [, runs] of requested) runs.sort();
+  const consumptionKey = compactOverview || !requested.length ? null :
+    JSON.stringify([requested, renderKey, detailKey]);
+  const consumption = useSnapshot(consumptionKey, async signal => {
     const lifetime = { from: "", through: "", timezone: "UTC", granularity: "day" } as const;
-    const requested = consumptionProjects.split(",").filter(Boolean);
-    const values = await Promise.allSettled(requested.map(async id => {
+    const values = await Promise.allSettled(requested.map(async ([id, runs]) => {
       if (!ids.split(",").includes(id)) throw new ApiError("unexpected_response");
-      return readConsumption(await request(`/projects/${encodeURIComponent(id)}/usage?timezone=UTC&granularity=day`, "GET", undefined, undefined, signal), id, lifetime, props.admin);
+      const rows: JobConsumption[] = [];
+      // Bound the URL and keep only one batch per project in flight on Show all.
+      for (let start = 0; start < runs.length; start += 32) {
+        const batch = runs.slice(start, start + 32);
+        const query = new URLSearchParams({ timezone: "UTC", granularity: "day" });
+        for (const key of batch) query.append("run_id", key);
+        const body = await request(`/projects/${encodeURIComponent(id)}/usage?${query}`, "GET", undefined, undefined, signal);
+        rows.push(...(readConsumption(body, id, lifetime, props.admin, batch).jobs ?? []));
+      }
+      return rows;
     }));
     const failed: string[] = [];
-    const jobs: JobConsumption[] = [];
+    const jobs: Record<string, JobConsumption> = {};
     values.forEach((value, index) => {
-      if (value.status === "rejected") failed.push(requested[index]);
-      else jobs.push(...(value.value.jobs ?? []));
+      if (value.status === "rejected") failed.push(requested[index][0]);
+      else for (const row of value.value) jobs[consumptionIdentity(row)] = row;
     });
     if (failed.length === requested.length && values[0]?.status === "rejected") throw values[0].reason;
     return { jobs, failed };
@@ -146,7 +163,7 @@ export function JobWorkspace(props: Props) {
     if (!consumption.data || consumption.data.failed.includes(job.project_id)) return <>
       <DataFeedback state={failed ? "error" : "loading"} t={t} />
       {failed && <button className="ghost" aria-disabled={consumption.reading} onClick={() => void consumption.refresh()}>{copy.refreshConsumption}</button>}</>;
-    const usage = consumption.data.jobs.find(row => consumptionIdentity(row) === consumptionIdentity(job));
+    const usage = consumption.data.jobs[consumptionIdentity(job)];
     return usage ? <JobAmounts job={usage} locale={locale} admin={props.admin} t={t} compact={!full} /> : <span>{statisticsText.unavailable}</span>;
   };
   const date = (value: string | null) => value ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(value)) : copy.unknown;
