@@ -12,6 +12,11 @@ schema = 1
 version = "Unreleased"
 
 [[release.entry]]
+category = "fixed"
+topic = { en = "File limits", fr = "Limites", de = "Dateilimit", ro = "Limite" }
+text = { en = "Retry a failed file count without repeating completed Direct work.", fr = "Le décompte des fichiers est relancé sans refaire le travail Direct terminé.", de = "Die Dateizählung wird wiederholt, ohne abgeschlossene Direct-Arbeit erneut auszuführen.", ro = "Numărarea fișierelor se reia fără a repeta implementarea Direct deja încheiată." }
+
+[[release.entry]]
 category = "improved"
 topic = { en = "Pi", fr = "Pi", de = "Pi", ro = "Pi" }
 text = { en = "Pi 1.10.0 adds GPT-6.2 Astra and GPT-6.3 Astra to the model list.", fr = "Pi 1.10.0 ajoute GPT-6.2 Astra et GPT-6.3 Astra à la liste des modèles.", de = "Pi 1.10.0 ergänzt die Modellliste um GPT-6.2 Astra und GPT-6.3 Astra.", ro = "Pi 1.10.0 adaugă GPT-6.2 Astra și GPT-6.3 Astra în lista de modele." }

@@ -1118,7 +1118,7 @@ def test_direct_artifact_and_git_failures_preserve_cause(tmp_path, monkeypatch, 
     if target:
         monkeypatch.setattr(worktrees, target, refuse)
     else:
-        worktrees.changed_files = lambda *args: True
+        worktrees.changed_files = lambda *args: True if worktrees.checkpoints else 0
     engine.poll_once(ticket_iid=7)
     run = engine.store.load("github-owner-repo-7")
     assert run.lifecycle == "failed" and not run.approval_comment_id
@@ -5650,3 +5650,35 @@ def test_final_count_budget(tmp_path, monkeypatch, approval):
     saved = engine.store.load("github-owner-repo-7")
     assert saved.outcome.startswith("BUDGET_EXHAUSTED")
     assert not saved.approval_comment_id and not forge.opened
+
+
+@pytest.mark.parametrize("failures", [1, 2])
+@pytest.mark.parametrize("after_checkpoint", [False, True])
+def test_file_measurement_recovery(tmp_path, monkeypatch, failures, after_checkpoint):
+    """Only measurement retries, even when the last permitted launch is spent."""
+    engine, forge, worktrees, _, executor, _ = direct_engine(tmp_path, monkeypatch)
+    engine.config.budgets.max_iterations = 1
+    engine.config.recovery.max_transient_retries = 2
+    engine.config.budgets.max_files_touched = 1
+    executor.attempts.append(direct_edit(worktrees))
+    attempts = []
+
+    def measure(*args):
+        if executor.prompts and bool(worktrees.checkpoints) == after_checkpoint:
+            attempts.append(1)
+            if len(attempts) <= failures:
+                raise IsolationError("unavailable measurement")
+        return 1
+
+    worktrees.changed_files = measure
+    engine.poll_once(ticket_iid=7)
+    saved = engine.store.load("github-owner-repo-7")
+    assert len(attempts) == 2
+    if failures == 2:
+        assert saved.lifecycle == "failed" and "unavailable measurement" in saved.outcome
+        assert not saved.approval_comment_id and not forge.opened
+        assert engine.retry(saved.run_id)
+        saved = engine.store.load(saved.run_id)
+    assert saved.lifecycle == "awaiting-approval"
+    assert saved.validation_evidence["changed_files"] == 1
+    assert len(executor.prompts) == 1

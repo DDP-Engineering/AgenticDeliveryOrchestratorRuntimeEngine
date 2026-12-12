@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-37e0c788"
+
+title = "Replay unacknowledged clarification replies"
+
+status = "draft"
+
+requirement = "When a resumed clarification has no confirmed executor response the conductor shall replay its saved replies on the next launch."
+
+verification = "Fail before launch then retry after forge edits and check original answers delivered before advancing the cursor."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/state.py"]
+
+linked_tests = ["04_Software/tests/test_orchestrator.py::test_clarification_replay"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-12
+updated = 2026-12-12

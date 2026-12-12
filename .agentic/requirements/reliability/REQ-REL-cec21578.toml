@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-cec21578"
+
+title = "Recover the final file measurement"
+
+status = "active"
+
+requirement = "When file counts are unavailable the conductor shall retry only the measurement within the infrastructure limit before refusing unchecked work."
+
+verification = "Simulate temporary and persistent count errors at integration and confirm one launch and no unchecked approval."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_orchestrator.py::test_file_measurement_recovery"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-12
+updated = 2026-12-12
