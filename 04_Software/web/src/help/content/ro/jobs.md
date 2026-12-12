@@ -49,6 +49,8 @@ Joburile Direct salvează un checkpoint înainte de a cere clarificări și îl 
 
 Răspundeți cu un comentariu obișnuit pe tichet, apoi adăugați `agent-answered`. Ambele sunt necesare; comentariile ADORE nu contează. ADORE elimină ambele etichete și reia lucrul. Întrebările nu se numără ca încercări eșuate. **Numărul maxim de runde de întrebări** (3 implicit) limitează de câte ori poate întreba o lucrare, iar **Timpul acordat unui răspuns uman** (72 de ore implicit) face lucrarea să eșueze când expiră.
 
+Păstrați toate răspunsurile noi împreună sub 64 KiB, inclusiv citatele și titlurile. Dacă jobul așteaptă din cauza lungimii lor, scurtați-le pe tichet înainte de termen. La reîncercare se păstrează răspunsurile salvate înainte de lansare.
+
 ## Aprobare {#approval}
 
 O verificare fără modificări nu mai apare ca activitate nouă.

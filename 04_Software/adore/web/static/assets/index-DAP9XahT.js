@@ -368,6 +368,8 @@ Direkte Jobs sichern vor einer Rückfrage einen Prüfpunkt und veröffentlichen 
 
 Antworten Sie mit einem normalen Kommentar am Ticket und setzen Sie dann \`agent-answered\`. Beides ist nötig; Kommentare von ADORE selbst zählen nicht. ADORE entfernt beide Labels und setzt die Arbeit fort. Fragen zählen nicht als Fehlversuche. **Maximale Rückfragerunden** (standardmäßig 3) begrenzt, wie oft ein Auftrag fragen darf, und **Wartezeit auf eine menschliche Antwort** (standardmäßig 72 Stunden) lässt den Auftrag bei Ablauf fehlschlagen.
 
+Alle neuen Antworten zusammen sollten mit Zitaten und Überschriften unter 64 KiB bleiben. Wartet der Auftrag wegen zu langer Antworten, kürzen Sie diese vor Fristablauf im Ticket. Bei einem erneuten Versuch bleiben die vor dem Start gespeicherten Antworten erhalten.
+
 ## Freigabe {#approval}
 
 Eine Prüfung ohne Änderung zählt nicht als neue Aktivität.
@@ -1305,6 +1307,8 @@ When the executor needs information, ADORE posts a ticket comment, Clarification
 Direct jobs save a checkpoint before asking a question and publish it when progress publication is enabled. Exchange files are excluded; saving progress does not complete or approve the job.
 
 Reply with a normal comment on the ticket, then add \`agent-answered\`. Both are needed; ADORE's own comments do not count. ADORE removes both labels and resumes. Questions do not count as failed attempts. **Maximum question rounds** (3 by default) limits how often a job may ask, and **Time allowed for a human answer** (72 hours by default) fails the job when it expires.
+
+Keep new replies together under 64 KiB, including quoted text and headings. If the job stays parked because the replies are too long, shorten them on the ticket before the deadline. Retry keeps the replies saved before launch.
 
 ## Approval {#approval}
 
@@ -2244,6 +2248,8 @@ Les travaux directs enregistrent un point de contrôle avant une question et le 
 
 Répondez par un commentaire normal sur le ticket, puis ajoutez \`agent-answered\`. Les deux sont nécessaires ; les commentaires d’ADORE lui-même ne comptent pas. ADORE retire les deux étiquettes et reprend. Les questions ne comptent pas comme des tentatives échouées. **Nombre maximal de tours de questions** (3 par défaut) limite le nombre de fois qu’une tâche peut poser des questions, et **Temps accordé à une réponse humaine** (72 heures par défaut) fait échouer la tâche à l’expiration.
 
+Limitez l’ensemble des nouvelles réponses à moins de 64 Kio, citations et titres compris. Si la tâche reste en attente à cause de leur longueur, raccourcissez-les sur le ticket avant la date limite. Une nouvelle tentative conserve les réponses enregistrées avant le lancement.
+
 ## Approbation {#approval}
 
 Une vérification sans changement ne compte plus comme une nouvelle activité.
@@ -3181,6 +3187,8 @@ Când executorul cere informații, ADORE publică pe tichet un comentariu de cla
 Joburile Direct salvează un checkpoint înainte de a cere clarificări și îl publică dacă publicarea progresului este activată. Fișierele de schimb sunt excluse; salvarea progresului nu finalizează și nu aprobă jobul.
 
 Răspundeți cu un comentariu obișnuit pe tichet, apoi adăugați \`agent-answered\`. Ambele sunt necesare; comentariile ADORE nu contează. ADORE elimină ambele etichete și reia lucrul. Întrebările nu se numără ca încercări eșuate. **Numărul maxim de runde de întrebări** (3 implicit) limitează de câte ori poate întreba o lucrare, iar **Timpul acordat unui răspuns uman** (72 de ore implicit) face lucrarea să eșueze când expiră.
+
+Păstrați toate răspunsurile noi împreună sub 64 KiB, inclusiv citatele și titlurile. Dacă jobul așteaptă din cauza lungimii lor, scurtați-le pe tichet înainte de termen. La reîncercare se păstrează răspunsurile salvate înainte de lansare.
 
 ## Aprobare {#approval}
 

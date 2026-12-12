@@ -142,6 +142,10 @@ Progress checkpoint publication is independently configurable. It is lease-bound
 to the owned ticket branch and never opens a review by itself. Foreign/replaced
 refs refuse publication; target branches are never progress-pushed.
 
+Before resuming, save the quoted clarification under the admission lock. Advance
+the comment cursor on a successful launch result or a follow-up question. A retry
+before acknowledgment replays the saved text, so delivery is at least once.
+Over 64 KiB of input or quoted UTF-8 text stays parked under the original deadline.
 Settled clarification waits and unchanged review observations do not rewrite activity.
 The last allowed launch may finish validation. Revalidation requires another available launch.
 File measurement retries only Git reads under the infrastructure limit. An unavailable

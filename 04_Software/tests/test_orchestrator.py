@@ -23,7 +23,7 @@ from adore.metrics import aggregate, load_summaries, profile_stats
 import adore.orchestrator as orchestrator_module
 from adore.orchestrator import Orchestrator
 from adore.preparation import resolve_plan
-from adore.state import LockHeldError, RunState, StateStore, content_hash
+from adore.state import LockHeldError, RunState, StateError, StateStore, content_hash
 from adore.util import CommandResult, utc_now_iso
 import pytest
 
@@ -5682,3 +5682,69 @@ def test_file_measurement_recovery(tmp_path, monkeypatch, failures, after_checkp
     assert saved.lifecycle == "awaiting-approval"
     assert saved.validation_evidence["changed_files"] == 1
     assert len(executor.prompts) == 1
+
+
+def answered_direct(tmp_path, monkeypatch, answer):
+    """Park a real Direct attempt and provide one ready human reply."""
+    engine, forge, worktrees, _, executor, _ = direct_engine(tmp_path, monkeypatch)
+
+    def ask(root):
+        (root / engine.questions_file).write_text("Which release?")
+        return GateRun(exit_code=1)
+
+    executor.attempts.extend([ask, direct_edit(worktrees)])
+    engine.poll_once(ticket_iid=7)
+    forge.ticket_comments[200] = answer
+    forge.ticket.labels.append(engine.config.labels.lifecycle.answered)
+    return engine, forge, executor
+
+
+@pytest.mark.parametrize("failure", ["interrupted", "exit", "corrupt"])
+def test_clarification_replay(tmp_path, monkeypatch, failure):
+    """A failed handoff preserves the exact batch until a successful response."""
+    engine, forge, executor = answered_direct(tmp_path, monkeypatch, "Keep API v1")
+    run_id = "github-owner-repo-7"
+    before = engine.store.load(run_id).last_seen_comment_id
+    if failure == "exit":
+        executor.attempts.insert(0, lambda root: GateRun(exit_code=1, stderr="cannot start"))
+        engine.poll_once()
+        assert "Keep API v1" in executor.prompts[-2]
+    else:
+        class Interrupted(BaseException):
+            pass
+
+        def stop(*args, **kwargs):
+            raise Interrupted
+
+        with monkeypatch.context() as crash:
+            crash.setattr(engine, "_conduct", stop)
+            with pytest.raises(Interrupted):
+                engine.poll_once()
+        assert engine.store.load(run_id).last_seen_comment_id == before
+        monkeypatch.setattr(orchestrator_module, "_STALE_WORKING_GRACE_SECONDS", 0)
+        engine.poll_once()
+        forge.ticket_comments[200] = "edited after interruption"
+        if failure == "corrupt":
+            (engine.store.run_dir(run_id) / "clarification.json").write_text("{}")
+            with pytest.raises(StateError, match="clarification"):
+                engine.retry(run_id)
+            assert len(executor.prompts) == 1
+            return
+        assert engine.retry(run_id)
+    saved = engine.store.load(run_id)
+    assert saved.last_seen_comment_id == 200 and saved.lifecycle == "awaiting-approval"
+    assert "Keep API v1" in executor.prompts[-1]
+
+
+def test_large_clarification_waits(tmp_path, monkeypatch):
+    """The quoted UTF-8 prompt is bounded without silently dropping replies."""
+    engine, forge, executor = answered_direct(tmp_path, monkeypatch, "ț" * 32768)
+    run_id = "github-owner-repo-7"
+    before = engine.store.load(run_id).last_seen_comment_id
+    assert engine.poll_once()["resumed"] == 0
+    saved = engine.store.load(run_id)
+    assert saved.lifecycle == "parked-clarification" and saved.last_seen_comment_id == before
+    assert len(executor.prompts) == 1
+    forge.ticket_comments[200] = "Keep API v1"
+    assert engine.poll_once()["resumed"] == 1
+    assert "Keep API v1" in executor.prompts[-1]

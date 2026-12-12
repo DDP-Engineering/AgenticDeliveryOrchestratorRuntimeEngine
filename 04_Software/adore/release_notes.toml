@@ -13,6 +13,11 @@ version = "Unreleased"
 
 [[release.entry]]
 category = "fixed"
+topic = { en = "Clarification", fr = "Clarification", de = "Rückfragen", ro = "Clarificări" }
+text = { en = "Replies survive failed launches. Shorten batches over 64 KiB on the ticket.", fr = "Les réponses sont conservées en cas d’échec. Raccourcissez les lots de plus de 64 Kio.", de = "Antworten bleiben bei Fehlstarts erhalten. Kürzen Sie Antworten über 64 KiB im Ticket.", ro = "Răspunsurile se păstrează la eșec. Scurtează pe tichet loturile de peste 64 KiB." }
+
+[[release.entry]]
+category = "fixed"
 topic = { en = "File limits", fr = "Limites", de = "Dateilimit", ro = "Limite" }
 text = { en = "Retry a failed file count without repeating completed Direct work.", fr = "Le décompte des fichiers est relancé sans refaire le travail Direct terminé.", de = "Die Dateizählung wird wiederholt, ohne abgeschlossene Direct-Arbeit erneut auszuführen.", ro = "Numărarea fișierelor se reia fără a repeta implementarea Direct deja încheiată." }
 

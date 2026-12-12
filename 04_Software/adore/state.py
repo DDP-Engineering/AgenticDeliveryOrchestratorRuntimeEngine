@@ -23,10 +23,17 @@ from uuid import uuid4
 
 from adore.branding import DEFAULT_STATE_ROOT, PRODUCT_SLUG
 from adore.preparation import PreparationError, validate_plan
-from adore.util import iso_to_datetime, process_alive, strict_json_loads, utc_now_iso
+from adore.util import (
+    iso_to_datetime,
+    process_alive,
+    read_agent_file,
+    strict_json_loads,
+    utc_now_iso,
+)
 
 STATE_FILE = "state.json"
 TICKET_FILE = "ticket.json"
+CLARIFICATION_BYTES = 64 * 1024
 JOURNAL_FILE = "journal.jsonl"
 PAUSE_FILE = "paused"
 #: ADORE's durable run-state schema, numbered from 1 alongside the AEGIS JSON
@@ -827,6 +834,43 @@ class StateStore:
                 f"invalid dispatch evidence for {run_id}; inspect or delete {path}"
             ) from exc
         return value
+
+    def pending_clarification(self, run: RunState) -> tuple[int, str] | None:
+        """Recover the last unacknowledged answer batch from the private run directory."""
+        path = self.run_dir(run.run_id) / "clarification.json"
+        cursor = run.last_seen_comment_id or 0
+        try:
+            # JSON quoting can turn one input byte into a six-byte escape.
+            raw = read_agent_file(path, 6 * CLARIFICATION_BYTES + 1024)
+            if raw is None:
+                return None
+            value = strict_json_loads(raw.decode("utf-8"))
+            if (not isinstance(value, dict)
+                    or set(value) != {"run_id", "after", "through", "thread"}
+                    or value["run_id"] != run.run_id
+                    or type(value["after"]) is not int or type(value["through"]) is not int
+                    or not 0 <= value["after"] < value["through"]
+                    or cursor not in (value["after"], value["through"])
+                    or not isinstance(value["thread"], str) or not value["thread"].strip()
+                    or len(value["thread"].encode("utf-8")) > CLARIFICATION_BYTES):
+                raise ValueError("invalid delivery record")
+        except (OSError, ValueError, RecursionError) as exc:
+            raise StateError(
+                f"invalid clarification for {run.run_id}; inspect or delete {path}"
+            ) from exc
+        if cursor == value["through"]:
+            return None
+        return value["through"], value["thread"]
+
+    def save_clarification(self, run: RunState, through: int, thread: str) -> None:
+        """Publish the complete answer batch before changing the parked lifecycle."""
+        after = run.last_seen_comment_id or 0
+        if (type(through) is not int or through <= after or not thread.strip()
+                or len(thread.encode("utf-8")) > CLARIFICATION_BYTES):
+            raise StateError("invalid clarification batch")
+        self._write_json(self.run_dir(run.run_id) / "clarification.json",
+                         {"run_id": run.run_id, "after": after, "through": through,
+                          "thread": thread})
 
     def save_ticket(self, run_id: str, ticket: dict[str, Any]) -> None:
         """

@@ -49,6 +49,8 @@ Direct jobs save a checkpoint before asking a question and publish it when progr
 
 Reply with a normal comment on the ticket, then add `agent-answered`. Both are needed; ADORE's own comments do not count. ADORE removes both labels and resumes. Questions do not count as failed attempts. **Maximum question rounds** (3 by default) limits how often a job may ask, and **Time allowed for a human answer** (72 hours by default) fails the job when it expires.
 
+Keep new replies together under 64 KiB, including quoted text and headings. If the job stays parked because the replies are too long, shorten them on the ticket before the deadline. Retry keeps the replies saved before launch.
+
 ## Approval {#approval}
 
 Checking a waiting job without a change no longer counts as new activity.
