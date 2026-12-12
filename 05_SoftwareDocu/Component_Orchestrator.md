@@ -142,6 +142,10 @@ Progress checkpoint publication is independently configurable. It is lease-bound
 to the owned ticket branch and never opens a review by itself. Foreign/replaced
 refs refuse publication; target branches are never progress-pushed.
 
+The last allowed launch may finish validation. Revalidation requires another available launch.
+Direct checks the final recorded file count against the budget before handoff.
+Clarification forwards all new human replies. The latest 20 limit applies only to review history.
+
 Direct success requires product changes and no blocking questions. The conductor
 retains a sanitized summary and completed implementation marker, checkpoints and
 integrates the target, then binds clean candidate/target evidence. A durable

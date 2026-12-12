@@ -49,6 +49,8 @@ Répondez par un commentaire normal sur le ticket, puis ajoutez `agent-answered`
 
 ## Approbation {#approval}
 
+Le dernier lancement autorisé peut terminer le travail. Pi reçoit toutes les nouvelles réponses.
+
 L’approbation humaine avant publication est activée par défaut. Les administrateurs peuvent modifier **Exiger une approbation humaine avant PR/MR** dans Paramètres. Si elle est désactivée, ADORE contrôle l’actualité du candidat et de la cible avant publication ; les tests du dépôt restent à la charge de l’agent.
 
 Quand l’agent termine son workflow, ADORE enregistre le candidat, retire l’ancienne étiquette d’approbation et demande une nouvelle approbation humaine. Les contrôles du journal sont rapportés par l’agent.

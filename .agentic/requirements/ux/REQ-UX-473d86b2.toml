@@ -1,0 +1,11 @@
+schema = 1
+id = "REQ-UX-473d86b2"
+title = "Keep authorized detail independent of list refresh"
+status = "draft"
+requirement = "The web client shall retain independently authorized fresh job detail on unrelated list failures while hiding failed detail reads."
+verification = "Fail list and detail independently and check visibility in both cases."
+affected_paths = ["04_Software/web/src/JobWorkspace.tsx"]
+linked_tests = []
+spec = ""
+priority = "high"
+rationale = "Keep job outcomes accurate and reads responsive."

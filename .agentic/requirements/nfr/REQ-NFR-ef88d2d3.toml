@@ -1,0 +1,11 @@
+schema = 1
+id = "REQ-NFR-ef88d2d3"
+title = "Share overview inventory"
+status = "draft"
+requirement = "The overview shall derive its attention and active jobs from one authorized snapshot."
+verification = "Load mixed lifecycles and confirm disjoint tables and unreadable projects."
+affected_paths = ["04_Software/adore/web/app.py"]
+linked_tests = []
+spec = ""
+priority = "high"
+rationale = "Keep job outcomes accurate and reads responsive."

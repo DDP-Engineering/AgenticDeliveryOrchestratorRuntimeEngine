@@ -49,6 +49,8 @@ Antworten Sie mit einem normalen Kommentar am Ticket und setzen Sie dann `agent-
 
 ## Freigabe {#approval}
 
+Der letzte erlaubte Start kann den Auftrag abschließen. Pi erhält alle neuen Antworten.
+
 Die menschliche Freigabe vor Veröffentlichung ist standardmäßig aktiv. Administratoren können **Menschliche Freigabe vor PR/MR verlangen** in Einstellungen ändern. Ohne diese Freigabe prüft ADORE vor Veröffentlichung Kandidat und Ziel auf Aktualität; Repository-Tests bleiben Aufgabe des Agenten.
 
 Wenn der Agent seinen Workflow beendet, speichert ADORE den Kandidaten, entfernt das alte Freigabelabel und fordert eine neue menschliche Freigabe an. Prüfungen im Journal wurden vom Agenten gemeldet.

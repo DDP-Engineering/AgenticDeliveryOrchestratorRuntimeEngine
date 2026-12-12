@@ -1,0 +1,11 @@
+schema = 1
+id = "REQ-FUNC-2f370969"
+title = "Deliver the full new clarification batch"
+status = "active"
+requirement = "When resuming a clarified job the conductor shall include every new human answer in the executor discussion."
+verification = "Resume with 21 answers and check first and last, excluding own and system comments."
+affected_paths = ["04_Software/adore/orchestrator.py"]
+linked_tests = ["04_Software/tests/test_orchestrator.py::test_full_clarification_batch"]
+spec = ""
+priority = "high"
+rationale = "Keep job outcomes accurate and reads responsive."

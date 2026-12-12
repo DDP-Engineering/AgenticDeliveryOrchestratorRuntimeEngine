@@ -1707,6 +1707,11 @@ class Orchestrator:
                     changed = self.worktrees.changed_files(run.run_id, run.base_ref)
                     if type(changed) is not int or changed < 0:
                         raise IsolationError("invalid changed-file count")
+                    limit = self.config.budgets.max_files_touched
+                    if changed > limit:
+                        self._fail_immediately(run, "BUDGET_EXHAUSTED",
+                                               f"file budget exceeded ({changed}/{limit})")
+                        return
                     run.candidate_fingerprint = self.worktrees.candidate_fingerprint(
                         run.run_id, run.base_ref,
                     )
@@ -1758,7 +1763,7 @@ class Orchestrator:
                 return
             if not self._refresh_budgets(run):
                 return
-            budget = self._budget_exceeded(run)
+            budget = self._budget_exceeded(run, include_launch=run.stage != "done")
             if budget:
                 self._fail_immediately(run, "BUDGET_EXHAUSTED", budget)
                 return
@@ -1804,6 +1809,8 @@ class Orchestrator:
                         run.candidate_base_ref = ""
                         self.store.save(run)
                 if run.validation_evidence.get("agent_review_required"):
+                    if not self._launch_available(run):
+                        return
                     result = self._launch_stage(
                         run,
                         ticket,
@@ -1855,6 +1862,8 @@ class Orchestrator:
                     self._present_for_approval(run, ticket)
                 elif self._automatic_publication_ready(run, ticket):
                     self._publish(run, ticket)
+                return
+            if not self._launch_available(run):
                 return
             if task.stage == "validate" and not self._integrate_target(run):
                 # False also means the integration already failed the run. Launching
@@ -3439,7 +3448,7 @@ class Orchestrator:
                     [self.config.labels.lifecycle.answered, self.config.labels.lifecycle.clarify],
                 )
             summary["resumed"] += 1
-            thread = self._render_thread(answers)
+            thread = self._render_thread(answers, limit=None)
             if content_changed:
                 note = self.prompts.render("review/ticket-content-changed.md")
                 thread = f"{thread}\n\n{note}".strip()
@@ -3728,17 +3737,19 @@ class Orchestrator:
         with contextlib.suppress(ForgeError):
             self.forge.post_mr_comment(run.mr_iid, body)
 
-    def _render_thread(self, comments: list[Comment], limit: int = 20) -> str:
+    def _render_thread(self, comments: list[Comment], limit: int | None = 20) -> str:
         """
         Render the newest bounded non-system forge discussion for the prompt.
         Every comment gets a heading that names its author, and its lines are
                     quoted. Text inside one comment can then pass neither for
                     another person's comment nor for ADORE's own instructions.
         comments: Forge comments, oldest first.
-        limit: Number of newest comments kept.
+        limit: Newest review comments to keep, or None for all new answers.
         Returns: The framed discussion, or "" when no human comment is left.
         """
-        kept = [item for item in comments if not item.system][-limit:]
+        kept = [item for item in comments if not item.system]
+        if limit is not None:
+            kept = kept[-limit:]
         if not kept:
             return ""
         blocks = []
@@ -4226,6 +4237,15 @@ class Orchestrator:
             return False
         self.config.budgets = current.budgets
         return True
+
+    def _launch_available(self, run: RunState) -> bool:
+        """A completed task may still need a new validation or a return to work."""
+        limit = self.config.budgets.max_iterations
+        if run.iterations < limit:
+            return True
+        self._fail_immediately(run, "BUDGET_EXHAUSTED",
+                               f"iteration budget reached ({run.iterations}/{limit})")
+        return False
 
     def _budget_exceeded(self, run: RunState, *, include_launch: bool = True) -> str:
         """Return an exhausted budget; completion does not authorize another launch."""
