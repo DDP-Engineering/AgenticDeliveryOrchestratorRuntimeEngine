@@ -80,6 +80,8 @@ requests do not conduct in the HTTP process.
 
 ## Key behaviors
 
+The final permitted validation may finish. Direct checks final file count. All new clarification replies reach the next prompt. Unchanged settled polls preserve activity.
+
 - `REQ-FUNC-1f56bfac`, `REQ-FUNC-e8d63a5c`, `REQ-FUNC-14872c0d`: stage,
   recovery and review text comes from the eagerly checked shipped catalog.
   Python retains conditional selection, order, joins, description stripping,

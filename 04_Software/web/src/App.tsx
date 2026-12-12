@@ -1,4 +1,3 @@
-import { commandKey } from "./polling";
 import { settingTextLimit } from "./settingLimits.ts";
 import { ProjectCapacity, WorkerStatus as WorkerRoles } from "./ProjectCapacity";
 import { CapacityTable } from "./CapacityTable";
@@ -26,7 +25,7 @@ import { AuditHistory } from "./AuditHistory";
 import { groupRelease, type Release } from "./releaseNotes";
 import { auditPolicyPayload } from "./auditPolicy";
 import { ApiError, describeError } from "./errors";
-import { startVisiblePolling } from "./polling";
+import { commandKey, startStatusPolling, startVisiblePolling } from "./polling";
 import { useReporting } from "./useReporting";
 import { useSnapshot } from "./useSnapshot";
 import { RefreshStatus } from "./RefreshStatus";
@@ -711,13 +710,12 @@ export default function App() {
 
   useEffect(() => {
     if (!operation || !["pending", "running"].includes(operation.status)) return;
-    let active = true, sequence = 0;
-    const poll = async () => {
-      const currentSequence = ++sequence;
+    let active = true;
+    const poll = async (signal: AbortSignal) => {
       const generation = viewGeneration.current;
       try {
-        const current = readOperation(await request(`/operations/${operation.id}`), operation.id);
-        if (!active || currentSequence !== sequence || generation !== viewGeneration.current || operationId.current !== operation.id) return;
+        const current = readOperation(await request(`/operations/${operation.id}`, "GET", undefined, undefined, signal), operation.id);
+        if (!active || generation !== viewGeneration.current || operationId.current !== operation.id) return;
         setOperation(current);
         if (!["pending", "running"].includes(current.status)) {
           operationBusy.current = false;
@@ -725,11 +723,10 @@ export default function App() {
           else { await refreshProjects(true); refreshView(); }
         }
       } catch (cause) {
-        if (active && currentSequence === sequence && generation === viewGeneration.current && operationId.current === operation.id) setError(cause);
+        if (active && generation === viewGeneration.current && operationId.current === operation.id) setError(cause);
       }
     };
-    void poll();
-    const stopPolling = startVisiblePolling(poll, 2000);
+    const stopPolling = startStatusPolling(poll, 2000);
     return () => { active = false; stopPolling(); };
   }, [operation?.id, operation?.status, refreshProjects]);
 

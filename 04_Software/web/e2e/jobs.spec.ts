@@ -795,6 +795,10 @@ test.describe("Keyboard and localized job evidence", () => {
     const link = page.locator(".detail-panel .job-human-actions a");
     await link.focus(); await expect(link).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    const activity = page.locator(".job-activity-table");
+    await expect(activity).toBeVisible();
+    expect(await activity.evaluate(table => table.scrollWidth - table.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(page.locator(".detail-panel .page-controls")).toHaveCount(0);
     await page.screenshot({ path: info.outputPath(`job-${theme}-390.png`), fullPage: true });
     await page.goto("/projects/alpha");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
@@ -1824,4 +1828,25 @@ for (const workflow of ["aegis", "direct"] as const) test(`cancelled restart kee
   await expect(page).toHaveURL(/run=ux-cancelled(?:&|$)/);
   await expect(page.getByRole("link", { name: "New job", exact: true })).toBeVisible();
   expect(posted).toBe(1);
+});
+
+
+test("mixed usage failures clear previous project consumption", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/jobs");
+  await page.locator(".table-pagination select").first().selectOption("all");
+  const amounts = page.locator(".action-jobs-table .job-consumption");
+  await expect(amounts.first()).toBeVisible();
+  const projects = await (await page.request.get("/api/v1/projects")).json();
+  const ids = projects.map((project: {id: string}) => project.id).sort();
+  const failed = new Set<string>();
+  await page.route("**/api/v1/projects/*/usage?*", route => {
+    const id = new URL(route.request().url()).pathname.split("/")[4];
+    failed.add(id);
+    return id === ids[0] ? route.abort() : route.fulfill({ status: 403, json: { detail: { code: "forbidden" } } });
+  });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => failed.size).toBe(2);
+  await expect(amounts).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Refresh consumption", exact: true }).first()).toBeVisible();
 });

@@ -287,3 +287,27 @@ test("single transient ordinary notification replaces operation feedback", async
   await page.clock.fastForward(4000);
   await expect(notice).toHaveCount(0);
 });
+
+
+test("slow project operation finishes without overlapping status reads", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/projects/alpha");
+  const monitoring = page.getByRole("button", { name: /^(Activate|Pause) monitoring$/ });
+  await expect(monitoring).toBeVisible();
+  await page.clock.install();
+  let reads = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/projects/*/operations/*", route => route.fulfill({ json: { id: 7001, status: "pending" } }));
+  await page.route("**/api/v1/operations/7001", async route => {
+    reads++;
+    await gate;
+    await route.fulfill({ json: { id: 7001, status: "succeeded", result: "completed" } });
+  });
+  await monitoring.click();
+  await expect.poll(() => reads).toBe(1);
+  await page.clock.runFor(4500);
+  release();
+  await expect(page.locator("main div.notice[role=status]")).toContainText("succeeded");
+  expect(reads).toBe(1);
+});

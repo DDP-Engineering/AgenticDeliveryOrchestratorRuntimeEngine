@@ -139,7 +139,7 @@ export function JobWorkspace(props: Props) {
     });
     if (failed.length === requested.length && values[0]?.status === "rejected") throw values[0].reason;
     return { jobs, failed };
-  }, 30000, refresh + reload);
+  }, 30000, refresh + reload, false);
   const statisticsText = statisticsCopy[locale];
   const consumptionView = (job: Job, full = false) => {
     const failed = !!consumption.failure || consumption.data?.failed.includes(job.project_id);

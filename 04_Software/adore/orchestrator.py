@@ -1496,17 +1496,6 @@ class Orchestrator:
             self.on_admitted(run)
         return run
 
-    def _claim_and_conduct(self, ticket: Ticket) -> None:
-        """Initialize a selected ticket using the same atomic reservation contract."""
-        run_id = self._run_id(ticket.iid)
-        with self._run_control(run_id), contextlib.ExitStack() as reservation:
-            with self.store.admission_lock():
-                if self.store.exists(run_id) or not self._has_capacity(excluding=run_id):
-                    raise LockHeldError("ticket already reserved or project at capacity")
-                reservation.enter_context(self.store.execution_slot(run_id))
-            self._reserve_ticket(ticket, mode=requested_workflow(self.config.workflow.mode))
-            self.conduct_run(run_id)
-
     @_exclusive_run
     @_saved_execution
     def _conduct(self, run: RunState, ticket: Ticket, thread: str = "") -> None:

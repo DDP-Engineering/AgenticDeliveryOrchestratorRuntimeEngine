@@ -17,6 +17,8 @@ Proiectele progresează independent. La limita de două, două lucrări pot rula
 
 După reducerea limitei, lucrările admise care nu au început așteaptă un loc conform noii limite. Lucrările deja în execuție continuă, chiar peste limita redusă, iar curățarea păstrează locul până la eliberarea sigură. Setările altui proiect și administrarea serverului rămân disponibile.
 
+Pe ecrane mici, evenimentul și etapa apar deasupra orei. Când trebuie să intervii, vezi pasul următor lângă acțiune.
+
 ## Etape {#stages}
 
 ADORE parcurge etapele AEGIS pe rând, fiecare încercare într-o sesiune nouă de executor. Executorii nu fac niciodată push, nu deschid un MR/PR și nu integrează.

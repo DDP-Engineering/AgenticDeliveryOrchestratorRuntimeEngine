@@ -17,7 +17,7 @@ When automatic or explicit ticket admission is requested, the conductor shall re
 
 verification = "Race two independent conductors at N=1 and N=2, verify unique claims and capacity while one blocks in execution; pause excludes automatic pickup only."
 
-affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/state.py", "04_Software/adore/cli.py", "04_Software/adore/web/worker_context.py", "04_Software/adore/release_notes.toml", "04_Software/adore/web/static/", "04_Software/web/src/help/content/"]
+affected_paths = ["04_Software/adore/capacity.py", "04_Software/adore/web/status.py", "04_Software/adore/web/supervisor.py", "04_Software/adore/orchestrator.py", "04_Software/adore/state.py", "04_Software/adore/cli.py", "04_Software/adore/web/worker_context.py", "04_Software/adore/release_notes.toml", "04_Software/adore/web/static/", "04_Software/web/src/help/content/"]
 
 linked_tests = ["04_Software/tests/test_run_concurrency.py", "04_Software/tests/test_web_ownership.py"]
 

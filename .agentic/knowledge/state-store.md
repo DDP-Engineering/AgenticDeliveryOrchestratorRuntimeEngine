@@ -52,6 +52,8 @@ file/directory deletion at open without retries or automatic recreation.
 
 ## Key behaviors
 
+Resolve generations in one pass per listing and recheck admission against fresh state.
+
 - `REQ-DATA-6a1eb88f`, `REQ-DATA-5987cbe2`, `REQ-DATA-18956e56`,
   `REQ-DATA-9e8e1a73`: current-shape workflow/task/stage validation refuses
   corrupt state unchanged, naming the run directory to delete. Constructor
