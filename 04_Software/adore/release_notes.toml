@@ -13,6 +13,11 @@ version = "Unreleased"
 
 [[release.entry]]
 category = "improved"
+topic = { en = "Job details", fr = "Détails", de = "Auftragsdetails", ro = "Detalii job" }
+text = { en = "See the next step and read activity on a phone without scrolling sideways.", fr = "Consultez la prochaine étape et l’activité sur mobile sans défilement horizontal.", de = "Nächsten Schritt und Aktivität auf dem Handy ohne seitliches Scrollen lesen.", ro = "Vezi pasul următor și citește activitatea pe telefon fără derulare laterală." }
+
+[[release.entry]]
+category = "improved"
 topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Joburi" }
 text = { en = "Faster ticket lists and more accurate activity times for waiting jobs.", fr = "Listes de tickets plus rapides et activité plus précise pour les tâches en attente.", de = "Schnellere Ticketlisten und genauere Aktivitätszeiten für wartende Aufträge.", ro = "Liste de tichete mai rapide și ore de activitate mai precise pentru joburile în așteptare." }
 

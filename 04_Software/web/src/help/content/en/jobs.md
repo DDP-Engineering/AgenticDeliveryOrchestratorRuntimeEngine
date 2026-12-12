@@ -17,6 +17,8 @@ Projects progress independently. With a limit of two, two jobs can execute toget
 
 After a lower job limit, admitted jobs that have not started wait for a place under the new limit. Jobs already executing continue, even above the lower limit, and cleanup keeps its place until safe release. Settings in another project and server administration remain available.
 
+On small screens, Activity shows each event and stage above its time. When a job needs you, the next step appears by the action.
+
 ## Stages {#stages}
 
 ADORE runs the AEGIS stages one at a time, each attempt in a fresh executor session. Executors never push, open an MR/PR or merge.

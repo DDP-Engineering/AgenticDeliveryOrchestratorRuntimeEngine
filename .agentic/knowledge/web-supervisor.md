@@ -38,6 +38,8 @@ consumed execution/publication. Restart does not replay uncertain operations.
 
 ## Key behaviors
 
+Use one run inventory per dispatch tick for both occupied slots and corrupt states.
+
 - REQ-FUNC-43e2f999: independent project/run processes and canonical pool.
 - REQ-REL-c240007b: duplicate-home refusal and ancestry fencing.
 - REQ-REL-af360022: bounded tree stop with retained uncertain evidence.

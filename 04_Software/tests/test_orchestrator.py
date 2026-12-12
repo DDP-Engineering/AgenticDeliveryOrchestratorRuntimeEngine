@@ -3584,7 +3584,7 @@ def test_selection_never_trusts_the_server_label_filter(tmp_path: Path) -> None:
     forge.ticket.labels = [ready, "P2"]
     forge.ready = [unrelated, forge.ticket]      # server ignored the filter
 
-    assert engine._pick_ticket().iid == forge.ticket.iid
+    assert engine.poll_once(dry_run=True)["picked"] == forge.ticket.iid
 
 
 def test_selection_skips_a_ticket_that_is_not_open(tmp_path: Path) -> None:
@@ -3597,7 +3597,7 @@ def test_selection_skips_a_ticket_that_is_not_open(tmp_path: Path) -> None:
     forge.ticket.state = "closed"
     forge.ready = [forge.ticket]
 
-    assert engine._pick_ticket() is None
+    assert engine.poll_once(dry_run=True)["picked"] is None
 
 
 @pytest.mark.parametrize("require_criteria", [False, True])
@@ -4160,35 +4160,29 @@ def test_cleanup_preserves_failed_run_resources_and_reports_egress_gc(
 )
 def test_ticket_kind_mapping_uses_configured_default_and_bug_label(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     labels: list[str],
     expected: str,
 ) -> None:
     """Kind mapping honors the configured fallback and bug -> fix map."""
     engine, forge, _, _, _ = make_engine(tmp_path)
     engine.config.workflow.default_kind = "change"
-    forge.ticket.labels = labels
-    monkeypatch.setattr(engine, "_conduct", lambda run, ticket: None)
+    forge.ticket.labels = [engine.config.labels.lifecycle.ready, "P1", *labels]
+    summary = engine.poll_once(ticket_iid=forge.ticket.iid, admit_only=True)
 
-    engine._claim_and_conduct(forge.ticket)
-
-    assert engine.store.load(engine._run_id(forge.ticket.iid)).aegis_type == expected
+    assert engine.store.load(summary["run_id"]).aegis_type == expected
 
 
 def test_configured_feature_label_overrides_nonfeature_default(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A configured feature label wins before a non-feature fallback."""
     engine, forge, _, _, _ = make_engine(tmp_path)
     engine.config.workflow.default_kind = "change"
     engine.config.workflow.kind_labels["enhancement"] = "feature"
-    forge.ticket.labels = ["enhancement"]
-    monkeypatch.setattr(engine, "_conduct", lambda run, ticket: None)
+    forge.ticket.labels = [engine.config.labels.lifecycle.ready, "P1", "enhancement"]
+    summary = engine.poll_once(ticket_iid=forge.ticket.iid, admit_only=True)
 
-    engine._claim_and_conduct(forge.ticket)
-
-    assert engine.store.load(engine._run_id(forge.ticket.iid)).aegis_type == "feature"
+    assert engine.store.load(summary["run_id"]).aegis_type == "feature"
 
 
 def test_budget_check_reads_cost_once(

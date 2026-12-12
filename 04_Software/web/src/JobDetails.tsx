@@ -140,13 +140,15 @@ export function JobDetails({ job, locale, t, admin, busy, onClose, onCommand, hi
         <button ref={maximizeButton} className="ghost session-maximize" aria-pressed={maximized} onClick={()=>setMaximized(value=>!value)}><span aria-hidden="true">{maximized?"↙":"⛶"}</span> {maximized?chat.restore:chat.maximize}</button>
       </div>
       <section className="job-human-actions">
+        {needsHuman && <p className="field-hint">{question ? text.clarificationNext :
+          job.lifecycle === "awaiting-approval" ? text.approvalNext : text.reviewNext}</p>}
         {stableExecutionDrift(job) && <p className="notice" role="note">{recoveryCopy[locale].drift}</p>}
         {job.stage_failures > 0 && <p className="notice" role="status">{copy.stageFailures.replace("{count}", String(job.stage_failures))}</p>}
         {question ? <div className="button-row"><button className="primary" onClick={() => reveal("details")}>{text.readQuestion}</button>{canNavigate&&<a className="primary link-button" href={job.waiting.evidence_url!} target="_blank" rel="noreferrer">{actionText} ↗</a>}</div> : canNavigate ? <a className="primary link-button" href={job.waiting.evidence_url!} target="_blank" rel="noreferrer">{actionText} ↗</a> : needsHuman ? <p>{copy.evidenceMissing}</p> : null}
       </section>
 
     <section id={`${prefix}-activity`} role="tabpanel" tabIndex={0} aria-labelledby={`${prefix}-activity-tab`} hidden={selected !== "activity"} className="job-detail-content">
-      <PagedTable alwaysControls t={t} onPageChange={setActivityPage}><table className="job-activity-table" aria-label={text.activity}>
+      <PagedTable t={t} onPageChange={setActivityPage}><table className="job-activity-table" aria-label={text.activity}>
         <thead><tr><th>{t("date")}</th><th>{t("timelineEvent")}</th><th>{t("stage")}</th><th>{chat.session}</th></tr></thead>
         <tbody>{events.map((event,index)=>{const linked=eventSession(event);const title=text.events[event.event as keyof typeof text.events] || ({usage:chat.usage,"usage-observation":chat.observation,"executor-artifacts":chat.artifacts}[event.event]) || chat.event;
           return <tr key={index}><td><time dateTime={event.ts||undefined}>{date(event.ts)}</time></td><td>{title}</td><td>{event.stage?stageName(event.stage):"—"}</td><td>{linked?<button className="text-button" onClick={()=>{setSessionTarget(previous=>({id:linked.archive_id||linked.id,sequence:(previous?.sequence||0)+1}));reveal("sessions");}}>{chat.open} ↗</button>:"—"}</td></tr>;})}</tbody>

@@ -18,6 +18,8 @@ Project settings and pending candidates have explicit project/revision binding. 
 
 ## Key behaviors
 
+Ticket reads settle by project. Job detail owns its authorization and evidence independently of list refresh. Overview returns active_items alongside attention.
+
 REQ-FUNC-42643886, REQ-REL-329421d1, REQ-UX-0f6e2c63, REQ-UX-5243a55c and REQ-FUNC-ed8e4793: see project-capacity.md. Existing interface contracts and focused seams follow below.
 
 ## Files

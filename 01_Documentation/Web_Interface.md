@@ -108,6 +108,8 @@ recorded evidence age, not proof that an executor stopped.
 The command row contains Activity, Agent sessions and Job details, with Show
 ticket and Close on the right. The ticket title follows, then a compact row with
 job status, stage, workflow and project. Applicable job actions use their own menu.
+On phones the title comes first and each activity row puts the event and stage
+above the date. Jobs waiting for human input show the next step beside the action.
 The right-hand panel contains Job budgets and Consumption.
 
 ### Activity

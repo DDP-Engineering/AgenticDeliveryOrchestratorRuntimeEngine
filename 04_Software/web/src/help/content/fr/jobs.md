@@ -17,6 +17,8 @@ Les projets avancent indépendamment. Avec une limite de deux, deux tâches peuv
 
 Après une baisse de la limite, les tâches admises mais non démarrées attendent une place selon la nouvelle limite. Les tâches déjà exécutées continuent, même au-delà de cette limite, et le nettoyage garde sa place jusqu’à libération sûre. Les paramètres des autres projets et l’administration du serveur restent accessibles.
 
+Sur mobile, l’activité affiche l’événement et son étape au-dessus de l’heure. La prochaine étape accompagne l’action attendue.
+
 ## Étapes {#stages}
 
 ADORE exécute les étapes AEGIS une à une, chaque tentative dans une session d’exécuteur neuve. Les exécuteurs ne poussent jamais, n’ouvrent jamais de MR/PR et ne fusionnent jamais.

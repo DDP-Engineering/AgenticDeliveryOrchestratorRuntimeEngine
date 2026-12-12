@@ -17,6 +17,8 @@ Projekte arbeiten unabhängig. Bei einer Grenze von zwei laufen zwei Aufträge g
 
 Nach einer niedrigeren Auftragsgrenze warten aufgenommene, noch nicht gestartete Aufträge auf einen Platz gemäß der neuen Grenze. Bereits laufende Aufträge arbeiten auch oberhalb dieser Grenze weiter; die Bereinigung behält ihren Platz bis zur sicheren Freigabe. Einstellungen anderer Projekte und die Serververwaltung bleiben verfügbar.
 
+Auf kleinen Bildschirmen stehen Ereignis und Phase über der Uhrzeit. Der nächste Schritt steht bei der erforderlichen Aktion.
+
 ## Phasen {#stages}
 
 ADORE führt die AEGIS-Phasen nacheinander aus, jeden Versuch in einer neuen Executor-Sitzung. Executoren übertragen nie, öffnen keinen MR/PR und führen nie zusammen.

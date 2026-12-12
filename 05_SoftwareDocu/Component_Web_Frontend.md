@@ -49,11 +49,14 @@ Ticket lists appear as each authorized project finishes. Status requests run one
 per operation, with separate notices for concurrent tickets and a 30-second deadline.
 Network origins without randomUUID use cryptographic random bytes for UUID v4 command keys.
 An independently validated job detail remains available across unrelated list errors.
+Usage failures hide the affected amounts. Failed batches never retain old amounts.
 
 ## Job details presentation
 
 `JobDetails.tsx` exposes exactly three tabs: Activity, Agent sessions and Job
-details. Tabs, Show ticket and right-aligned Close sit above the ticket title.
+details. On narrow screens the title precedes the command row and activity
+rows wrap into two lines. Short histories omit the pager. Jobs awaiting
+clarification, approval or review explain the next action.
 The compact status line shows lifecycle, stage, workflow and project. Job actions
 remain separate from saved activity. Budgets and consumption form a vertical
 right-hand panel; they measure consumed work and do not imply stage progress.
