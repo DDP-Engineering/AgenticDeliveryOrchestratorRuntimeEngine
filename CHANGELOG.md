@@ -7,6 +7,7 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 ### Changed
 
+- Coalesce idle project scans and keep queued cancellation responsive.
 - Update managed and container Pi to 1.10.0 and refresh the offline model catalog.
 - Show the next human action and fit job activity on narrow screens.
 - Read ticket families and project capacity in batches and keep idle waits from updating job activity.

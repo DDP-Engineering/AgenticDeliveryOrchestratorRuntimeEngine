@@ -4,7 +4,7 @@ id = "REQ-NFR-71afeb08"
 
 title = "Bound idle run inventory scans"
 
-status = "draft"
+status = "active"
 
 requirement = "While idle the project worker shall reuse a scan-free interval of at most two seconds with immediate revalidation for queued commands and due work."
 

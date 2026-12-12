@@ -195,6 +195,7 @@ class ProjectWorker:
         self.started: dict[str, float] = {}
         self.next_run: dict[str, float] = {}
         self.next_poll = 0.0
+        self.next_inventory = 0.0
         self.cadence = PollCadence()
         self.config = None
         self.revision = ""
@@ -220,9 +221,19 @@ class ProjectWorker:
                 raise StateError("invalid project configuration; dispatch refused")
             PollCadence.validate(config.polling)
             self.config, self.revision = config, revision
+            self.next_inventory = 0.0
         config = self.config
         state = StateStore(profile.store_root or self.profiles.default_store_root(profile.name))
         now = self.clock()
+        # Never dispatch from cached state. Commands bypass the idle interval,
+        # including cancellation while polling is paused.
+        if (not self.children and now < self.next_inventory
+                and (now < self.next_poll or state.is_paused())
+                and not any(domain == "execution" and identity == self.project_id
+                            for domain, identity in self.web.pending_domains(actions=_EXECUTION))):
+            self.web.touch_worker(self.owner)
+            return True
+        self.next_inventory = 0.0
         for key, child in list(self.children.items()):
             code = child.poll()
             if code is None:
@@ -280,6 +291,13 @@ class ProjectWorker:
                              "--project-id", self.project_id), environment)
         self.web.set_worker_activity(self.owner, "busy" if self.children else "idle")
         self.web.touch_worker(self.owner)
+        if not self.children:
+            self.next_inventory = min(
+                (due for key, due in self.next_run.items()
+                 if key.startswith("run:") and due > now),
+                default=now + 2.0,
+            )
+            self.next_inventory = min(self.next_inventory, now + 2.0)
         return True
 
     def _launch(self, key: str, argv: list[str], environment: dict[str, str]) -> None:
