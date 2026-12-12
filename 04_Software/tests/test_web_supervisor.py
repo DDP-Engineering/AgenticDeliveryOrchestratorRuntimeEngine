@@ -733,3 +733,30 @@ def test_child_time_limit_follows_the_project_budget():
 
     assert child_time_limit(config(3600)) == 21600
     assert child_time_limit(config(86400)) == 90000
+
+
+def test_idle_inventory(tmp_path, monkeypatch):
+    """Paused projects coalesce scans but revalidate queued Cancel on the very next tick."""
+    profiles = ProfileStore(tmp_path / "home")
+    alpha = project(profiles, "alpha")
+    web = WebStore(profiles.home / "web.db")
+    admin = web.authenticate("admin", "admin")
+    clock, scans, launches = [0.0], [], []
+    inventory = StateStore.run_inventory
+
+    def counted(store):
+        scans.append(clock[0])
+        return inventory(store)
+
+    monkeypatch.setattr(StateStore, "run_inventory", counted)
+    worker = ProjectWorker(profiles, web, alpha.project_id, clock=lambda: clock[0],
+                           spawn=lambda argv, env: launches.append(argv))
+    worker.owner = web.register_worker("project", project_id=alpha.project_id)
+    for tick in range(11):
+        clock[0] = tick / 5
+        assert worker.tick()
+    assert scans == [0, 2] and not launches
+    web.enqueue(admin["id"], "alpha", "cancel", "job-42", "cancel-once")
+    clock[0] = 2.2
+    assert worker.tick()
+    assert scans[-1] == 2.2 and "command" in worker.children

@@ -83,6 +83,11 @@ Such interrupted work remains uncertain and is not automatically replayed.
 
 ## Staged admission reductions and status
 
+An idle ProjectWorker coalesces inventory reads for at most two seconds, capped
+by the next run check. It still checks command ownership and queued operations
+every tick. Due polling, configuration changes and queued Cancel bypass the
+interval. Dispatch always uses a fresh inventory and capacity check.
+
 ProjectWorker shares `adore.capacity.admission_limit` with the conductor. A current staged lower `polling.max_concurrent_runs` immediately holds new admissions and resumptions until occupancy is below N; existing children are not cancelled. The saved configuration revision is retained for admitted jobs. Staged increases remain inactive until safe apply. Supervisor/configuration readiness is distinct from each project's worker and free slots; see [Project capacity](Component_Project_Capacity.md).
 
 Queued working/execution_pending reservations retain launch authority but wait for the current dispatch ceiling. Real helper-process regressions prove two reservations start serially after N2→N1, while two executors already started before reduction continue together. Later Start remains queued.
