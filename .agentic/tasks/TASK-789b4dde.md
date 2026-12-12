@@ -88,19 +88,24 @@ REQ-REL-3c89dba2 and REQ-DATA-5a620f4e retain reconciliation and amount rules.
 - 2026-12-12 build: green: REQ-FUNC-a5862277 node statistics.test.mjs 6 passed, build:e2e and Playwright Jobs requests, mixed usage and reload 3 passed. Four release note locales updated. No help change because selection, amounts and interactions are unchanged.
 - 2026-12-12 build: Evolution of the 11 implementation and documentation files reviewed. Advisory check found 155 historical journal references. Warnings cover prior context, headings, test links, layout and unrelated media, plus release notes and generated assets outside product requirements.
 - 2026-12-12 build: completed; next validate
+- 2026-12-12 validate: Both reviews found a discrepancy between 160-character Jobs identities and the 128-character usage boundary. Exercise a mixed batch and reject 161.
+- 2026-12-12 validate: returned to build - Align selected usage evidence, route and reconciler with the Jobs identity limit
+- 2026-12-12 build: red: pytest usage_selection_boundary failed 422 for mixed 32-job batch including a 160-character ID (REQ-REL-6bc83b64).
+- 2026-12-12 build: green: pytest usage_selection_boundary and selected_job_usage pass with measured usage on a 160-character ID plus 31 short IDs, 161 refused. Ruff exit 0. No other review changes.
+- 2026-12-12 build: completed; next validate
 
 ## Rulings
 
 
 ## State
 
-status: ready
-reported: build - completed
-next: start validate: read .agentic/steps/5_validate.md
+status: working
+reported: validate - in_progress
+next: continue validate
 must_read: .agentic/tasks/TASK-789b4dde.md, .agentic/steps/5_validate.md
 changed:
 evidence:
 issues:
-spec_compliance:
-implementation_quality:
-review_round:
+spec_compliance: approved
+implementation_quality: approved
+review_round: 2
