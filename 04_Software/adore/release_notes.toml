@@ -14,6 +14,11 @@ version = "Unreleased"
 [[release.entry]]
 category = "fixed"
 topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Joburi" }
+text = { en = "Follow slow operations and open job details even when the list cannot refresh.", fr = "Suivez les opérations lentes même si la liste ne s’actualise pas.", de = "Langsame Vorgänge bleiben auch bei Listenfehlern sichtbar.", ro = "Urmărește operațiile lente chiar dacă lista nu se actualizează." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Joburi" }
 text = { en = "Keep all new replies and enforce limits when handing off completed work.", fr = "Conservez les réponses et appliquez les limites à la remise du travail.", de = "Alle neuen Antworten bleiben erhalten und Limits gelten bei der Übergabe.", ro = "Păstrează toate răspunsurile noi și respectă limitele la predarea lucrării." }
 
 [[release]]

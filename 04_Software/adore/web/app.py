@@ -5391,6 +5391,18 @@ def create_app(home: str | Path | None = None,
                 "snapshot_semantics": "optimistic-source-revision",
                 **({"unreadable_projects": unreadable} if unreadable else {})}
 
+    def selected_job(user: dict, project_id: str, run_id: str):
+        """Authorize and verify one exact job without reading unrelated history."""
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}", run_id):
+            raise _error(404, "run_not_found")
+        selected = job_projects(user, project_id)
+        rows, revision = read_jobs(profiles, selected, run_id=run_id)
+        if selected != job_projects(user, project_id):
+            raise JobReadError("job_snapshot_changed", 409)
+        if not rows:
+            raise _error(404, "run_not_found")
+        return selected[0], rows[0], revision
+
     @app.get("/api/v1/jobs/{project_id}/{run_id}")
     def job_detail(project_id: str, run_id: str,
                    user: Annotated[dict, Depends(principal)]) -> dict:
@@ -5399,16 +5411,9 @@ def create_app(home: str | Path | None = None,
         project_id: Immutable owning project identity.
         run_id: Safe run identity within that project.
         user: Current authenticated principal.
-        Returns: One strict safe evidence model and selected-project revision.
+        Returns: One strict safe evidence model and selected-job revision.
         """
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}", run_id):
-            raise _error(404, "run_not_found")
-        rows, revision, _ = job_snapshot(user, project_id)
-        row = next((row for row in rows if row["run_id"] == run_id), None)
-        if row is None:
-            raise _error(404, "run_not_found")
-        item = next(item for item in job_projects(user, project_id)
-                    if item.project_id == project_id)
+        item, row, revision = selected_job(user, project_id, run_id)
         row["budget"] = read_job_budget(profiles, item, run_id, row["state_revision"])
         if item not in job_projects(user, project_id):
             raise JobReadError("job_snapshot_changed", 409)
@@ -5418,14 +5423,7 @@ def create_app(home: str | Path | None = None,
     def job_executor_output(project_id: str, run_id: str,
                             user: Annotated[dict, Depends(principal)]) -> dict:
         """Read only authorized journal-bound operational executor evidence."""
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}", run_id):
-            raise _error(404, "run_not_found")
-        rows, revision, _ = job_snapshot(user, project_id)
-        row = next((row for row in rows if row["run_id"] == run_id), None)
-        if row is None:
-            raise _error(404, "run_not_found")
-        item = next(item for item in job_projects(user, project_id)
-                    if item.project_id == project_id)
+        item, row, _ = selected_job(user, project_id, run_id)
         result = read_executor_output(profiles, item, run_id, row["state_revision"])
         if item not in job_projects(user, project_id):
             raise JobReadError("job_snapshot_changed", 409)
@@ -5433,13 +5431,7 @@ def create_app(home: str | Path | None = None,
 
     def session_run(project_id: str, run_id: str, user: dict):
         """Resolve session ownership through the existing strict job snapshot."""
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}", run_id):
-            raise _error(404, "run_not_found")
-        rows, _, _ = job_snapshot(user, project_id)
-        if not any(row["run_id"] == run_id for row in rows):
-            raise _error(404, "run_not_found")
-        item = next(item for item in job_projects(user, project_id)
-                    if item.project_id == project_id)
+        item, _, _ = selected_job(user, project_id, run_id)
         root = Path(item.store_root or profiles.default_store_root(item.name)) / "runs" / run_id
         return item, root
 

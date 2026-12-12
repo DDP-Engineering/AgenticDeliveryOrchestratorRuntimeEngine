@@ -153,7 +153,7 @@ def _object(raw: bytes, code: str) -> dict:
         raise JobReadError(code) from exc
 
 
-def _sources(profiles: ProfileStore, items: list[Profile]) -> dict:
+def _sources(profiles: ProfileStore, items: list[Profile], run_id: str | None = None) -> dict:
     """
     Capture authorized inventories and bytes.
     profiles: Profile home providing default state roots.
@@ -176,7 +176,8 @@ def _sources(profiles: ProfileStore, items: list[Profile]) -> dict:
                 continue
             if not root.is_dir() or root.is_symlink():
                 raise JobReadError("run_state_corrupt")
-            entries = sorted(root.iterdir())
+            entries = sorted(entry for entry in root.iterdir()
+                             if run_id is None or entry.name == run_id)
             result[(item.project_id, "", "runs")] = json.dumps(
                 [path.name for path in entries]).encode()
             for entry in entries:
@@ -496,9 +497,9 @@ def redact_text(value: str) -> str:
     return _SECRET.sub(r"\1[REDACTED]", _AUTH.sub(r"\1[REDACTED]", value))
 
 
-def read_jobs(profiles: ProfileStore, items: list[Profile]) -> tuple[list[dict], str]:
+def read_jobs(profiles: ProfileStore, items: list[Profile], *, run_id: str | None = None) -> tuple[list[dict], str]:
     """
-    Capture a complete authorized projection and optimistic source revision.
+    Capture authorized evidence for the entire selection or one exact job.
     profiles: Profile home used to resolve default state locations.
     items: Already authorized current and archived profiles.
     Returns: Validated jobs and digest of selected profile/source content.
@@ -507,9 +508,9 @@ def read_jobs(profiles: ProfileStore, items: list[Profile]) -> tuple[list[dict],
     """
     if len({item.project_id for item in items}) != len(items):
         raise JobReadError("project_identity_ambiguous")
-    sources = _sources(profiles, items)
+    sources = _sources(profiles, items, run_id)
     rows = [row for item in items for row in _job_rows(item, sources)]
-    if sources != _sources(profiles, items):
+    if sources != _sources(profiles, items, run_id):
         raise JobReadError("job_snapshot_changed", 409)
     # Normalize offsets before comparing; textual ISO offsets do not order UTC instants.
     rows.sort(key=lambda row: row["run_id"])

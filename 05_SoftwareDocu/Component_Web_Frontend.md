@@ -45,6 +45,11 @@ own these views. Scope, filters, sorting, page and open detail state survive
 ordinary refreshes and returning from a job. Composite job identity is project ID
 plus run ID; a run ID alone cannot select a job across projects.
 
+Ticket lists appear as each authorized project finishes. Status requests run one at a time
+per operation, with separate notices for concurrent tickets and a 30-second deadline.
+Network origins without randomUUID use cryptographic random bytes for UUID v4 command keys.
+An independently validated job detail remains available across unrelated list errors.
+
 ## Job details presentation
 
 `JobDetails.tsx` exposes exactly three tabs: Activity, Agent sessions and Job

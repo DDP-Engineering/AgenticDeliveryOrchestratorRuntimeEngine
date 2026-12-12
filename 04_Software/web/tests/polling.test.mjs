@@ -71,3 +71,33 @@ test("stop clears the timer and the visibility listener", () => {
   page.setVisibility("visible");
   assert.equal(ticks, 0);
 });
+
+
+test("slow status reads finish before the next request and abort on cleanup", async () => {
+  const { startStatusPolling } = await import("../src/polling.ts");
+  const page = fakeEnv();
+  const signals = [];
+  let release;
+  const stop = startStatusPolling(signal => {
+    signals.push(signal);
+    return new Promise(resolve => { release = resolve; });
+  }, 2000, page.env);
+  page.elapse(); page.elapse();
+  assert.equal(signals.length, 1);
+  release();
+  await new Promise(resolve => setImmediate(resolve));
+  page.elapse();
+  assert.equal(signals.length, 2);
+  stop();
+  assert.ok(signals[1].aborted);
+  release();
+});
+
+test("LAN command keys remain random v4 UUIDs without randomUUID", async () => {
+  const { commandKey } = await import("../src/polling.ts");
+  const provider = { getRandomValues: crypto.getRandomValues.bind(crypto) };
+  const id = commandKey(provider);
+  assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.notEqual(id, commandKey(provider));
+  assert.throws(() => commandKey({}));
+});

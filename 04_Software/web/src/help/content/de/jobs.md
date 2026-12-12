@@ -49,6 +49,8 @@ Antworten Sie mit einem normalen Kommentar am Ticket und setzen Sie dann `agent-
 
 ## Freigabe {#approval}
 
+Details werden separat aktualisiert und bleiben bei Listenfehlern verfügbar.
+
 Der letzte erlaubte Start kann den Auftrag abschließen. Pi erhält alle neuen Antworten.
 
 Die menschliche Freigabe vor Veröffentlichung ist standardmäßig aktiv. Administratoren können **Menschliche Freigabe vor PR/MR verlangen** in Einstellungen ändern. Ohne diese Freigabe prüft ADORE vor Veröffentlichung Kandidat und Ziel auf Aktualität; Repository-Tests bleiben Aufgabe des Agenten.

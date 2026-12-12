@@ -276,6 +276,7 @@ test("tickets sub-tab reads open tickets on request and controls them safely", a
     await page.getByRole("button", { name: "Add labels and start", exact: true }).click();
     await expect(page.locator(".ticket-notice")).toContainText("Labels added: agent-ready.");
     await expect(page.locator(".ticket-notice")).toContainText("Start for #22 queued");
+    await expect(page.locator(".ticket-notice")).toContainText("Start for #21 queued");
 
     // A ticket without a priority asks for one.
     const unlabelled = rows.filter({ hasText: "#25" });

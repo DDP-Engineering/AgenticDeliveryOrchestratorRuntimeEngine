@@ -339,7 +339,7 @@ test.describe("Direct job evidence", () => {
   });
 
   for (const corruption of ["workflow-list", "workflow-detail", "direct", "stage"]) {
-    test(`corrupt ${corruption} hides previously valid direct evidence`, async ({page}) => {
+    test(`direct evidence depends on detail validity for ${corruption}`, async ({page}) => {
       await page.clock.install();
       await signIn(page); await page.goto("/jobs?project=alpha&run=ux-direct-passed");
       await page.getByRole("tab",{name:"Job details",exact:true}).click();
@@ -357,10 +357,13 @@ test.describe("Direct job evidence", () => {
       // Trigger the actual visible polling timer after a successful read.
       const refreshed = page.waitForResponse(response => response.url().includes(corruption === "workflow-list" ? "/jobs-page?" : "/ux-direct-passed"));
       await page.clock.fastForward(16000); await refreshed;
+      if (corruption === "workflow-list") {
+        await expect(page.locator(".direct-evidence")).toContainText("Latest recorded attempt");
+        return;
+      }
       await expect(page.locator(".data-feedback[role=alert]").first()).toBeVisible();
       await expect(page.locator(".detail-panel")).toHaveCount(0);
       await expect(page.locator(".direct-evidence")).toHaveCount(0);
-      if (corruption === "workflow-list") await expect(page.locator(".action-jobs-table, .table-pagination")).toHaveCount(0);
     });
   }
 

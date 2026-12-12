@@ -49,6 +49,8 @@ Răspundeți cu un comentariu obișnuit pe tichet, apoi adăugați `agent-answer
 
 ## Aprobare {#approval}
 
+Detaliile se actualizează separat și rămân disponibile dacă lista nu se încarcă.
+
 Ultima lansare permisă poate încheia lucrarea. Pi primește toate răspunsurile noi la clarificare.
 
 Aprobarea umană înainte de publicare este activată implicit. Administratorii pot modifica **Cere aprobare umană înainte de PR/MR** în Setări. Când este dezactivată, ADORE verifică actualitatea candidatului și a țintei înainte de publicare; testele repository-ului rămân responsabilitatea agentului.

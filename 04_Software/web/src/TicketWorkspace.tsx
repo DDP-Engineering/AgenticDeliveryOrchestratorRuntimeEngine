@@ -1,8 +1,9 @@
+import { commandKey } from "./polling";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, describeError } from "./errors";
 import { messages, type Locale } from "./i18n";
 import { safeEvidenceLink } from "./jobModel";
-import { startVisiblePolling } from "./polling";
+import { startStatusPolling } from "./polling";
 import { keptLabels, outcomeText } from "./operationReason";
 import { jobCopy } from "./jobCopy";
 import { recoveryCopy } from "./recoveryCopy";
@@ -14,7 +15,7 @@ import { CONTEXT_TOPICS } from "./help/topics.ts";
 import { ForgeMarkdown } from "./forgeMarkdown";
 import type { TicketBodyMode } from "./ticketPreferences";
 
-type Request = <T>(path: string, method?: string, body?: unknown, csrf?: string) => Promise<T>;
+type Request = <T>(path: string, method?: string, body?: unknown, csrf?: string, signal?: AbortSignal) => Promise<T>;
 type TicketJob = { run_id: string; lifecycle: string; state_revision?: string };
 type Ticket = {
   iid: number; title: string; description: string; labels: string[]; author: string; web_url: string;
@@ -135,14 +136,14 @@ export function TicketWorkspace({ projects, showProject = false, automatic = fal
   const [busyProjects, setBusyProjects] = useState<Set<string>>(new Set());
   const busyFor=(id:string)=>busyProjects.has(id);
   const setBusy=(id:string,busy:boolean)=>setBusyProjects(previous=>{const next=new Set(previous);if(busy)next.add(id);else next.delete(id);return next;});
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [commandStatusError, setCommandStatusError] = useState(false);
+  const [notices, setNotices] = useState<Record<string, Notice>>({});
+  const track = (key: string, notice: Notice) => setNotices(previous => ({ ...previous, [key]: notice }));
   const [actionError, setActionError] = useState<{ error: unknown; project: Project } | null>(null);
-  const scopeKey = projects.map(project=>project.id).sort().join(",");
+  const scopeKey = JSON.stringify([csrf, projects.map(project => project.id)]);
   const readGeneration = useRef(0), pendingRead = useRef<string|null>(null);
   const scopeRef = useRef(scopeKey), actionGeneration=useRef(0);
   if(scopeRef.current!==scopeKey){scopeRef.current=scopeKey;actionGeneration.current++;}
-  const pendingScopes=useRef(new Map<string,Promise<PromiseSettledResult<{project:Project;list:TicketList}>[]>>());
+  const pendingScopes = useRef(new Map<string, Promise<TicketList>[]>());
   const [readScope,setReadScope] = useState(scopeKey);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -163,25 +164,31 @@ export function TicketWorkspace({ projects, showProject = false, automatic = fal
     const generation = ++readGeneration.current;
     pendingRead.current = scopeKey;
     setReading(true); setReadErrors([]); setStarting(null); setConfirm(null);
-    let pending=pendingScopes.current.get(scopeKey);
-    if(!pending){
-      pending=Promise.allSettled(projects.map(async project => ({ project, list: readTicketList(await request(`${base(project)}/tickets`)) })));
-      pendingScopes.current.set(scopeKey,pending);
-      const owned=pending;
-      void pending.finally(()=>{if(pendingScopes.current.get(scopeKey)===owned)pendingScopes.current.delete(scopeKey);});
+    setLists(null); setComments({}); setExpanded([]); setQueued([]); setOffset(0);
+    const current = () => mounted.current && generation === readGeneration.current && scopeKey === scopeRef.current;
+    let pending = pendingScopes.current.get(scopeKey);
+    if (!pending) {
+      pending = projects.map(async project => readTicketList(await request(
+        `${base(project)}/tickets`, "GET", undefined, undefined, AbortSignal.timeout(65000))));
+      pendingScopes.current.set(scopeKey, pending);
+      const owned = pending;
+      void Promise.allSettled(owned).then(() => pendingScopes.current.delete(scopeKey));
     }
-    const results = await pending;
-    if (mounted.current && generation === readGeneration.current && scopeKey === scopeRef.current) {
-      pendingRead.current=null; setReadScope(scopeKey);
-      setLists(results.flatMap(result => result.status === "fulfilled" ? [result.value] : []));
-      setReadErrors(results.flatMap((result, index) => result.status === "rejected" ? [{ project: projects[index], error: result.reason }] : []));
-      setComments({}); setExpanded([]); setQueued([]); setOffset(0); setReading(false);
-    }
+    await Promise.all(pending.map(async (result, index) => {
+      const project = projects[index];
+      try {
+        const list = await result;
+        if (current()) setLists(items => [...(items ?? []), { project, list }]);
+      } catch (error) {
+        if (current()) setReadErrors(items => [...items, { project, error }]);
+      }
+    }));
+    if (current()) { pendingRead.current = null; setReading(false); }
   };
   useEffect(()=>{
     readGeneration.current++;pendingRead.current=null;
     setLists(null);setReadErrors([]);setComments({});setExpanded([]);setQueued([]);setOffset(0);setReading(false);setStarting(null);setConfirm(null);setReadScope(scopeKey);
-    setActionError(null);setNotice(null);setCommandStatusError(false);setBusyProjects(new Set());
+    setActionError(null);setNotices({});setBusyProjects(new Set());
     if(automatic)void read();
     return()=>{readGeneration.current++;pendingRead.current=null;};
   },[scopeKey,automatic]);
@@ -224,23 +231,23 @@ export function TicketWorkspace({ projects, showProject = false, automatic = fal
     const cancelled = row.ticket.job?.lifecycle === "cancelled";
     if (cancelled && (!row.ticket.job?.state_revision || !window.confirm(
       recoveryCopy[locale].restartJobConfirm.replace("{ticket}", String(iid))))) return;
-    setBusy(row.project.id,true); setCommandStatusError(false); setActionError(null); setNotice(null); setStarting(null);
+    setBusy(row.project.id,true); setActionError(null); setStarting(null);
     try {
       if (cancelled) {
         const operation = readOperation(await request(`${base(row.project)}/operations/restart`, "POST", {
           run_id: row.ticket.job!.run_id, state_revision: row.ticket.job!.state_revision,
-          confirmed: true, workflow, idempotency_key: crypto.randomUUID(),
+          confirmed: true, workflow, idempotency_key: commandKey(),
         }, csrf));
         if (current()) {
-          setNotice({ lines: [named(row, recoveryCopy[locale].restartJob)], operation, restartProject: row.project.id });
+          track(row.key, { lines: [named(row, recoveryCopy[locale].restartJob)], operation, restartProject: row.project.id });
           setQueued(items => [...items, row.key]);
           if (operation.status === "succeeded" && operation.admitted_run_id) onOpenJob?.(row.project.id, operation.admitted_run_id);
         }
         return;
       }
-      const result = readStart(await request(`${base(row.project)}/tickets/${iid}/start`, "POST", { idempotency_key: crypto.randomUUID(), workflow, ...(chosen ? { priority: chosen } : {}) }, csrf));
+      const result = readStart(await request(`${base(row.project)}/tickets/${iid}/start`, "POST", { idempotency_key: commandKey(), workflow, ...(chosen ? { priority: chosen } : {}) }, csrf));
       const lines = [...(result.labels_added.length ? [fill(copy.labelsAdded, { labels: result.labels_added.join(", ") })] : []), named(row, fill(copy.startQueued, { iid, id: result.operation_id })), copy.startEffect];
-      if (current()) { setNotice({ lines, operation: { id: result.operation_id, status: result.status }, labels: result.labels_added }); setQueued(items => [...items, row.key]); }
+      if (current()) { track(row.key, { lines, operation: { id: result.operation_id, status: result.status }, labels: result.labels_added }); setQueued(items => [...items, row.key]); }
     } catch (cause) {
       if (!current()) return;
       setActionError({ error: cause, project: row.project });
@@ -260,10 +267,10 @@ export function TicketWorkspace({ projects, showProject = false, automatic = fal
     const current=()=>mounted.current && generation===actionGeneration.current && scopeKey===scopeRef.current;
     const { ticket } = row;
     if (busyFor(row.project.id) || row.project.archived || !ticket.job) return;
-    setBusy(row.project.id,true); setCommandStatusError(false); setActionError(null); setNotice(null);
+    setBusy(row.project.id,true); setActionError(null);
     try {
-      const operation = readOperation(await request(`${base(row.project)}/operations/retry`, "POST", { run_id: ticket.job.run_id, idempotency_key: crypto.randomUUID() }, csrf));
-      if (current()) { setNotice({ lines: [named(row, fill(copy.retryQueued, { iid: ticket.iid, id: operation.id }))], operation }); setQueued(items => [...items, row.key]); }
+      const operation = readOperation(await request(`${base(row.project)}/operations/retry`, "POST", { run_id: ticket.job.run_id, idempotency_key: commandKey() }, csrf));
+      if (current()) { track(row.key, { lines: [named(row, fill(copy.retryQueued, { iid: ticket.iid, id: operation.id }))], operation }); setQueued(items => [...items, row.key]); }
     } catch (cause) { if (current()) setActionError({ error: cause, project: row.project }); }
     finally { if (current()) setBusy(row.project.id,false); }
   };
@@ -273,40 +280,18 @@ export function TicketWorkspace({ projects, showProject = false, automatic = fal
     const current=()=>mounted.current && generation===actionGeneration.current && scopeKey===scopeRef.current;
     const iid = row.ticket.iid;
     if (busyFor(row.project.id) || row.project.archived) return;
-    setBusy(row.project.id,true); setCommandStatusError(false); setActionError(null); setNotice(null); setConfirm(null); setStarting(null);
+    setBusy(row.project.id,true); setActionError(null); setConfirm(null); setStarting(null);
     try {
-      const result = readStop(await request(`${base(row.project)}/tickets/${iid}/stop`, "POST", { idempotency_key: crypto.randomUUID(), confirmed: true }, csrf));
+      const result = readStop(await request(`${base(row.project)}/tickets/${iid}/stop`, "POST", { idempotency_key: commandKey(), confirmed: true }, csrf));
       const label = result.ready_label === "removed" ? copy.labelRemoved : result.ready_label === "absent" ? copy.labelAbsent :
         fill(copy.labelFailed, { reason: describeError(locale, new ApiError(result.ready_label_error || "unexpected_response")) });
       const cancel = result.cancel_operation_id ? fill(copy.cancelQueued, { iid, id: result.cancel_operation_id }) : fill(copy.noCancel, { iid });
-      if (current()) setNotice({ lines: [named(row, cancel), label], operation: result.cancel_operation_id ? { id: result.cancel_operation_id, status: "pending" } : undefined });
+      if (current()) track(row.key, { lines: [named(row, cancel), label], operation: result.cancel_operation_id ? { id: result.cancel_operation_id, status: "pending" } : undefined });
     } catch (cause) { if (current()) setActionError({ error: cause, project: row.project }); }
     finally { if (current()) setBusy(row.project.id,false); }
   };
 
-  // Follow the queued operation until the worker settles it.
-  const operation = notice?.operation;
-  useEffect(() => {
-    if (!operation || !["pending", "running"].includes(operation.status)) return;
-    let active = true, sequence = 0;
-    const poll = async () => {
-      const currentSequence = ++sequence;
-      try {
-        const current = readOperation(await request(`/operations/${operation.id}`));
-        if (current.id !== operation.id) throw invalid();
-        if (active && currentSequence === sequence) {
-          setCommandStatusError(false); setNotice(value => value && value.operation?.id === current.id ? { ...value, operation: current } : value);
-          if (current.status === "succeeded" && current.admitted_run_id && notice?.restartProject) onOpenJob?.(notice.restartProject, current.admitted_run_id);
-        }
-      } catch { if (active && currentSequence === sequence) setCommandStatusError(true); }
-    };
-    void poll();
-    const stopPolling = startVisiblePolling(() => void poll(), 2000);
-    return () => { active = false; stopPolling(); };
-  }, [operation?.id, operation?.status]);
-
   const pausedLists = (currentLists ?? []).filter(({ list }) => list.tickets.some(ticket => ticket.blocked_by === PICKUP_PAUSED));
-  const failure = notice?.operation && ["failed", "uncertain"].includes(notice.operation.status) ? notice.operation : null;
   const stoppable = ({ ticket, list }: Row) => !!ticket.job && !FINISHED.includes(ticket.job.lifecycle) || ticket.labels.includes(list.ready_label);
   const columns = showProject ? 6 : 5;
   const body = (source: string) => bodyMode === "source"
@@ -323,12 +308,10 @@ export function TicketWorkspace({ projects, showProject = false, automatic = fal
       {(readScope === scopeKey ? readErrors : []).map(({ project, error }) => <p className="alert" role="alert" key={project.id}>{showProject ? `${projectName(project)}: ` : ""}{describeError(locale, error)}</p>)}
       {readScope === scopeKey && actionError !== null && <p className="alert" role="alert">{showProject ? `${projectName(actionError.project)}: ` : ""}{pickupPaused(actionError.error) ? copy.pickupStopped : describeError(locale, actionError.error)}</p>}
       {pausedLists.map(({ project }) => <p className="notice ticket-pickup-stopped" role="status" key={project.id}>{showProject ? `${projectName(project)}: ` : ""}{copy.pickupStopped}</p>)}
-      {readScope === scopeKey && notice && <div className="notice ticket-notice" role="status">{notice.lines.map(line => <p key={line}>{line}</p>)}
-        {notice.operation && <p className="muted">#{notice.operation.id} · {copy.operation[notice.operation.status]}{(notice.operation.reason ? outcomeText(locale, notice.operation) : operationResultText(notice.operation.result || "", locale)) ? ` · ${(notice.operation.reason ? outcomeText(locale, notice.operation) : operationResultText(notice.operation.result || "", locale))}` : ""}</p>}
-        {notice.operation?.status === "pending" && <p>{messages[locale].workerQueueHelp}</p>}
-        {commandStatusError && <p role="alert">{jobCopy[locale].commandError}</p>}
-        {failure?.detail && <pre className="operation-detail" tabIndex={0}>{failure.detail}</pre>}
-        {keptLabels(notice.operation, notice.labels).length > 0 && <p>{fill(copy.labelsKept, { labels: keptLabels(notice.operation, notice.labels).join(", ") })}</p>}
+      {readScope === scopeKey && Object.keys(notices).length > 0 && <div className="ticket-notice">
+        {Object.entries(notices).reverse().map(([key, notice]) =>
+          <TicketNotice key={key + ":" + (notice.operation?.id ?? notice.lines.join())} initial={notice}
+            locale={locale} request={request} onOpenJob={onOpenJob} />)}
       </div>}
 
       {!currentLists && !reading && readErrors.length === 0 && <p className="muted">{copy.notRead}</p>}
@@ -406,4 +389,38 @@ export function TicketWorkspace({ projects, showProject = false, automatic = fal
       </div>}
     </section>
   </div>;
+}
+
+function TicketNotice({ initial, locale, request, onOpenJob }:
+  Pick<Props, "locale" | "request" | "onOpenJob"> & { initial: Notice }) {
+  const [notice, setNotice] = useState(initial);
+  const [commandStatusError, setCommandStatusError] = useState(false);
+  const copy = ticketCopy[locale];
+  // Follow the queued operation until the worker settles it.
+  const operation = notice.operation;
+  useEffect(() => {
+    if (!operation || !["pending", "running"].includes(operation.status)) return;
+    let active = true;
+    const poll = async (signal: AbortSignal) => {
+      try {
+        const current = readOperation(await request(`/operations/${operation.id}`, "GET", undefined, undefined, signal));
+        if (current.id !== operation.id) throw invalid();
+        if (active) {
+          setCommandStatusError(false); setNotice(value => ({ ...value, operation: current }));
+          if (current.status === "succeeded" && current.admitted_run_id && notice?.restartProject) onOpenJob?.(notice.restartProject, current.admitted_run_id);
+        }
+      } catch { if (active) setCommandStatusError(true); }
+    };
+    const stopPolling = startStatusPolling(poll, 2000);
+    return () => { active = false; stopPolling(); };
+  }, [operation?.id, operation?.status]);
+
+  const failure = notice?.operation && ["failed", "uncertain"].includes(notice.operation.status) ? notice.operation : null;
+  return <div className="notice" role="status">{notice.lines.map(line => <p key={line}>{line}</p>)}
+        {notice.operation && <p className="muted">#{notice.operation.id} · {copy.operation[notice.operation.status]}{(notice.operation.reason ? outcomeText(locale, notice.operation) : operationResultText(notice.operation.result || "", locale)) ? ` · ${(notice.operation.reason ? outcomeText(locale, notice.operation) : operationResultText(notice.operation.result || "", locale))}` : ""}</p>}
+        {notice.operation?.status === "pending" && <p>{messages[locale].workerQueueHelp}</p>}
+        {commandStatusError && <p role="alert">{jobCopy[locale].commandError}</p>}
+        {failure?.detail && <pre className="operation-detail" tabIndex={0}>{failure.detail}</pre>}
+        {keptLabels(notice.operation, notice.labels).length > 0 && <p>{fill(copy.labelsKept, { labels: keptLabels(notice.operation, notice.labels).join(", ") })}</p>}
+      </div>;
 }
