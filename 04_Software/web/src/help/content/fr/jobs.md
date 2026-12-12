@@ -49,6 +49,8 @@ Les travaux directs enregistrent un point de contrôle avant une question et le 
 
 Répondez par un commentaire normal sur le ticket, puis ajoutez `agent-answered`. Les deux sont nécessaires ; les commentaires d’ADORE lui-même ne comptent pas. ADORE retire les deux étiquettes et reprend. Les questions ne comptent pas comme des tentatives échouées. **Nombre maximal de tours de questions** (3 par défaut) limite le nombre de fois qu’une tâche peut poser des questions, et **Temps accordé à une réponse humaine** (72 heures par défaut) fait échouer la tâche à l’expiration.
 
+Limitez l’ensemble des nouvelles réponses à moins de 64 Kio, citations et titres compris. Si la tâche reste en attente à cause de leur longueur, raccourcissez-les sur le ticket avant la date limite. Une nouvelle tentative conserve les réponses enregistrées avant le lancement.
+
 ## Approbation {#approval}
 
 Une vérification sans changement ne compte plus comme une nouvelle activité.

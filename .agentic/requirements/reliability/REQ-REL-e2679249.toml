@@ -4,7 +4,7 @@ id = "REQ-REL-e2679249"
 
 title = "Keep oversized clarification batches unconsumed"
 
-status = "draft"
+status = "active"
 
 requirement = "If the quoted clarification exceeds 64 KiB the conductor shall leave the batch parked and unconsumed until corrected or timed out."
 

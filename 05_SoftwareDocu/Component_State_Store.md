@@ -60,6 +60,11 @@ publication that reached review.
 Writes use temporary-file replacement. JSONL is append-only; a torn trailing
 line may be skipped because `state.json`, not the log, drives decisions.
 
+An optional private `clarification.json` contains exactly run_id, after, through
+and thread. Its UTF-8 discussion is bounded to 64 KiB. The saved cursor equals
+after while pending and through once acknowledged. Reject malformed, linked,
+oversized or mismatched records. The next batch atomically replaces the last.
+
 ## 4. Workflow Integration
 
 The conductor selects `workflow` from the allocated pinned worktree before its

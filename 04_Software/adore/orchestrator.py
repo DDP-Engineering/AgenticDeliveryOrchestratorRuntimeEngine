@@ -79,6 +79,7 @@ from adore.prompts import PromptCatalog
 from adore.repository_auth import project_runner
 from adore.selection import ineligibility
 from adore.state import (
+    CLARIFICATION_BYTES,
     LockHeldError,
     RunState,
     StateError,
@@ -561,13 +562,17 @@ class Orchestrator:
                     self.sleep(delay)
             yield
 
-    def _reserve_execution(self, run: RunState) -> bool:
+    def _reserve_execution(
+        self, run: RunState, *, clarification: tuple[int, str] | None = None,
+    ) -> bool:
         """Reserve a resumed executor place before any execution-side effects."""
         with self.store.admission_lock():
             if self.admission_guard is not None:
                 self.admission_guard()
             if not self._has_capacity(excluding=run.run_id):
                 return False
+            if clarification:
+                self.store.save_clarification(run, *clarification)
             run.lifecycle = "working"
             self.store.save(run)
             return True
@@ -2010,6 +2015,9 @@ class Orchestrator:
         """Launch one bounded process in the job's implementation conversation."""
         if self._handoff_at_boundary(run):
             raise _CheckpointHalted("human handoff requested")
+        pending = self.store.pending_clarification(run)
+        if pending:
+            thread = pending[1]
         execute = self._execute(run)
         io_dir = self._io_dir(run.run_id)
         io_dir.mkdir(parents=True, exist_ok=True)
@@ -2074,6 +2082,9 @@ class Orchestrator:
                    if self.config.container.system_packages else {}),
                 **options,
             )
+        if pending and result.ok and not result.timed_out:
+            run.last_seen_comment_id = pending[0]
+            self.store.save(run)
         self._record_instruction_deliveries(run)
         if any(item.get("kind") == "instruction" for item in run.notification_outbox):
             self._retry_outbox(run)
@@ -3339,6 +3350,10 @@ class Orchestrator:
 
     def _park(self, run: RunState, questions: str) -> None:
         """Post questions, park without consuming the stage counter, and stop."""
+        # A question file is a response even if Pi exited with a nonzero code.
+        pending = self.store.pending_clarification(run)
+        if pending:
+            run.last_seen_comment_id = pending[0]
         clean = _sanitize(questions)
         run.clarification_rounds += 1
         if run.clarification_rounds > self.config.clarification.max_rounds:
@@ -3411,13 +3426,24 @@ class Orchestrator:
             and not self.identity.is_own_comment(item.body)
         ]
         answered = self.config.labels.lifecycle.answered in ticket.labels
-        if answers and answered:
-            if not self._reserve_execution(run):
+        pending = self.store.pending_clarification(run)
+        if not pending and answers and answered:
+            # Bound formatting work before allocating per-line quotation prefixes.
+            size = sum(len(item.author) + len(item.body) + 1 for item in answers)
+            if size <= CLARIFICATION_BYTES:
+                thread = self._render_thread(answers, limit=None)
+                if content_hash(ticket.title, ticket.description) != run.content_hash:
+                    note = self.prompts.render("review/ticket-content-changed.md")
+                    thread = f"{thread}\n\n{note}".strip()
+                if len(thread.encode("utf-8")) <= CLARIFICATION_BYTES:
+                    pending = max(item.id for item in answers), thread
+            if not pending:
+                self.log(f"{run.run_id}: clarification exceeds {CLARIFICATION_BYTES} bytes; "
+                         "shorten the answers before the clarification deadline")
+        if pending:
+            if not self._reserve_execution(run, clarification=pending):
                 return
-            content_changed = self._refresh_ticket_snapshot(
-                run, ticket, context="clarification-resume"
-            )
-            run.last_seen_comment_id = max(item.id for item in comments)
+            self._refresh_ticket_snapshot(run, ticket, context="clarification-resume")
             run.lifecycle = "working"
             run.parked_at = ""
             run.parked_polls = 0
@@ -3429,11 +3455,7 @@ class Orchestrator:
                     [self.config.labels.lifecycle.answered, self.config.labels.lifecycle.clarify],
                 )
             summary["resumed"] += 1
-            thread = self._render_thread(answers, limit=None)
-            if content_changed:
-                note = self.prompts.render("review/ticket-content-changed.md")
-                thread = f"{thread}\n\n{note}".strip()
-            self._conduct(run, ticket, thread)
+            self._conduct(run, ticket, pending[1])
             return
         parked = iso_to_datetime(run.parked_at)
         now = iso_to_datetime(utc_now_iso())

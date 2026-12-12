@@ -49,6 +49,8 @@ Direkte Jobs sichern vor einer Rückfrage einen Prüfpunkt und veröffentlichen 
 
 Antworten Sie mit einem normalen Kommentar am Ticket und setzen Sie dann `agent-answered`. Beides ist nötig; Kommentare von ADORE selbst zählen nicht. ADORE entfernt beide Labels und setzt die Arbeit fort. Fragen zählen nicht als Fehlversuche. **Maximale Rückfragerunden** (standardmäßig 3) begrenzt, wie oft ein Auftrag fragen darf, und **Wartezeit auf eine menschliche Antwort** (standardmäßig 72 Stunden) lässt den Auftrag bei Ablauf fehlschlagen.
 
+Alle neuen Antworten zusammen sollten mit Zitaten und Überschriften unter 64 KiB bleiben. Wartet der Auftrag wegen zu langer Antworten, kürzen Sie diese vor Fristablauf im Ticket. Bei einem erneuten Versuch bleiben die vor dem Start gespeicherten Antworten erhalten.
+
 ## Freigabe {#approval}
 
 Eine Prüfung ohne Änderung zählt nicht als neue Aktivität.

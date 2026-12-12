@@ -4,7 +4,7 @@ id = "REQ-REL-37e0c788"
 
 title = "Replay unacknowledged clarification replies"
 
-status = "draft"
+status = "active"
 
 requirement = "When a resumed clarification has no confirmed executor response the conductor shall replay its saved replies on the next launch."
 

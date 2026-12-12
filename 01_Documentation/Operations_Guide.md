@@ -169,7 +169,10 @@ See [Configuration](Configuration_Reference.md) for limits and scoped save rules
 
 A blocking question parks the job and appears on the source ticket. Read it from
 Job details or the forge, answer on that ticket and use the configured answered
-label. An unanswered clarification can exhaust its configured deadline.
+label. Keep the new answers together under 64 KiB, including quoted headings and
+UTF-8 formatting. If the batch exceeds this limit, shorten the existing replies
+before the original deadline. The job stays parked and the conductor logs the
+limit. Retry reuses the saved batch after an interrupted launch.
 Questions do not count as failed engineering attempts.
 
 Agent sessions also supports messages during working jobs. Send now submits at
