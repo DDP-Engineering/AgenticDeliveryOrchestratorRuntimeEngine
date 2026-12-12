@@ -1,26 +1,25 @@
 import { useEffect, useState } from "react";
 import { describeError, ApiError } from "./errors";
-import { startVisiblePolling } from "./polling";
+import { startStatusPolling } from "./polling";
 import { readCapacity, readWorkers, workerCopy, type Capacity, type Worker } from "./projectStatus";
 import type { Locale } from "./i18n";
 import { reasonSentence } from "./operationReason";
 import { HelpLink } from "./HelpCenter";
 
-type Read = <T>(path:string)=>Promise<T>;
+type Read = <T>(path:string,method?:string,body?:unknown,csrf?:string,signal?:AbortSignal)=>Promise<T>;
 
 /** Project capacity is independent of heartbeat freshness and observed worker activity. */
 export function ProjectCapacity({project,name,locale,request,refresh=0,compact=false}:{project:string;name?:string;locale:Locale;request:Read;refresh?:number;compact?:boolean}) {
   const copy=workerCopy[locale];
   const [state,setState]=useState<{project:string;data?:Capacity;error?:unknown}>({project});
   useEffect(()=>{
-    let active=true,sequence=0;
-    const load=async()=>{
-      const current=++sequence;
-      try{const data=readCapacity(await request(`/projects/${encodeURIComponent(project)}/capacity`),project);
-        if(active&&current===sequence)setState({project,data});
-      }catch(error){if(active&&current===sequence)setState({project,error});}
+    let active=true;
+    const load=async(signal: AbortSignal)=>{
+      try{const data=readCapacity(await request(`/projects/${encodeURIComponent(project)}/capacity`, "GET", undefined, undefined, signal),project);
+        if(active)setState({project,data});
+      }catch(error){if(active)setState({project,error});}
     };
-    void load();const stop=startVisiblePolling(()=>void load(),2000);
+    const stop=startStatusPolling(load,2000);
     return ()=>{active=false;stop();};
   },[project,refresh,request]);
   const data=state.project===project?state.data:undefined;
@@ -57,11 +56,11 @@ export function WorkerStatus({locale,projects,request}:{locale:Locale;projects:A
   const [state,setState]=useState<{workers?:Worker[];error?:unknown}>({});
   const copy=workerCopy[locale];
   useEffect(()=>{
-    let active=true,sequence=0;
-    const load=async()=>{const current=++sequence;try{
-      const data=readWorkers(await request("/system/workers"));if(active&&current===sequence)setState(data);
-    }catch(error){if(active&&current===sequence)setState({error});}};
-    void load();const stop=startVisiblePolling(()=>void load(),5000);return()=>{active=false;stop();};
+    let active=true;
+    const load=async(signal: AbortSignal)=>{try{
+      const data=readWorkers(await request("/system/workers", "GET", undefined, undefined, signal));if(active)setState(data);
+    }catch(error){if(active)setState({error});}};
+    const stop=startStatusPolling(load,5000);return()=>{active=false;stop();};
   },[]);
   return <div className="worker-roles"><h2>{copy.workers}</h2><p className="muted">{copy.heartbeatHelp}</p>
     {state.error!==undefined?<p className="alert" role="alert">{describeError(locale,state.error)}</p>:!state.workers?<p>…</p>:<ul>{state.workers.map((worker,index)=><li key={`${worker.role}:${worker.project_id}:${worker.run_id}:${index}`}>

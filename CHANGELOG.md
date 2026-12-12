@@ -6,6 +6,7 @@ This project follows Keep a Changelog and Semantic Versioning.
 ## [Unreleased]
 
 ### Fixed
+- Keep ticket results, operation progress and authorized job details usable across slow or failed reads.
 
 - Respect the last permitted AEGIS launch and Direct file limits, and pass all new clarification replies to Pi.
 

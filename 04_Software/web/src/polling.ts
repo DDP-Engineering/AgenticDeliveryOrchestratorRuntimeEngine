@@ -39,3 +39,30 @@ export function startVisiblePolling(tick: () => void, intervalMs: number, env: P
   if (env.document.visibilityState === "visible") start();
   return () => { env.document.removeEventListener("visibilitychange", onVisibility); halt(); };
 }
+
+
+/** Skip ticks while a read is pending. Scope disposal cancels the transport. */
+export function startStatusPolling(read: (signal: AbortSignal) => Promise<void>, intervalMs: number,
+  env: PollEnv = browserEnv()): () => void {
+  let pending: AbortController | null = null;
+  const tick = async () => {
+    if (pending) return;
+    pending = new AbortController();
+    const deadline = setTimeout(() => pending?.abort(), 30000);
+    try { await read(pending.signal); }
+    finally { clearTimeout(deadline); pending = null; }
+  };
+  void tick();
+  const stop = startVisiblePolling(() => void tick(), intervalMs, env);
+  return () => { stop(); pending?.abort(); };
+}
+
+/** Secure random command identifier also on LAN origins without randomUUID. */
+export function commandKey(provider: Crypto = crypto): string {
+  if (provider.randomUUID) return provider.randomUUID();
+  const bytes = provider.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  return Array.from(bytes, (byte, i) =>
+    ([4, 6, 8, 10].includes(i) ? "-" : "") + byte.toString(16).padStart(2, "0")).join("");
+}

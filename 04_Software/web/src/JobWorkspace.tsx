@@ -1,3 +1,4 @@
+import { commandKey } from "./polling";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, describeError } from "./errors";
 import type { Locale, MessageKey } from "./i18n";
@@ -9,7 +10,7 @@ import { commandAllowed, IncompleteJobs, readJobDetail, readJobPage, readExecuto
 import { recoveryCopy } from "./recoveryCopy";
 import type { Workflow } from "./WorkflowChoice";
 import { DataFeedback, StatusBadge } from "./Presentation";
-import { startVisiblePolling } from "./polling";
+import { startStatusPolling } from "./polling";
 import { outcomeText } from "./operationReason";
 import { formatRoute } from "./routes";
 import { SortHeader } from "./SortHeader";
@@ -118,7 +119,7 @@ export function JobWorkspace(props: Props) {
     async signal => readJobDetail(await request(`/jobs/${encodeURIComponent(detailScope)}/${encodeURIComponent(run!)}`, "GET", undefined, undefined, signal), detailScope, run!),
     15000, refresh + reload, false);
   const detailState = readState(detailRead.data, detailRead.failure), detailFailure = detailRead.failure;
-  const visibleDetail = !["error", "incomplete", "changed"].includes(state) ? detailRead.data : null;
+  const visibleDetail = detailRead.data;
   const consumptionProjects = [...new Set([...(visible?.items.map(job => job.project_id) ?? []), ...(visibleDetail ? [visibleDetail.project_id] : [])])].sort().join(",");
   const consumptionKey = JSON.stringify([consumptionProjects, ids, renderKey, detailKey]);
   const consumption = useSnapshot(compactOverview ? null : consumptionKey, async signal => {
@@ -138,7 +139,7 @@ export function JobWorkspace(props: Props) {
   };
   const date = (value: string | null) => value ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(value)) : copy.unknown;
   const change = (key: keyof Filters, value: string | number) => setFilters(current => ({ ...current, [key]: value, offset: 0 }));
-  const busy = submitting || !!listing.failure || !!detailRead.failure ||
+  const busy = submitting || !!detailRead.failure ||
     !!visibleDetail && !projects.some(project => project.id === visibleDetail.project_id && !project.archived) ||
     operation !== null && ["pending", "running"].includes(operation.status);
 
@@ -147,24 +148,24 @@ export function JobWorkspace(props: Props) {
 
   useEffect(() => {
     let active = true;
-    const check = async () => {
+    const check = async (signal: AbortSignal) => {
       try {
-        await request("/ready"); if (active) setWorker("ready");
+        await request("/ready", "GET", undefined, undefined, signal); if (active) setWorker("ready");
       } catch (cause) { if (active) {
         setWorker(cause instanceof ApiError && cause.code === "worker_unavailable" ? "unavailable" : "error");
         setWorkerComponents(cause instanceof ApiError ? cause.components ?? [] : []);
       } }
     };
-    void check(); const stop = startVisiblePolling(() => void check(), 5000);
+    const stop = startStatusPolling(check, 5000);
     return () => { active = false; stop(); };
   }, [refresh]);
 
   useEffect(() => {
     if (!operation || !["pending", "running"].includes(operation.status)) return;
     let active = true;
-    const poll = async () => {
+    const poll = async (signal: AbortSignal) => {
       try {
-        const current = readOperation(await request(`/operations/${operation.id}`));
+        const current = readOperation(await request(`/operations/${operation.id}`, "GET", undefined, undefined, signal));
         if (current.id !== operation.id) throw new ApiError("unexpected_response");
         if (!active) return;
         setOperation(current); setCommandStatusError(false);
@@ -174,7 +175,7 @@ export function JobWorkspace(props: Props) {
         if (!["pending", "running"].includes(current.status)) setReload(value => value + 1);
       } catch { if (active) setCommandStatusError(true); }
     };
-    void poll(); const stop = startVisiblePolling(() => void poll(), 2000);
+    const stop = startStatusPolling(poll, 2000);
     return () => { active = false; stop(); };
   }, [operation?.id, operation?.status]);
 
@@ -190,7 +191,7 @@ export function JobWorkspace(props: Props) {
     const generation = commandGeneration.current;
     try {
       const current = readOperation(await request(`/projects/${encodeURIComponent(job.project_id)}/operations/${action}`, "POST",
-        { run_id: job.run_id, idempotency_key: crypto.randomUUID(),
+        { run_id: job.run_id, idempotency_key: commandKey(),
           ...(action === "restart" ? { confirmed: true, state_revision: job.state_revision, workflow: selected } : action === "cancel" ? { confirmed: true } : {}) }, csrf));
       if (mounted.current && generation === commandGeneration.current) {
         setOperation(current);
@@ -234,8 +235,7 @@ export function JobWorkspace(props: Props) {
     {operation && <div className={`notice command-result command-${operation.status}`} role="status">#{operation.id} · {copy[operation.status === "pending" ? "queued" : operation.status]}{(operation.reason ? outcomeText(locale, operation) : operationResultText(operation.result || "", locale)) && <p>{(operation.reason ? outcomeText(locale, operation) : operationResultText(operation.result || "", locale))}</p>}{operation.status !== "succeeded" && operation.detail && <pre className="operation-detail" tabIndex={0}>{operation.detail}</pre>}{operation.status === "pending" && <p>{t("workerQueueHelp")}</p>}{commandStatusError && <p>{copy.commandError}</p>}</div>}
     {!run && mode !== "overview" && <section className="panel compact"><div className="job-filters job-basic-filters"><label htmlFor="job-search">{copy.search}<input id="job-search" type="search" maxLength={80} value={filters.q} onChange={event => change("q", event.target.value)} /></label><label>{t("status")}<select aria-label={t("status")} value={filters.group} onChange={event => change("group", event.target.value)}><option value="">{t("all")}</option>{["active", "waiting", "review", "terminal"].map(group => <option key={group} value={group}>{group === "active" ? t("activeJobs") : group === "waiting" ? copy.waiting : group === "review" ? t("inReviewStatus") : copy.terminal}</option>)}</select></label></div>
     </section>}
-    {run && !visibleDetail && state !== "changed" && feedback(detailState, detailFailure)}
-    {run && state === "changed" && feedback("changed", failure)}
+    {run && !visibleDetail && feedback(detailState, detailFailure)}
     {visibleDetail && <JobDetails key={detailKey} job={visibleDetail} locale={locale} t={t} admin={props.admin} busy={busy}
       request={request} onClose={onClose} onCommand={(action, job, workflow) => void command(action, job, workflow)}
       historyHref={identity => jobHref({ ...visibleDetail, run_id: identity })} onOpenHistory={identity => onOpen(visibleDetail.project_id, identity)}

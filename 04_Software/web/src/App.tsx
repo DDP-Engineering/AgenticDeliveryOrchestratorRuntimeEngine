@@ -1,3 +1,4 @@
+import { commandKey } from "./polling";
 import { settingTextLimit } from "./settingLimits.ts";
 import { ProjectCapacity, WorkerStatus as WorkerRoles } from "./ProjectCapacity";
 import { CapacityTable } from "./CapacityTable";
@@ -896,7 +897,7 @@ export default function App() {
     try {
       const op = readOperation(await request(
         `/projects/${encodeURIComponent(projectId)}/operations/${action}`, "POST",
-        { ...body, idempotency_key: crypto.randomUUID() }, session.csrf,
+        { ...body, idempotency_key: commandKey() }, session.csrf,
       ));
       if (submission !== operationSubmission.current) return;
       operationId.current = op.id; setOperation(op);
@@ -913,7 +914,7 @@ export default function App() {
     const submission = ++operationSubmission.current;
     try {
       const op = readOperation(await request(`/projects/${encodeURIComponent(deleteTarget.id)}/delete`, "POST",
-        { confirm_name: deleteName, idempotency_key: crypto.randomUUID(), remove_clone: deleteClone }, session.csrf));
+        { confirm_name: deleteName, idempotency_key: commandKey(), remove_clone: deleteClone }, session.csrf));
       if (submission !== operationSubmission.current) return;
       operationId.current = op.id; setOperation(op);
       setOperationVisible(true);

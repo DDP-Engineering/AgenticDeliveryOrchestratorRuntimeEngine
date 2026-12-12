@@ -25,8 +25,9 @@ statistics owns usage measurement. Job reads invoke no external command.
 the profile metadata, complete run-directory inventory and exact state, ticket
 and journal bytes. It validates all selected records, reinspects sources and
 returns ordered rows plus a SHA-256 revision. The API rechecks selected profiles
-and grants before returning any results. A failed selected project aborts the
-whole read. The projection does not call the forgiving `StateStore.list_runs`
+and grants before returning any results. A failed selected project aborts a strict list read.
+Single-job details, output and sessions verify only the exact authorized job and
+recheck its sources and project grants independently of unrelated history. The projection does not call the forgiving `StateStore.list_runs`
 or operational `read_journal` reader.
 
 ## 4. Dependencies

@@ -49,6 +49,8 @@ Reply with a normal comment on the ticket, then add `agent-answered`. Both are n
 
 ## Approval {#approval}
 
+Job details refresh separately. If the list fails, a valid detail stays available.
+
 The last allowed launch can finish the job. ADORE passes all new answers to Pi on clarification.
 
 Human approval before publication is enabled by default. Administrators can change **Require human approval before PR/MR** in Settings. When disabled, ADORE checks candidate and target freshness before publishing; repository tests remain the agent’s responsibility.
