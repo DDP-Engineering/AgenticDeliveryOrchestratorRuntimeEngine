@@ -34,7 +34,9 @@ def _store(tmp_path: Path) -> StateStore:
 
 
 @pytest.mark.parametrize("corrupt", [False, True])
-def test_ticket_execution_generations_preserve_history_and_refuse_corruption(tmp_path, corrupt):
+def test_ticket_execution_generations_preserve_history_and_refuse_corruption(
+    tmp_path, corrupt, monkeypatch,
+):
     """Latest-generation lookup preserves history and refuses corrupt current evidence."""
     store = _store(tmp_path)
     base = derive_run_id("gitea", "owner/repo", 25)
@@ -43,6 +45,18 @@ def test_ticket_execution_generations_preserve_history_and_refuse_corruption(tmp
         store.save(RunState(run_id=identity, ticket_iid=25, lifecycle="cancelled",
                             execution=execution_record()))
     original = (store.run_dir(base) / "state.json").read_bytes()
+    other = derive_run_id("gitea", "owner/repo", 26)
+    calls = []
+    iterdir = Path.iterdir
+
+    def counted(path):
+        if path == store.runs_root:
+            calls.append(path)
+        return iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", counted)
+    assert store.latest_run_ids([base, other]) == {base: base + "-r2", other: other}
+    assert len(calls) == 1
     if corrupt:
         (store.run_dir(base + "-r2") / "state.json").write_text("broken", encoding="utf-8")
         with pytest.raises(StateError):

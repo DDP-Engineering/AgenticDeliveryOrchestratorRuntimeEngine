@@ -38,7 +38,7 @@ from adore.branding import (
     EXECUTOR_BASE_IMAGE,
     EXECUTOR_NAME,
 )
-from adore.capacity import admission_limit, initial_start_slots
+from adore.capacity import admission_limit, initial_start_slots, occupied_slots
 from adore.config import (
     Config,
     branch_naming_preview,
@@ -533,13 +533,10 @@ class Orchestrator:
         excluding: Exact run already controlled by this operation.
         Returns: Whether the current canonical project limit permits another reservation.
         """
-        if self.store.invalid_runs():
+        runs, invalid = self.store.run_inventory()
+        if invalid:
             raise StateError("corrupt run state prevents safe capacity accounting")
-        occupied = self.store.execution_slots()
-        occupied.update(run.run_id for run in self.store.list_runs() if (
-            run.lifecycle in {"working", "handoff-pending"}
-            or run.lifecycle == "parked-clarification" and run.parked_polls == 0
-        ))
+        occupied = occupied_slots(self.store, runs)
         occupied.discard(excluding)
         return len(occupied) < admission_limit(self.config)
 
@@ -1379,7 +1376,7 @@ class Orchestrator:
         validate_payload_source(payload)
         return revision, "aegis"
 
-    def _pick_ticket(self, *, ticket_iid: int | None = None) -> Ticket | None:
+    def _pick_ticket(self) -> Ticket | None:
         """
         Select the highest-priority ticket that satisfies readiness.
         The eligibility label is re-checked HERE rather than trusted
@@ -1396,12 +1393,14 @@ class Orchestrator:
         """
         labels = self.config.labels
         candidates: list[Ticket] = []
-        for ticket in self.forge.list_ready(labels.lifecycle.ready):
-            if ticket_iid is not None and ticket.iid != ticket_iid:
-                continue
+        ready = self.forge.list_ready(labels.lifecycle.ready)
+        bases = [derive_run_id(self.config.platform.kind, self.config.platform.repo, ticket.iid)
+                 for ticket in ready]
+        latest = self.store.latest_run_ids(bases)
+        for ticket, base in zip(ready, bases, strict=True):
             # The shared rules also confirm the open state, the ready label and
             # the hold/exclude controls the forge filter cannot be trusted with.
-            has_run = self.store.exists(self._run_id(ticket.iid))
+            has_run = self.store.exists(latest[base])
             if ineligibility(ticket, self.config, has_run=has_run) is not None:
                 continue
             candidates.append(ticket)
@@ -3454,7 +3453,6 @@ class Orchestrator:
                 thread = f"{thread}\n\n{note}".strip()
             self._conduct(run, ticket, thread)
             return
-        run.parked_polls += 1
         parked = iso_to_datetime(run.parked_at)
         now = iso_to_datetime(utc_now_iso())
         timeout_seconds = self.config.clarification.answer_timeout_seconds()
@@ -3467,7 +3465,6 @@ class Orchestrator:
                 f"no answer within {self.config.clarification.answer_timeout}",
             )
             return
-        self.store.save(run)
 
     def _reconcile_review(self, run: RunState, summary: dict[str, Any]) -> None:
         """Observe human merge/close or begin one bounded new-task revision."""
@@ -3481,6 +3478,7 @@ class Orchestrator:
             if run.mr_missing_polls >= self.config.recovery.max_transient_retries:
                 self._fail_immediately(run, "MR_DELETED", "MR/PR was deleted")
             return
+        recovered = bool(run.mr_missing_polls)
         run.mr_missing_polls = 0
         if mr.state == "merged":
             cleanup_error = ""
@@ -3545,7 +3543,8 @@ class Orchestrator:
             self.store.save(run)
             return
         if not requested and not auto_repair:
-            self.store.save(run)
+            if recovered and not observed:
+                self.store.save(run)
             return
         if run.review_rounds >= self.config.review.max_review_rounds:
             self._fail_immediately(

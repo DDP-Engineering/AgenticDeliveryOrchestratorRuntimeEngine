@@ -23,6 +23,10 @@ audit log. The closed run-state schema is `1`.
 - omit state removed between listing enumeration and file open, without
   suppressing unrelated I/O failures or changing direct-load errors.
 
+Read-only ticket batches resolve generations from one directory inventory.
+Admission rechecks the selected family. The supervisor uses one run inventory
+for valid states and invalid identities, refusing dispatch on corruption.
+
 ## 3. Data Contract
 
 `latest_run_id(base)` validates retained members of a ticket family and returns

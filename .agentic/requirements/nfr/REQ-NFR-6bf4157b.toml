@@ -1,11 +1,11 @@
 schema = 1
 id = "REQ-NFR-6bf4157b"
 title = "Batch ticket family resolution"
-status = "draft"
+status = "active"
 requirement = "The state store shall resolve a ticket listing with one run directory inventory while rejecting malformed generations."
 verification = "Read several families and check the latest generation and invalid siblings."
 affected_paths = ["04_Software/adore/state.py"]
-linked_tests = []
+linked_tests = ["04_Software/tests/test_state.py::test_ticket_execution_generations_preserve_history_and_refuse_corruption"]
 spec = ""
 priority = "high"
 rationale = "Keep job outcomes accurate and reads responsive."

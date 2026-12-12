@@ -49,6 +49,8 @@ Répondez par un commentaire normal sur le ticket, puis ajoutez `agent-answered`
 
 ## Approbation {#approval}
 
+Une vérification sans changement ne compte plus comme une nouvelle activité.
+
 Le détail est actualisé séparément et reste visible si la liste échoue.
 
 Le dernier lancement autorisé peut terminer le travail. Pi reçoit toutes les nouvelles réponses.

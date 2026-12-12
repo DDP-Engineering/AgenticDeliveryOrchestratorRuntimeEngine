@@ -366,6 +366,7 @@ def test_overview_isolates_incompatible_project_state(tmp_path):
         active = _get(client, "?overview=true&status_group=active")
         assert attention["unreadable_projects"] == active["unreadable_projects"] == [alpha]
         assert client.get(f"/api/v1/jobs/{alpha}/old").status_code == 200
+        assert attention["active_items"] == active["items"]
         assert attention["snapshot"] == active["snapshot"]
         assert attention["counts"] == {"working": 1, "failed": 1}
         assert [(row["project_id"], row["lifecycle"]) for row in attention["items"]] == [
