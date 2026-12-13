@@ -185,7 +185,7 @@ recovery; no earlier dispatch format is read or converted.
 
 State deletion and terminal-metric deletion share the short admission boundary
 with statistics rebuilding. The preceding resource cleanup uses only the run
-lock. Run-state schema remains 1; no migration is introduced.
+lock.
 
 Current state requires `execution_pending` as a strict boolean. A newly admitted
 job sets it true with zero executor/task progress, so every state reader reports

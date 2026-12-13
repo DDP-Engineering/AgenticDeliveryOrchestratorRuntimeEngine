@@ -90,7 +90,7 @@ available while monitoring is paused, but cannot bypass readiness or capacity.
 
 Manual Start opens a compact row with Workflow, Priority when required,
 Add labels and start, and Cancel. Wide screens keep them together; narrow
-screens wrap the controls. Start no longer repeats explanatory paragraphs.
+screens wrap the controls.
 
 ## Jobs and History
 

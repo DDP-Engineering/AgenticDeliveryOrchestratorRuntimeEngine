@@ -58,8 +58,7 @@ applies to Windows/Linux and offline/online packages without a verification cach
 Full integrity and dependency verification is explicit: `Start-ADORE.cmd --verify`
 or `./start-adore.sh --verify`. At most eight readers hash regular files in
 batches of 256; the entire inventory, including native dependencies, is checked.
-Normal startup no longer detects arbitrary payload damage before services start;
-operators use the explicit full check after extraction or to diagnose corruption.
+Operators use the full check after extraction or to diagnose payload corruption.
 The native payload lives inside the installed application at adore/_native_tools.
 Node/fd/ripgrep archives have fixed published SHA-256 pins; Pi/web dependencies
 are installed only on the build host. npm metadata and upstream dependency
