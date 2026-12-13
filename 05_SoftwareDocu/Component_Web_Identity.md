@@ -216,31 +216,9 @@ an opaque protected-candidate reference. Claims, fenced completion and audit upd
 use short SQLite transactions; no subprocess executes inside a transaction.
 `authorize_effect` repeats actor/project checks before an effect. Stale owner or
 operation generations raise `OwnershipError`, a `WebStoreError` subtype. Global
-references cannot carry a project or be consumed by a project worker. See
-Component_Web_Worker.md for process participation and admission/cancellation contracts.
-
-
-Actual conductor and publication scopes acquire a unique run-role owner for the
-immutable project/run, with child-process creation evidence and an independent child
-heartbeat. Manual Start and cancelled Restart admission persist the exact new
-run-owner ID/generation and `admitted_run_id` before acknowledging. Cancelled
-Restart also validates the confirmed previous state, picked ticket, chosen
-workflow and predecessor journal evidence. The child verifies both command/project and active
-run owners before effects; completed scopes relinquish only their own run role.
-Retry/Restart and automatic conduction/publication use the same run-scope hook.
-A child heartbeat failure refuses subsequent effects; missing heartbeat never permits
-another process to steal the run. Invalid child transport cannot create a missing store.
-
-
-Retry/Restart acquire their canonical run role before the CLI handler, covering
-validation, reset and resource teardown as well as conduction/publication. A command
-already owned by that exact run handle reuses it and retains it through fenced
-completion. Claims defer another active run owner; effect authorization requires
-explicit proof of any separate run handle held by the child. Historical owner
-records and configuration-domain identity validate before mutation. SQLite faults
-become typed ownership-store errors; parent and child heartbeat failure is explicit.
-Linux missing boot or masked-live-process evidence is unknown, preserving ownership.
-Recovery compares process snapshots in canonical PID/birth order.
+references cannot carry a project or be consumed by a project worker.
+See [Web Worker](Component_Web_Worker.md) for admission, cancellation,
+process participation and per-run ownership.
 
 
 Existing-store schema/audit checks use autocommit reads; only fresh initialization

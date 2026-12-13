@@ -145,6 +145,9 @@ provider; its `base_url` must be `http` or `https` with a host and no user
 name, password, query or fragment. Use the address as seen by Pi. An inline key such as
 `[executor] api_key` or `[executor.endpoint] key` is refused as an unknown key.
 
+New OpenAI and ChatGPT projects default to `gpt-6.2-sol` with `high` reasoning.
+Existing projects keep their configured selections.
+
 The provider's API key is a credential, never a value in `config.toml`: save it
 in Settings → Agent and model or put it in the profile `.env` under the
 variable Pi reads for the provider (`OPENAI_API_KEY` for `openai`,
@@ -255,6 +258,10 @@ aegis_python = "python"
 stage_timeout_overrides = { build = 5400, validate = 3600 }
 ```
 
+- `mode` accepts `auto` (default) or `direct` for new jobs. `auto` detects
+  AEGIS, refuses a present unusable payload, and uses Direct when absent.
+  `direct` skips AEGIS even when installed. Manual Start and Restart carry an
+  explicit `aegis` or `direct` override. Retry and continuation use the saved workflow.
 - `default_kind` and mapping values accept `feature`, `fix`, or `change`.
 - Bug/fix labels win over change, configured feature labels follow, and
   `default_kind` is used only when no configured label matches.
@@ -511,33 +518,3 @@ Non-budget binding preserves scalar types as well as values: boolean false and n
 `polling.max_concurrent_runs` is the sole project parallel-job limit, default 1, shared by CLI admission, supervisor dispatch and web Settings/portable transfer. It is a positive integer; there is no separate parallelism boolean. A current reviewed pending candidate can only lower admission capacity before safe application. Saved and effective values are distinct during staging; queued starts/resumptions wait until occupied slots are below the effective ceiling. Already admitted jobs continue against their unchanged active revision. Staged increases wait for safe application, and explicit discard removes the staged lower ceiling. Corrupt or stale pending evidence refuses admission and names the pending record to inspect/discard.
 
 After a lower N, already-started executors continue, while queued initial reservations wait for actual start capacity. Pending reservations retain their dispatch evidence; they do not block each other indefinitely. Initial activation rechecks current N atomically in the conductor as well as limiting supervisor dispatch.
-
-Removed settings are errors, not ignored inputs. Delete executor.command,
-executor.mode, readiness.max_scope_hint, clarification.reminder_after,
-review.review_reminder_after and metrics.capture_resource from existing TOML
-before using this build. Internet access (executor.internet), web search,
-clarification.answer_timeout and clarification.max_rounds retain their behavior.
-New OpenAI and ChatGPT project setup defaults to `gpt-6.2-sol` with `high` reasoning. Existing project selections are preserved.
-
-## New-job workflow default
-
-`workflow.mode` accepts exactly `auto` (default) or `direct`. Automatic polling and manual requests without an override use this value. `auto` detects AEGIS, refuses a present unusable payload, and uses Direct when absent. `direct` skips AEGIS even when installed. Manual Start and Restart carry an explicit `aegis` or `direct` override. Existing jobs retain their saved workflow on Retry and continuation. `workflow.default_kind` selects an AEGIS task type, independently of this setting.
-
-## Removed configuration and operator cleanup
-
-The current configuration has no parked TTL fields, `[reconcile]` section,
-`review.trigger`, `local.account`, or `clarification.timeout_state`. Local execution
-uses the actual ADORE process account; its persisted resource identity remains checked.
-Question expiry fails the job and revision triggering uses labels.
-
-Before using this build, remove the retired fields from project configs and rebuild
-pending/imported configuration drafts containing them. Native saved execution plans
-whose `policy.local.settings` still contains `account` are unsupported. Preserve the
-worktree/conversation, then review both the plan in `state.json` and `execution-plan.json`
-under the stopped job directory. Manual correction must remove the obsolete field from
-both copies and renew their current integrity fingerprints; deleting the field alone
-is insufficient. Alternatively remove the unsupported stopped job records explicitly
-after exporting their retained evidence. This is an operator action, not an application
-upgrade path. No job data, consumption or database is reset automatically.
-There is no compatibility reader or migration. Validate changed project values against
-the published intervals; adjust unsupported values explicitly before resuming jobs.

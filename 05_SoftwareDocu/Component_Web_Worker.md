@@ -192,8 +192,10 @@ audit, readiness, CLI and state tests, plus four-locale operation-reason tests.
 
 Actual conductor and publication scopes acquire a unique run-role owner for the
 immutable project/run, with child-process creation evidence and an independent child
-heartbeat. Manual Start admission persists the exact run-owner ID/generation on its
-operation before acknowledging. The child verifies both command/project and active
+heartbeat. Manual Start and cancelled Restart admission persist the exact run-owner
+ID/generation and `admitted_run_id` before acknowledging. Cancelled Restart also
+validates the confirmed previous state, picked ticket, chosen workflow and
+predecessor journal evidence. The child verifies both command/project and active
 run owners before effects; completed scopes relinquish only their own run role.
 Retry/Restart and automatic conduction/publication use the same run-scope hook.
 A child heartbeat failure refuses subsequent effects; missing heartbeat never permits
@@ -219,14 +221,8 @@ capacity always counts all working jobs in that project. Completion verifies own
 project/domain/run scope and validates the persisted operation again.
 
 
-Existing-store schema/audit checks use autocommit reads; only fresh initialization
-(or waiting to recheck a schema-0 store being initialized) takes the initialization
-writer lock. Corrupt existing history remains refused. Owner history is read and
-validated outside the writer transaction; registration compares its latest validated
-snapshot through an indexed generation lookup before inserting the successor.
-The current unique owner/resource indexes are validated at open. Deterministic
-held-projection tests prove another role can commit a heartbeat before validation
-is released, without replacing real SQLite writes with mocks.
+See [Web Identity](Component_Web_Identity.md#explicit-operation-ownership) for
+the database initialization and owner-registration transactions.
 
 ## Per-run engine scope
 

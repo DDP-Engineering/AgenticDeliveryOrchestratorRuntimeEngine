@@ -101,8 +101,7 @@ defaults. There is no compatibility with earlier builds: an unknown top-level
 section is an error, and `validate_config` refuses any key the build does not
 read, in every section and subtable (`labels.*`, `container.egress`), with
 `[section] unknown key 'x': remove it from config.toml`; `[local]` and
-`[execution]` have their own strict validators. The removed `[state] channel`
-key is refused like any other unknown key.
+`[execution]` have their own strict validators.
 
 `ExecutorConfig` (`[executor]`) configures Pi, ADORE's only coding agent:
 `provider` (required), `model` (required, the model ID within the provider),
@@ -112,12 +111,8 @@ key is refused like any other unknown key.
 `none`, the `WEB_SEARCH_CHOICES` of `pi_providers.py`), `questions_file` and `env_keys` (default empty:
 additional secret names; the provider's key variable is always passed, and
 with internet on and `brave` or `tavily` search the `SEARCH_KEY_VARIABLES`
-entry `BRAVE_API_KEY` or `TAVILY_API_KEY`). The removed
-`default` and `stage_host_auth` keys and every other `[executor.<name>]` table
-are refused as unknown `[executor]` keys, and the removed `[labels] executor`
-table as an unknown `[labels]` key. Unknown keys inside `[executor]` and
-`[executor.endpoint]`, such as an inline `api_key`, are refused by name. There
-is no migration.
+entry `BRAVE_API_KEY` or `TAVILY_API_KEY`). Unknown keys inside `[executor]`
+and `[executor.endpoint]`, such as an inline `api_key`, are refused by name.
 
 `_provider_issues` checks the provider rules against the shipped Pi catalog
 (`adore/pi_providers.py`, `pi_catalog.json`), generated from Pi 1.10.0:
@@ -285,8 +280,5 @@ have 1..10 delays of 0..3600 seconds; environment and Azure-name lists retain th
 closed domains. Label length, endpoint length and reviewer count are shared resource
 constraints. Web connection edits remain atomic and provider changes revalidate overrides.
 
-Retired configuration is not converted: remove parked TTL fields, the reconcile section,
-review.trigger, local.account and clarification.timeout_state explicitly. Native plan
-settings now contain only the project PATH; observed process account identity stays part
-of native resource verification. Existing unsupported operator data must be edited or
-removed explicitly as documented in the Configuration Reference. Web schema remains 1.
+Native plan settings contain only the project PATH. Native resource verification
+checks the observed process account identity.

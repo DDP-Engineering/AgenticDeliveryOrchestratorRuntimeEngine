@@ -29,9 +29,7 @@ optional self-contained static HTML file.
 - `profile_stats(db_path)` - one project's headline figures (runs, merged,
   failed, success_rate, avg_span_s, launches, tokens, cost, last_run) for the
   `adore profile list`/`show` commands; a missing DB yields zeros.
-- `is_terminal(lifecycle)` - only runtime-emitted terminal states are
-  recordable: `done`, `failed`, `cancelled`, and `handed-off`. Historical phantom names such
-  as `ticket-closed`, `deleted`, and `stale` are not accepted.
+- `is_terminal(lifecycle)` accepts `done`, `failed`, `cancelled`, and `handed-off`.
 
 Explicitly not owned: when to record (orchestrator, at terminal
 transitions), token extraction (executor launcher), resource probing

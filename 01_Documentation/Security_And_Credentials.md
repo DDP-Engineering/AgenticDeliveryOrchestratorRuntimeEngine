@@ -196,13 +196,10 @@ ChatGPT sign-in would first need OpenAI's interest form for such products.
 
 ## Pi Sign-In
 
-ADORE copies no host sign-in into a container: the former `stage_host_auth`
-bridge is removed, and the key is refused with `[executor] unknown key
-'stage_host_auth': remove it from config.toml`. Pi in a container runs with
-ADORE's own agent directory (`/home/adore/.adore-pi-agent`) and reads nothing
-from `~/.pi`, so a container project uses a provider API key in the
-provider's environment variable, or a short-lived ChatGPT access token (see
-above). ADORE's guard extension, loaded for every
+Pi runs in the container with ADORE's agent directory
+(`/home/adore/.adore-pi-agent`). A container project authenticates with a
+provider API key in the provider's environment variable or with a short-lived
+ChatGPT access token (see above). ADORE's guard extension, loaded for every
 container Pi run, refuses `git push` and the `gh`, `glab` and `tea` commands in
 the agent's shell; the boundary stays that no forge credential is in the
 container.
