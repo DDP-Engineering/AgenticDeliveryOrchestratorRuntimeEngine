@@ -13,6 +13,11 @@ image and expandable **Environment preparation instructions**. The administrator
 also sees the resolved server profile `config.toml` path; authorized developers
 see guidance to contact the administrator. Local projects omit this notice.
 
+Each container project uses the Pi version installed in its selected image.
+To update Pi, prepare the replacement image and select its tag in the project
+settings. For a custom image, rebuild it with the updated Pi and the project's
+toolchain, then save the matching image definition in ADORE.
+
 ## Create the definition in the project repository
 
 Use a standard Dockerfile. The recommended layout is:

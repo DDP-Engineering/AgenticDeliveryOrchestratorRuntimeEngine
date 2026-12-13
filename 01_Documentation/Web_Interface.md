@@ -99,6 +99,10 @@ scope. Each row shows the saved status, Workflow, current Stage and consumption.
 History shows the selected project's terminal jobs. Opening a job preserves its
 project/run identity; automatic refresh must not reset the selected view.
 
+Jobs and History load consumption for the displayed rows or the open job detail.
+Overview skips consumption reads. Statistics and its CSV export use the full
+selected reporting scope.
+
 Stage and lifecycle are distinct. Done can mean the engineering stages finished
 while approval or human review is still pending. Old activity timestamps are
 recorded evidence age, not proof that an executor stopped.
