@@ -1,7 +1,5 @@
 # Ce face ADORE
 
-Aprobarea umană înainte de publicare este activată implicit. Administratorii pot modifica **Cere aprobare umană înainte de PR/MR** în Setări. Când este dezactivată, ADORE verifică actualitatea candidatului și a țintei înainte de publicare; testele repository-ului rămân responsabilitatea agentului.
-
 ADORE transformă un tichet pregătit de pe forge-ul de cod într-un MR/PR ciornă (merge request sau pull request) pe care oamenii îl revizuiesc. Această pagină explică fluxul și cele două roluri; celelalte subiecte acoperă fiecare ecran.
 
 ## Ce face ADORE {#what-adore-does}
@@ -12,6 +10,8 @@ ADORE urmărește proiectele înrolate de un administrator. Când un tichet de p
 - Agentul urmează fluxul AEGIS al repository-ului, o etapă pe rând: Încadrare, Specificare, Proiectare, Construire și Validare. Specificarea și Proiectarea pot fi omise când cerințe existente acoperă deja modificarea.
 - ADORE urmărește rezultatul raportat de agent și cere unei persoane să aprobe candidatul.
 - După aprobare, ADORE publică un MR/PR ciornă pe care oamenii îl revizuiesc. Un proiect poate fi setat să publice în schimb un MR/PR pregătit pentru review.
+
+Aprobarea umană înainte de publicare este activată implicit. Administratorii pot modifica **Cere aprobare umană înainte de PR/MR** în Setări. Când este dezactivată, ADORE verifică actualitatea candidatului și a țintei înainte de publicare; testele repository-ului rămân responsabilitatea agentului.
 
 > ADORE nu integrează niciodată modificările. Nu are nicio operație de integrare (merge); decizia de a integra aparține unei persoane, pe forge.
 

@@ -23,6 +23,10 @@ target; operational settings always publish only to their own project.
 `EnvironmentPreparation.prepare`. Existing long mutation/probe routes return 202
 `{id,status,domain,project_id}`; administrator operation reads expose confirmed
 `outcome:{status_code,body}`. `completedConfiguration` is the browser bridge.
+An unexpected exception in an environment preparation job records
+`environment_preparation_failed` and logs, at error level on
+`adore.web.environment`, the job stage, the exception class and its raising
+file and line, never the exception text or command output.
 
 ## Invariants
 

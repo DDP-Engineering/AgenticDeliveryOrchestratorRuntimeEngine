@@ -11,6 +11,8 @@ import tempfile
 from threading import local
 from time import monotonic, sleep
 
+from adore.util import is_linked
+
 _HELD = local()
 
 
@@ -49,7 +51,7 @@ def resource_lock(path: Path, *, timeout: float = 10) -> Iterator[None]:
         for part in (path, *path.parents):
             if part.exists() or part.is_symlink():
                 info = part.lstat()
-                if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                if is_linked(info):
                     raise ResourceLockError("shared resource lock storage is linked")
         path.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)

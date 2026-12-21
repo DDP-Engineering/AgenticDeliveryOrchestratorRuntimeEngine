@@ -21,7 +21,9 @@ The installer exposes `install_pi`, `verify_pi`, `managed_pi` and typed
 LocalTarget lends scoped RPC pipes through `pi_session` and retains the strict
 AEGIS file transport. `LocalTarget.run_verification(command, *, timeout)` accepts
 only the exact nonempty configured single-line NUL-free workflow command;
-`probe_local_executor` reports closed readiness causes.
+`probe_local_executor` reports closed readiness causes; its only text is the
+bare `vX.Y.Z` `node_version` of a `node-incompatible` Node, and the web shows
+an exit code only when it is nonzero.
 
 ## Invariants
 
@@ -43,7 +45,8 @@ only the exact nonempty configured single-line NUL-free workflow command;
   direct verification selects the absolute bound SystemRoot/System32/cmd.exe
   on Windows or /bin/sh on Linux, never project PATH/COMSPEC.
 - Native Python standard streams use authoritative `PYTHONIOENCODING=utf-8` on Windows/Linux. Ambient Python flags remain
-  filtered; invalid UTF-8 evidence is still a typed failure, never replaced.
+  filtered; invalid UTF-8 evidence is still a typed failure, never replaced. The drain keeps reading to EOF after
+  a decode error, so the child never blocks on a full pipe until its timeout.
 
 ## Change map
 

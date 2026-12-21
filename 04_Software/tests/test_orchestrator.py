@@ -1391,6 +1391,41 @@ def test_cancelled_restart_preserves_evidence_and_creates_fresh_job(tmp_path, mo
                for event in engine.store.read_journal(fresh.run_id))
 
 
+@pytest.mark.parametrize("failure", ["labels", "cleanup"])
+def test_restart_relabels_before_abandoning_the_job(tmp_path, monkeypatch, failure):
+    """
+    A forge label failure stops a restart before the old job is removed, and a
+             refused cleanup puts the ticket's labels back, so a ticket never
+             ends without a job and without its ready label.
+    """
+    from hashlib import sha256
+
+    engine, forge, worktrees, _, executor, _ = direct_engine(tmp_path, monkeypatch)
+    executor.attempts.append(direct_edit(worktrees))
+    engine.poll_once(ticket_iid=7)
+    previous = "github-owner-repo-7"
+    assert engine.cancel(previous)
+    failed = engine.store.load(previous)
+    failed.lifecycle = "failed"  # a failed job is removed, not retained, on restart
+    engine.store.save(failed)
+    raw = (engine.store.run_dir(previous) / "state.json").read_bytes()
+    labels = list(forge.ticket.labels)
+    if failure == "labels":
+        def unavailable(iid, names):
+            raise ForgeError("label unavailable")
+        forge.add_labels = unavailable
+        with pytest.raises(ForgeError):
+            engine.restart(previous, sha256(raw).hexdigest(), workflow="direct")
+    else:
+        def refuse(*args, **kwargs):
+            raise IsolationError("unsafe cleanup")
+        monkeypatch.setattr(worktrees, "remove", refuse)
+        with pytest.raises(IsolationError):
+            engine.restart(previous, sha256(raw).hexdigest(), workflow="direct")
+    assert (engine.store.run_dir(previous) / "state.json").read_bytes() == raw
+    assert sorted(forge.ticket.labels) == sorted(labels)
+
+
 @pytest.mark.parametrize("infrastructure_error", [False, True])
 def test_direct_integration_conflict_returns_to_fresh_build(
     tmp_path, monkeypatch, infrastructure_error,
@@ -1712,7 +1747,7 @@ def test_retry_continues_design_return_and_exposes_stage_before_checkpoint(
 
     def checkpoint(run_id, message):
         """Observe the public Jobs projection while checkpoint work is pending."""
-        engine.poll_once(locked=True)
+        engine.poll_once()
         rows, _ = read_jobs(profiles, [item])
         observed.append((message, rows[0]["stage"], rows[0]["lifecycle"]))
         return commit(run_id, message)
@@ -4750,25 +4785,14 @@ def test_cleanup_removes_no_proxy_or_network_when_executor_listing_fails(
     (root / run_id).mkdir(parents=True)
     worktrees.path_for = lambda candidate: root / candidate
     worktrees.dirs = [root / run_id]
-    calls: list[str] = []
 
     def unavailable(prefix):
         raise IsolationError("container listing unavailable")
 
-    def sweep(kind):
-        def record(*args):
-            calls.append(kind)
-            return []
-        return record
-
     containers.list_executors = unavailable
     containers.list_containers = unavailable
-    containers.cleanup_orphan_containers = sweep("executors")
-    containers.cleanup_egress_proxies = sweep("proxies")
-    containers.cleanup_egress_networks = sweep("networks")
 
     report = engine.cleanup()
-    assert calls == []
     assert report["proxy_containers_removed"] == []
     assert report["egress_networks_removed"] == []
 
@@ -5748,3 +5772,137 @@ def test_large_clarification_waits(tmp_path, monkeypatch):
     forge.ticket_comments[200] = "Keep API v1"
     assert engine.poll_once()["resumed"] == 1
     assert "Keep API v1" in executor.prompts[-1]
+
+
+def test_task_creation_checkpoint_failure_fails_the_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Git failure at the first AEGIS checkpoint ends the job instead of leaving it working."""
+    from types import SimpleNamespace
+
+    engine, _, worktrees, _, executor = make_engine(tmp_path)
+
+    class Client(FakeAegis):
+        def __init__(self, *args):
+            super().__init__([task("frame")])
+
+        def probe(self):
+            return SimpleNamespace(version="0.5.0", schema=1)
+
+        def create_task(self, *args):
+            return TASK_ID
+
+    def fail_checkpoint(*args, **kwargs):
+        raise IsolationError("commit failed; dirty files retained")
+
+    monkeypatch.setattr(orchestrator_module, "AegisClient", Client)
+    monkeypatch.setattr(worktrees, "commit_all_if_dirty", fail_checkpoint)
+    run = make_run(engine)
+    run.active_task_id = None
+    run.task_ids = []
+    run.lifecycle = "failed"
+    engine.store.save(run)
+
+    assert engine.retry(run.run_id)
+
+    saved = engine.store.load(run.run_id)
+    assert saved.lifecycle == "failed"
+    assert saved.outcome == "CHECKPOINT_FAILED: commit failed; dirty files retained"
+    assert saved.active_task_id == TASK_ID
+    assert not executor.prompts
+
+
+def test_revision_checkpoint_failure_fails_the_job_not_reconciliation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A revision whose first checkpoint fails ends typed; the reconcile loop sees no error."""
+    engine, forge, worktrees, _, _ = make_engine(tmp_path)
+    run = make_run(engine)
+    run.lifecycle = "in-review"
+    run.stage = "done"
+    run.mr_iid = forge.mr.iid
+    run.mr_url = forge.mr.web_url
+    forge.mr.labels = ["agent-revise"]
+    engine.store.save(run)
+
+    class ReviewClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def probe(self):
+            return None
+
+        def create_task(self, title, task_type):
+            return "TASK-deadbeef"
+
+    def fail_checkpoint(*args, **kwargs):
+        raise IsolationError("commit failed")
+
+    conducted: list[str] = []
+    monkeypatch.setattr(orchestrator_module, "AegisClient", ReviewClient)
+    monkeypatch.setattr(worktrees, "commit_all_if_dirty", fail_checkpoint)
+    monkeypatch.setattr(engine, "_conduct", lambda state, ticket, thread="": (
+        conducted.append(state.run_id)))
+
+    engine._reconcile_review(run, {"revised": 0})
+
+    saved = engine.store.load(run.run_id)
+    assert saved.lifecycle == "failed"
+    assert saved.outcome == "CHECKPOINT_FAILED: commit failed"
+    assert conducted == []
+
+
+class _NativeOnlyBackend:
+    """Stands in for the project's native backend; container jobs must never reach it."""
+
+    def remove(self, *args, **kwargs):
+        raise AssertionError("a container job was handed to the native backend")
+
+
+def _container_job_in_a_project_now_local(tmp_path: Path):
+    engine, _, _, containers, _ = make_engine(tmp_path)
+    run = make_run(engine)
+    assert run.execution["plan"]["backend"] == "container"
+    engine.config.execution.backend = "local"
+    engine.backend = _NativeOnlyBackend()
+    released: list[str] = []
+    containers.release_owned = lambda name, *args, **kwargs: released.append(name)
+    return engine, run, released
+
+
+def test_cancel_releases_a_container_job_after_the_project_switched_to_local(
+    tmp_path: Path,
+) -> None:
+    """The job's saved plan, not the project's current backend, chooses its cleanup."""
+    engine, run, released = _container_job_in_a_project_now_local(tmp_path)
+    assert engine.cancel(run.run_id)
+    assert released == [run.container]
+    assert engine.store.load(run.run_id).lifecycle == "cancelled"
+
+
+def test_purge_releases_a_container_job_after_the_project_switched_to_local(
+    tmp_path: Path,
+) -> None:
+    """Profile cleanup releases a finished container job through the container manager."""
+    engine, run, released = _container_job_in_a_project_now_local(tmp_path)
+    run.lifecycle = "failed"
+    engine.store.save(run)
+    report = engine.purge_resources()
+    assert released == [run.container]
+    assert report["containers_removed"] == [run.container]
+
+
+def test_a_container_job_resumes_on_the_container_backend_in_a_local_project(
+    tmp_path: Path,
+) -> None:
+    """Scoping a saved container job replaces the project's native backend."""
+    from adore.local_execution import LocalBackend
+    from adore.orchestrator import ContainerBackend
+
+    engine, run, _ = _container_job_in_a_project_now_local(tmp_path)
+    native = LocalBackend.__new__(LocalBackend)
+    engine.backend = native
+    with engine._job_execution(run):
+        assert isinstance(engine.backend, ContainerBackend)
+        assert engine.config.execution.backend == "container"
+    assert engine.backend is native

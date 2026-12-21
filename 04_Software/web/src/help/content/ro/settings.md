@@ -6,7 +6,7 @@ Aceste setări aparțin proiectului selectat. Crearea, Setările, importurile ș
 
 ## Repository Azure și scope tichete {#azure-settings}
 
-Azure DevOps Services adaugă **URL organizație**, **Proiect Azure**, **Area Path pentru Work Items**, **Tipuri Work Item permise** și **Stări terminale Work Item** în Repository. Folosește nume native exacte ale procesului, unul pe linie. Rezervă repository-ului o subarie exactă, distinctă. Prioritatea nativă nu înlocuiește tags de prioritate. Reviewerii sunt GUID-uri de identitate Azure. Revizia folosește labels pe PR; preluarea și aprobarea folosesc tags pe Work Items. Administratorii previzualizează și aplică folosind aceleași reguli de pauză și lipsă a joburilor active; dezvoltatorii nu editează. Executor Configuration rămâne separat. CI ilizibil rămâne necunoscut, niciodată succes.
+Azure DevOps Services adaugă **URL organizație**, **Proiect Azure**, **Area Path pentru Work Items**, **Tipuri Work Item permise** și **Stări terminale Work Item** în Repository. Folosește nume native exacte ale procesului, unul pe linie. Rezervă repository-ului o subarie exactă, distinctă. Prioritatea nativă nu înlocuiește tags de prioritate. Reviewerii sunt GUID-uri de identitate Azure. Revizia folosește labels pe PR; preluarea și aprobarea folosesc tags pe Work Items. Administratorii previzualizează și aplică folosind aceleași reguli de pauză și lipsă a lucrărilor active; dezvoltatorii nu editează. Executor Configuration rămâne separat. CI ilizibil rămâne necunoscut, niciodată succes.
 
 ## Unde găsiți Setările {#where}
 
@@ -24,7 +24,7 @@ Fiecare grup este închis când deschideți Setări, iar numărul de lângă num
 |---|---|
 | Repository | Forge-ul și repository-ul, login-ul Gitea, **Ramura de integrare** (baza lucrărilor noi și destinația PR/MR-urilor), șablonul numelui ramurii lucrării, cu o regulă opțională de denumire și un exemplu în timp real, precum și numele afișat al agentului, numele resursei și e-mailul autorului commit-urilor. |
 | Tichete | **Eticheta pentru preluare**, **Eticheta de excludere de la preluare**, **Etichete de stare** (pliate), cât de des verifică ADORE forge-ul, dacă tichetele cer criterii de acceptare sau o etichetă de prioritate și tipul implicit de sarcină. Vezi [Tichete pentru preluare automată](/help/tickets#labels). |
-| Implementare | Limite per lucrare: **Limita lucrărilor active**, **Numărul maxim de lansări ale executorului per job**, **Limita timpului de lucru activ (secunde)**, **Plafonul costului jobului (USD)**, **Numărul maxim de fișiere modificate per job** și **Limita timpului pentru o încercare de etapă (secunde)**. Conține și **Clarificări**, **Recuperare după erori**, **Limite avansate de timp pe etapă** și **Publică commituri de progres**. |
+| Implementare | Limite per lucrare: **Limita lucrărilor active**, **Numărul maxim de lansări ale executorului per lucrare**, **Limita timpului de lucru activ (secunde)**, **Plafonul costului lucrării (USD)**, **Numărul maxim de fișiere modificate per lucrare** și **Limita timpului pentru o încercare de etapă (secunde)**. Conține și **Clarificări**, **Recuperare după erori**, **Limite avansate de timp pe etapă** și **Publică commituri de progres**. |
 | PR/MR și review | **Solicită review de la**, **Starea PR/MR la publicare** (Draft sau Pregătit pentru review), **Cere aprobare umană înainte de PR/MR** și eticheta de aprobare, **Șterge ramura după integrarea făcută de o persoană**, rundele de revizie și **Acțiune când verificările CI ale PR/MR eșuează** (Reparare automată, Doar notificare sau Ignoră). |
 | Statistici | **Înregistrează măsurătorile lucrărilor finalizate** și **Înregistrează tokenurile raportate de agent**. **Fișierul bazei de date pentru statistici** este afișat doar cu titlu informativ. |
 | Agent și model | Furnizorul, modelul, autentificarea și **Testează conexiunea AI** [Executori și modele](/help/executors). |
@@ -50,9 +50,9 @@ Reguli aplicabile:
 
 - **Renunță la modificări** elimină toate editările nesalvate. Anularea confirmării le păstrează fără să creeze un candidat salvat.
 - Salvarea este legată de configurația editată. O revizie depășită oprește salvarea și păstrează datele introduse. Renunțați la modificări pentru a reîncărca setările salvate înainte de a edita din nou. Modificările simultane produc un conflict.
-- Serverul verifică întreaga configurație și salvează toate modificările împreună. Salvarea revizuită doar a bugetelor permite și joburi în așteptarea clarificărilor, fără conductor activ sau operații neterminate. Alte setări cer joburi încheiate. O eroare păstrează datele introduse și candidatul pregătit.
-- Schimbările de identitate sau mediu cer și monitorizare în pauză. Alege **Pune monitorizarea în pauză** în Sumar și așteaptă terminarea lucrărilor active; pauza nu întrerupe un job.
-- Bugetele se aplică înaintea următoarei încercări sau reluări și păstrează consumul și progresul. Vezi [Bugetele jobului](#budgets).
+- Serverul verifică întreaga configurație și salvează toate modificările împreună. Salvarea revizuită doar a bugetelor permite și lucrări în așteptarea clarificărilor, fără conductor activ sau operații neterminate. Alte setări cer lucrări încheiate. O eroare păstrează datele introduse și candidatul pregătit.
+- Schimbările de identitate sau mediu cer și monitorizare în pauză. Alege **Pune monitorizarea în pauză** în Sumar și așteaptă terminarea lucrărilor active; pauza nu întrerupe o lucrare.
+- Bugetele se aplică înaintea următoarei încercări sau reluări și păstrează consumul și progresul. Vezi [Bugetele lucrării](#budgets).
 
 Valorile editabile nesalvate rămân în fila browserului pentru același cont și proiect la navigare și reîncărcare. **Renunță la modificări** le șterge; deconectarea curăță drafturile păstrate. Credențialele rămân în editorii separați. Dacă stocarea browserului este indisponibilă, ține pagina deschisă sau renunță la draft. O revizie schimbată pe server blochează Salvează până renunți la modificări și reîncarci.
 
@@ -60,15 +60,15 @@ Salvările și verificările rulează separat de lucrări și pregătiri lungi. 
 
 ## TOML original {#toml}
 
-Lângă Setările proiectului, administratorii au **Previzualizare configurație originală** și **Exportă configurația brută**. Previzualizarea arată TOML-ul salvat exact, într-un dialog care poate fi închis. Sunt excluse modificările în așteptare, fișierele de mediu separate, credențialele externe și datele joburilor în curs. Un TOML simplu poate conține valori în clar și trebuie tratat ca secret; exportul complet de construire refuză credențialele în clar.
+Lângă Setările proiectului, administratorii au **Previzualizare configurație originală** și **Exportă configurația brută**. Previzualizarea arată TOML-ul salvat exact, într-un dialog care poate fi închis. Sunt excluse modificările în așteptare, fișierele de mediu separate, credențialele externe și datele lucrărilor în curs. Un TOML simplu poate conține valori în clar și trebuie tratat ca secret; exportul complet de construire refuză credențialele în clar.
 
 Apasă **Exportă configurația brută**, alege destinația și salvează. Proiectele în container exportă un ZIP cu configurația salvată și definiția completă a imaginii. Proiectele native salvează `config.toml`. Nu există un panou de configurare a exportului. Dacă browserul nu oferă alegerea destinației, se aplică preferințele sale obișnuite de descărcare. Selectează direct ZIP-ul exportat în Proiecte → Importă configurația brută pentru a importa configurația și rețetele împreună, cu validare automată.
 
 Administratorii gestionează sursele separat în **Detalii tehnice → Definiția imaginii**. Alege un Dockerfile sau ZIP în **Fișier de definiție**; fișierul este verificat automat. **Salvează rețeta** îl păstrează, iar **Schimbă definiția** îl înlocuiește. Tot aici se adaugă bazele locale lipsă. Baza standard a executorului ADORE este inclusă automat.
 
-Definițiile sunt păstrate pe imagine și sunt comune proiectelor care o folosesc. Salvarea unei rețete nu construiește imaginea, nu schimbă setările și nu repornește joburi. ZIP-ul include toate sursele declarate pentru bazele locale și un fișier Compose pentru construire pe alt server. Sunt excluse imaginile binare și pachetele instalate ulterior de agent. Registrele și sursele de pachete trebuie să fie accesibile acolo.
+Definițiile sunt păstrate pe imagine și sunt comune proiectelor care o folosesc. Salvarea unei rețete nu construiește imaginea, nu schimbă setările și nu repornește lucrări. ZIP-ul include toate sursele declarate pentru bazele locale și un fișier Compose pentru construire pe alt server. Sunt excluse imaginile binare și pachetele instalate ulterior de agent. Registrele și sursele de pachete trebuie să fie accesibile acolo.
 
-Dacă o rețetă este coruptă, dialogul indică ce trebuie șters pe server pentru a începe din nou. Resetarea catalogului elimină definițiile de imagine salvate pentru toate proiectele; configurațiile, autentificările și joburile rămân neschimbate. ADORE nu șterge niciodată automat aceste date.
+Dacă o rețetă este coruptă, dialogul indică ce trebuie șters pe server pentru a începe din nou. Resetarea catalogului elimină definițiile de imagine salvate pentru toate proiectele; configurațiile, autentificările și lucrările rămân neschimbate. ADORE nu șterge niciodată automat aceste date.
 
 ## Administrarea mediului din container {#system-packages}
 
@@ -76,13 +76,13 @@ Administratorii activează **Permite agentului administrarea mediului** în **Se
 
 Containerele noi autorizate folosesc o politică seccomp comună care permite sandboxuri de aplicație și 512 MiB de memorie partajată dacă nu configurați altă valoare. Pe hosturile AppArmor, administratorul trebuie să instaleze întâi politica adore-executor inclusă pe hostul runtime-ului. Sandboxul aplicațiilor rămâne activ. Verificările native Windows necesită Windows. Administrarea include fișierele proiectului montate, nu administrarea hostului.
 
-## Bugetele jobului {#budgets}
+## Bugetele lucrării {#budgets}
 
 Detaliile afișează **Lansări executor** (de exemplu 9 / 20) și **Lucru activ (secunde)** lângă limitele actuale ale proiectului, independent de statisticile de tokenuri. La 90% apare avertizarea de apropiere; la limită se cere majorarea înainte de reluare. Limita implicită este 20 în înrolare și `adore init`.
 
-Administratorii pot urma **Ajustează bugetele în Setările proiectului**, deschide **Implementare**, modifica doar bugete, alege **Salvează** și confirma valorile exacte. Salvarea revizuită numai a bugetelor este permisă când joburile așteaptă clarificări, fără conductor activ sau operații neterminate. Celelalte setări păstrează verificările obișnuite de repaus și pauză; dezvoltatorii au acces doar la citire.
+Administratorii pot urma **Ajustează bugetele în Setările proiectului**, deschide **Implementare**, modifica doar bugete, alege **Salvează** și confirma valorile exacte. Salvarea revizuită numai a bugetelor este permisă când lucrările așteaptă clarificări, fără conductor activ sau operații neterminate. Celelalte setări păstrează verificările obișnuite de repaus și pauză; dezvoltatorii au acces doar la citire.
 
-Bugetele sunt recitite înaintea fiecărei încercări, inclusiv la reluare și reîncercare. Încercarea în curs își păstrează limita de timp. Lucrul activ se cumulează între reîncercări, răspunsuri și revizii; așteptarea este exclusă. Majorarea păstrează consumul, taskul și progresul salvat. Un job eșuat prin epuizarea bugetului cere în continuare **Reia** după ajustare. Configurația nevalidă sau lipsă oprește încercările următoare până la corectare.
+Bugetele sunt recitite înaintea fiecărei încercări, inclusiv la reluare și reîncercare. Încercarea în curs își păstrează limita de timp. Lucrul activ se cumulează între reîncercări, răspunsuri și revizii; așteptarea este exclusă. Majorarea păstrează consumul, taskul și progresul salvat. O lucrare eșuată prin epuizarea bugetului cere în continuare **Reia** după ajustare. Configurația nevalidă sau lipsă oprește încercările următoare până la corectare.
 
 Dacă limitele actuale nu pot fi citite, detaliile păstrează consumul salvat, dovezile și acțiunile de recuperare. Limitele arată — cu un mesaj explicit de indisponibilitate; nu se presupune o valoare implicită. Corectează configurația înainte de o nouă execuție.
 
@@ -92,12 +92,12 @@ Dacă limitele actuale nu pot fi citite, detaliile păstrează consumul salvat, 
 
 ## Capacitatea proiectului {#project-capacity}
 
-**Limita lucrărilor active** din Implementare este unica limită de joburi paralele a proiectului (`polling.max_concurrent_runs`), implicit **1**. Monitorizarea, backend-ul local/container, runtime-ul Docker/Podman/WSL, imaginea, pregătirea, agentul, modelul, bugetele și politicile aparțin acestui proiect. Un proiect ocupat nu împiedică salvarea setărilor altuia.
+**Limita lucrărilor active** din Implementare este unica limită de lucrări paralele a proiectului (`polling.max_concurrent_runs`), implicit **1**. Monitorizarea, backend-ul local/container, runtime-ul Docker/Podman/WSL, imaginea, pregătirea, agentul, modelul, bugetele și politicile aparțin acestui proiect. Un proiect ocupat nu împiedică salvarea setărilor altuia.
 
-O limită redusă pregătită oprește deja pornirile și reluările noi până când ocuparea scade sub ea; joburile deja pornite continuă; rezervările în coadă așteaptă un loc de execuție. Nu mărește niciodată limita activă. Aplicarea sigură așteaptă în continuare lucrul neterminat; valoarea salvată și candidatul rămân vizibile până la Salvează sau Renunță la modificări.
+O limită redusă pregătită oprește deja pornirile și reluările noi până când ocuparea scade sub ea; lucrările deja pornite continuă; rezervările în coadă așteaptă un loc de execuție. Nu mărește niciodată limita activă. Aplicarea sigură așteaptă în continuare lucrul neterminat; valoarea salvată și candidatul rămân vizibile până la Salvează sau Renunță la modificări.
 
 Drafturile conexiunii sunt păstrate numai când sunt valide. Corectează un endpoint invalid sau păstrează-l în memorie; credențialele nu intră în drafturile păstrate.
 
 ## Alegerea fluxului de lucru {#workflow-choice}
 
-**Flux de lucru implicit** din **Implementare** setează `workflow.mode`: `auto` detectează AEGIS și refuză o instalare inutilizabilă; `direct` ocolește AEGIS pentru joburi noi. Pornirea și repornirea suprascriu această setare per job. `workflow.default_kind` alege numai tipul sarcinii AEGIS.
+**Flux de lucru implicit** din **Implementare** setează `workflow.mode`: `auto` detectează AEGIS și refuză o instalare inutilizabilă; `direct` ocolește AEGIS pentru lucrări noi. Pornirea și repornirea suprascriu această setare per lucrare. `workflow.default_kind` alege numai tipul sarcinii AEGIS.

@@ -431,7 +431,7 @@ test("hub separates pickup and verification and keeps role-appropriate navigatio
   await expect(page.getByRole("columnheader", { name: "Monitoring", exact: true })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Environment verification", exact: true })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Actions", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("columnheader", { name: "Repo", exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Forge", exact: true })).toBeVisible();
   await expect(page.getByText("Active jobs continue when pickup is stopped.", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Pause monitoring|Activate monitoring/ })).toHaveCount(0);
   await page.getByRole("link", { name: "alpha", exact: true }).click();
@@ -1189,6 +1189,25 @@ test("host prerequisite explanation accepts the real offline API contract", asyn
   await expect(page.locator(".summary-fact").filter({ hasText: "Environment verification" })).toContainText("Verification failed");
 });
 
+test("Summary names the failed checks and leads to the ChatGPT sign-in", async ({ page }) => {
+  await page.route(/\/api\/v1\/projects(\?.*)?$/, async route => {
+    const response = await route.fetch();
+    const rows = await response.json();
+    for (const row of rows) if (row.name === "alpha") {
+      row.verification = readinessFixture(row.id, { forge_auth: false, executor_sign_in: false });
+      row.verification_requirements = row.verification.required_checks;
+    }
+    await route.fulfill({ response, json: rows });
+  });
+  await signIn(page); await page.goto("/projects/alpha");
+  const failed = page.locator(".summary-fact[data-failed-checks]");
+  await expect(failed).toContainText("Repository sign-in");
+  await expect(failed).toContainText("ChatGPT sign-in");
+  await expect(failed).not.toContainText("Git");
+  await failed.getByRole("button", { name: "Sign in with ChatGPT", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Settings", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
 test("host check result survives an older project snapshot but accepts a fresh poll", async ({ page }) => {
   await signIn(page); await page.goto("/projects/alpha");
   const fact = page.locator(".summary-fact").filter({ hasText: "Environment verification" });
@@ -1414,7 +1433,7 @@ test("job budgets show retained consumption and boundary timing in four locales"
     for (const [locale,title,warning] of [
       ["fr","Budgets du travail","Une limite de budget approche"],
       ["de","Jobbudgets","Eine Budgetgrenze nähert sich"],
-      ["ro","Bugetele jobului","Se apropie o limită de buget"],
+      ["ro","Bugetele lucrării","Se apropie o limită de buget"],
       ["en","Job budgets","Approaching a budget limit"],
     ]) {
       await page.goto("/account");

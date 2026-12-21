@@ -63,4 +63,4 @@ Istoricul modificărilor se păstrează nelimitat, cu excepția cazului în care
 
 Starea stocării și capacitatea liberă/totală măsurată sunt grupate sub lista workerelor. Un volum fizic comun apare o singură dată; volumele separate apar în tabel.
 
-Retenția auditului limitează evenimentele administrative. Istoricul joburilor nu expiră automat; ștergerea sa este o acțiune separată.
+Retenția auditului limitează evenimentele administrative. Istoricul lucrărilor nu expiră automat; ștergerea sa este o acțiune separată.

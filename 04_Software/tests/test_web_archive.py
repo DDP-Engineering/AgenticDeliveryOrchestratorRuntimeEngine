@@ -166,3 +166,48 @@ def test_named_cli_profile_cannot_poll_while_archived(tmp_path, monkeypatch, cap
     assert main(["--profile", "alpha", "run", "--once"]) == EXIT_ERROR
     assert main(["run", "--once"]) == EXIT_ERROR
     assert "archived" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("route,method,body", [
+    ("archive", "post", None), ("identity", "put", {"display_name": "Alpha project"})])
+@pytest.mark.parametrize("failure", [PermissionError(13, "denied"), ProfileError("rejected")])
+def test_a_profile_that_cannot_be_saved_is_a_typed_failure(tmp_path, monkeypatch, route,
+                                                           method, body, failure):
+    """A locked or unwritable profile.json answers 503 with a remediation, not 500."""
+    profiles = ProfileStore(tmp_path / "home")
+    profiles.create("alpha")
+    with TestClient(create_app(profiles.home)) as client:
+        headers = {"X-CSRF-Token": _login(client)}
+
+        def refuse(self, profile):
+            raise failure
+
+        monkeypatch.setattr(ProfileStore, "save", refuse)
+        response = getattr(client, method)(f"/api/v1/projects/alpha/{route}",
+                                           headers=headers, json=body)
+        assert response.status_code == 503, response.text
+        detail = response.json()["detail"]
+        assert detail["code"] == "project_save_failed"
+        assert detail["issues"][0]["code"] == "identity_update_failed"
+        assert "profile.json" in detail["message"]
+        monkeypatch.undo()
+        assert client.get("/api/v1/projects/alpha").json()["archived"] is False
+
+
+def test_restoring_a_profile_that_cannot_be_saved_is_a_typed_failure(tmp_path, monkeypatch):
+    """Restore reports the same typed failure and leaves the project archived."""
+    profiles = ProfileStore(tmp_path / "home")
+    profiles.create("alpha")
+    with TestClient(create_app(profiles.home)) as client:
+        headers = {"X-CSRF-Token": _login(client)}
+        assert client.post("/api/v1/projects/alpha/archive", headers=headers).status_code == 200
+
+        def refuse(self, profile):
+            raise PermissionError(13, "denied")
+
+        monkeypatch.setattr(ProfileStore, "save", refuse)
+        response = client.post("/api/v1/projects/alpha/restore", headers=headers)
+        assert response.status_code == 503, response.text
+        assert response.json()["detail"]["code"] == "project_save_failed"
+        monkeypatch.undo()
+        assert client.get("/api/v1/projects/alpha").json()["archived"] is True

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import wraps
 import json
-from typing import Any
+from typing import Any, TypeVar
 
 from adore.util import CommandResult, CommandRunner
 
@@ -94,6 +96,32 @@ class ForgeResponseError(ForgeError):
     """
 
 
+_Record = TypeVar("_Record")
+
+
+def record_mapper(mapper: Callable[..., _Record]) -> Callable[..., _Record]:
+    """
+    Map one platform JSON record, keeping a malformed one inside ForgeError.
+    A record that is not a mapping, misses a field or has the wrong type
+                raises ForgeResponseError, so a poller handles it like any
+                other platform failure instead of stopping on a raw KeyError.
+    mapper: Function whose last argument is the raw record (apply under
+                @staticmethod or @classmethod).
+    Returns: The guarded mapper.
+    """
+
+    @wraps(mapper)
+    def guarded(*args: Any) -> _Record:
+        if not args or not isinstance(args[-1], dict):
+            raise ForgeResponseError("malformed platform record")
+        try:
+            return mapper(*args)
+        except (KeyError, ValueError, TypeError, AttributeError) as exc:
+            raise ForgeResponseError("malformed platform record") from exc
+
+    return guarded
+
+
 class Forge(ABC):
     """
     Abstract Git-platform adapter (GitLab/GitHub/Gitea).
@@ -149,7 +177,7 @@ class Forge(ABC):
                 raise ForgeResponseError("malformed issue record")
             try:
                 ticket = self._to_ticket(item)  # type: ignore[attr-defined]
-            except (KeyError, ValueError, TypeError, AttributeError) as exc:
+            except (ForgeResponseError, KeyError, ValueError, TypeError, AttributeError) as exc:
                 raise ForgeResponseError("malformed issue record") from exc
             text = (ticket.title, ticket.description, ticket.author, ticket.state,
                     ticket.web_url, ticket.created_at, ticket.updated_at)
@@ -360,10 +388,11 @@ class Forge(ABC):
         cwd: Optional working directory (a git checkout when the
                         subcommand needs remote resolution).
         Returns: The successful CommandResult.
-        Raises ForgeError: When the command exits non-zero.
+        Raises ForgeError: When the command exits non-zero or timed out (an
+                    injected runner may report a timeout with exit code 0).
         """
         result = self.runner(argv, cwd=cwd) if cwd else self.runner(argv)
-        if not result.ok:
+        if not result.ok or result.timed_out:
             raise ForgeError(f"{argv[0]} {argv[1]} failed", result.argv, result.stderr)
         return result
 

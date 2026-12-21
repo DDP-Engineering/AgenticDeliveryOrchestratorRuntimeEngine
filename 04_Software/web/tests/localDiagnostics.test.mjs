@@ -2,6 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { localFailureText, modelFailureText, modelTestHelp, validLocalProbe } from "../src/localDiagnostics.ts";
 
+test("an incompatible Node names the found version, and a zero exit code is not shown", () => {
+  const probe = {ready: false, reason: "node-incompatible", exit_code: 0, node_version: "v24.18.0"};
+  assert.ok(validLocalProbe(probe, false));
+  assert.ok(!validLocalProbe({...probe, reason: "node-missing"}, false));
+  assert.ok(!validLocalProbe({...probe, node_version: "v24 private"}, false));
+  for (const locale of ["en", "fr", "de", "ro"]) {
+    const text = localFailureText(locale, probe);
+    assert.match(text, /v24\.18\.0/);
+    assert.doesNotMatch(text, /: 0\./);
+    assert.doesNotMatch(localFailureText(locale, {ready: false, reason: "credential-missing", exit_code: 0}), /: 0\./);
+  }
+});
+
 test("four locales distinguish local executor causes and safe exit status", () => {
   for (const locale of ["en", "fr", "de", "ro"]) {
     const texts = new Set();

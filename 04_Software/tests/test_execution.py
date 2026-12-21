@@ -187,3 +187,31 @@ def test_bound_target_spawn_verifies_identity_and_merges_env():
 def test_redacted_unicode_output_respects_byte_limit():
     """Multibyte truncation never exceeds the retained UTF-8 byte limit."""
     assert len(redact_output("\U0001f600" * 20000, {}).encode()) <= 65536
+
+
+def test_strict_drain_keeps_reading_after_invalid_utf8(tmp_path):
+    """A corrupt byte fails the capture but never stops draining the child's pipe."""
+    import sys
+    from threading import Thread
+
+    script = ("import sys; out = sys.stdout.buffer; out.write(b'ok\\xff');"
+              "out.write(b'x' * 1048576); out.flush()")
+    process = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE)
+    errors = []
+
+    def drain():
+        try:
+            preparation_runner._drain(process.stdout, tmp_path / "out.txt", [],
+                                      strict_utf8=True)
+        except ValueError as exc:
+            errors.append(exc)
+
+    thread = Thread(target=drain, daemon=True)
+    thread.start()
+    try:
+        assert process.wait(timeout=20) == 0
+    finally:
+        process.kill()
+    thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert len(errors) == 1 and isinstance(errors[0], UnicodeDecodeError)

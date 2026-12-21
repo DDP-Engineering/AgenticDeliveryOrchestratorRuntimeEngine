@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
-import json
 import math
 import re
 from statistics import median
@@ -11,6 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from adore import metrics
 from adore.state import RunState, StateError, StateStore
+from adore.util import strict_json_loads
 
 RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 TERMINAL = {
@@ -151,20 +151,8 @@ def _object(raw: bytes, code: str) -> dict:
     Returns: One unambiguous object.
     Raises AnalyticsError: Invalid encoding, object shape or JSON.
     """
-
-    def unique(pairs):
-        """Reject ambiguous duplicate persisted keys."""
-        result = dict(pairs)
-        if len(result) != len(pairs):
-            raise ValueError
-        return result
-
-    def invalid(_value):
-        """Reject nonfinite JSON constants."""
-        raise ValueError
-
     try:
-        value = json.loads(raw, object_pairs_hook=unique, parse_constant=invalid)
+        value = strict_json_loads(raw.decode("utf-8"))
         if not isinstance(value, dict):
             raise ValueError
         return value

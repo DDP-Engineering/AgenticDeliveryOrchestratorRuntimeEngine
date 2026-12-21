@@ -11,7 +11,7 @@ from urllib.parse import quote, urlsplit
 from adore.config import FORGE_CREDENTIAL_ENV
 from adore.forge.base import ForgeError
 from adore.gitea_auth import portable_tea_runner
-from adore.util import CommandRunner, run_command
+from adore.util import HTTP_STATUS_RE, CommandRunner, run_command, strict_json_loads
 
 AUTH_FILE = "repository-auth.json"
 _FIELDS = {"schema", "project_id", "provider", "repository", "login", "server", "token", "account"}
@@ -75,22 +75,10 @@ def validate_connection(provider: str, server: str, token: str, allow_http: bool
         raise RepositoryAuthError("repository_connection_invalid") from exc
 
 
-def _object(pairs):
-    """Reject duplicate JSON fields at every object boundary."""
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("duplicate field")
-        result[key] = value
-    return result
-
-
 def _identity(directory: Path) -> str:
     """Read existing immutable profile identity without exposing metadata."""
     try:
-        value = json.loads(
-            (directory / "profile.json").read_text(encoding="utf-8"), object_pairs_hook=_object
-        )
+        value = strict_json_loads((directory / "profile.json").read_text(encoding="utf-8"))
         identity = value["project_id"]
         if not isinstance(identity, str) or not re.fullmatch(r"[0-9a-f]{32}", identity):
             raise ValueError
@@ -219,7 +207,7 @@ def verify_connection(
             else:
                 argv += ["--method", "GET"]
             result = scoped([*argv, route], timeout=8)
-            statuses = re.findall(r"^HTTP/[\d.]+\s+(\d{3})", result.stderr, re.MULTILINE)
+            statuses = HTTP_STATUS_RE.findall(result.stderr)
             if (
                 not result.ok
                 or result.timed_out
@@ -228,7 +216,7 @@ def verify_connection(
                 and (not statuses or not 200 <= int(statuses[-1]) < 300)
             ):
                 raise ValueError
-            data = json.loads(result.stdout, object_pairs_hook=_object)
+            data = strict_json_loads(result.stdout)
             if not isinstance(data, dict):
                 raise ValueError
             responses.append(data)
@@ -286,7 +274,7 @@ def load_connection(directory: Path, config) -> dict | None:
             raise ValueError
         if os.name != "nt" and path.stat().st_mode & 0o077:
             raise ValueError
-        value = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_object)
+        value = strict_json_loads(path.read_text(encoding="utf-8"))
         if (
             not isinstance(value, dict)
             or set(value) != _FIELDS

@@ -107,6 +107,37 @@ def test_profile_create_rejects_duplicate_without_overwrite(tmp_path: Path) -> N
     assert store.load("dup").repo == "g/p2"
 
 
+def test_overwriting_a_profile_keeps_its_identity_and_history(tmp_path: Path) -> None:
+    """`adore init --force` rewrites the description, never the project's identity."""
+    store = _store(tmp_path)
+    first = store.create("same", repo="g/p1", display_name="Same project")
+    first.use_count, first.last_used_at = 7, "2026-12-01T10:00:00+00:00"
+    store.save(first)
+    again = store.create("same", overwrite=True, repo="g/p2")
+    loaded = store.load("same")
+    assert again.project_id == loaded.project_id == first.project_id
+    assert loaded.created_at == first.created_at
+    assert (loaded.use_count, loaded.last_used_at) == (7, "2026-12-01T10:00:00+00:00")
+    assert loaded.display_name == "Same project" and loaded.repo == "g/p2"
+
+
+def test_creating_a_profile_keeps_explicit_lifecycle_fields(tmp_path: Path) -> None:
+    """A new profile takes the fields it is given, including archived state."""
+    store = _store(tmp_path)
+    assert store.create("fresh", archived=True).archived
+    assert store.load("fresh").archived
+    assert store.create("fresh", overwrite=True, archived=False).archived is False
+
+
+def test_overwriting_an_unreadable_profile_starts_a_new_identity(tmp_path: Path) -> None:
+    """A corrupt profile.json cannot lend its identity; --force repairs it."""
+    store = _store(tmp_path)
+    store.create("broken")
+    store.profile_dir("broken").joinpath("profile.json").write_bytes(b"{")
+    repaired = store.create("broken", overwrite=True, repo="g/p3")
+    assert store.load("broken").project_id == repaired.project_id
+
+
 @pytest.mark.parametrize(
     "winerror, failures, recovered", [(5, 2, True), (32, 6, False), (None, 1, False)],
 )
@@ -486,3 +517,11 @@ def test_profile_names_that_are_paths_are_refused(tmp_path: Path, name: str) -> 
     with pytest.raises(ProfileError, match="plain name"):
         store.rename("alpha", name)
     assert [entry.name for entry in store.profiles_dir.iterdir()] == ["alpha"]
+
+
+def test_profile_metadata_is_written_with_lf_line_endings(tmp_path: Path) -> None:
+    """The same metadata bytes on every host, so diffs and digests agree."""
+    store = _store(tmp_path)
+    store.create("lf")
+    raw = (store.profiles_dir / "lf" / "profile.json").read_bytes()
+    assert b"\n" in raw and b"\r\n" not in raw

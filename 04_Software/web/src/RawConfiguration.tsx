@@ -36,9 +36,9 @@ const labels = {
     ready: "Definiția imaginii este pregătită pentru export.", required: "Este necesară definiția pentru",
     file: "Fișier de definiție", format: "Alege un Dockerfile sau un ZIP care conține fișierele de construire.",
     checking: "Se verifică definiția…", save: "Salvează rețeta", saving: "Se salvează rețeta…", change: "Schimbă definiția",
-    shared: "Definiția este comună proiectelor care folosesc aceeași imagine. Joburile în curs rămân neschimbate.",
+    shared: "Definiția este comună proiectelor care folosesc aceeași imagine. Lucrările în curs rămân neschimbate.",
     recovery: "Pe server, șterge datele de rețetă indicate pentru a începe din nou:",
-    reset: "Se elimină definițiile de imagine salvate pentru toate proiectele. Configurațiile, autentificările și joburile rămân neschimbate.",
+    reset: "Se elimină definițiile de imagine salvate pentru toate proiectele. Configurațiile, autentificările și lucrările rămân neschimbate.",
   },
 };
 

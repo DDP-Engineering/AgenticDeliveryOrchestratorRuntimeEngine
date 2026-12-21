@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from adore.executor.base import GateRun
 from adore.state import StateError
+from adore.util import is_linked
 
 LIMIT = 64 * 1024
 _MODULE = re.compile(
@@ -123,8 +124,7 @@ def record_diagnostics(root: Path, run_id: str, attempt: int, context: str,
     streams = validate_diagnostics(result.diagnostics)
     folder = root / "executor-diagnostics"
     for parent in (folder, *folder.parents):
-        if parent.is_symlink() or (parent.exists()
-                and getattr(parent.lstat(), "st_file_attributes", 0) & 0x400):
+        if parent.is_symlink() or (parent.exists() and is_linked(parent.lstat())):
             raise StateError("unsafe executor diagnostics location")
     folder.mkdir(parents=True, exist_ok=True)
     name = f"attempt-{attempt}-{uuid4().hex}.json"

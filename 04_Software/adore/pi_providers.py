@@ -118,7 +118,12 @@ def catalog() -> dict:
 
 
 def thinking_levels(provider: str, model: str) -> list[str]:
-    """Return proven Pi levels for an exact provider and model, or none."""
+    """
+    Return proven Pi levels for an exact provider and model, or none.
+    The catalog carries no thinking data for Pi's openai-codex provider, so
+                a listed ChatGPT model uses the levels of the same model id
+                under Pi's `openai` provider.
+    """
     if not isinstance(provider, str) or not isinstance(model, str):
         return []
     if provider == CUSTOM:

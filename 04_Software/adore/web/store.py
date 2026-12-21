@@ -526,14 +526,6 @@ class WebStore:
             connection.execute("UPDATE worker_owners SET activity=? WHERE id=?",
                                (activity, owner.id))
 
-    def worker_activity(self) -> str:
-        """Aggregate recent supervisor activity without confusing ownership."""
-        rows = self.worker_heartbeats(role="supervisor")
-        active = [row for row in rows if row["ready"]]
-        if not active:
-            return "unknown"
-        return "busy" if any(row["activity"] == "busy" for row in active) else "idle"
-
     def clear_worker(self, owner: WorkerOwner) -> None:
         """Stop only an idle owner; running effects retain their ownership."""
         with self._ownership_connect() as connection:
@@ -597,22 +589,6 @@ class WebStore:
                            "ready": age <= max_age_seconds})
         return result
 
-    def worker_ready(self, *, max_age_seconds: float = 10) -> bool:
-        """Readiness requires a recent supervisor heartbeat."""
-        return any(row["ready"] for row in self.worker_heartbeats(
-            role="supervisor", max_age_seconds=max_age_seconds))
-
-    def allow_login(self, username: str, client: str) -> bool:
-        """Enforce five failed attempts per identity and client in ten minutes."""
-        identity = _digest(f"{username.casefold()}\0{client}")
-        cutoff = (datetime.now(UTC) - timedelta(minutes=10)).isoformat()
-        with self._connect() as connection:
-            row = connection.execute(
-                "SELECT failures,window_started FROM login_failures WHERE identity_hash=?",
-                (identity,),
-            ).fetchone()
-        return row is None or row["window_started"] < cutoff or row["failures"] < 5
-
     def reserve_login(self, username: str, client: str) -> bool:
         """
         Admit one sign-in attempt and count it before the password is checked.
@@ -652,39 +628,21 @@ class WebStore:
             )
         return True
 
-    def record_login(self, username: str, client: str, *, success: bool) -> None:
-        """Clear the failure window after success or count a failed login."""
+    def record_successful_login(self, username: str, client: str) -> None:
+        """
+        Clear the attempt window after a successful sign-in.
+        `reserve_login` already counted the attempt (and removes ended
+                windows); success returns it, also to the client's wider window.
+        """
         identity = _digest(f"{username.casefold()}\0{client}")
-        cutoff = (datetime.now(UTC) - timedelta(minutes=10)).isoformat()
         with self._connect() as connection:
-            if success:
-                connection.execute(
-                    "DELETE FROM login_failures WHERE identity_hash=?", (identity,)
-                )
-                # A sign-in that succeeded does not use up the client's window.
-                connection.execute(
-                    "UPDATE login_failures SET failures=failures-1 "
-                    "WHERE identity_hash=? AND failures>0", (_client_window(client),)
-                )
-                return
-            connection.execute("BEGIN IMMEDIATE")
-            # A window that ended no longer limits anyone. Without this, every
-            # guessed user name would leave a row behind for good.
             connection.execute(
-                "DELETE FROM login_failures WHERE window_started<? AND identity_hash<>?",
-                (cutoff, identity),
+                "DELETE FROM login_failures WHERE identity_hash=?", (identity,)
             )
-            row = connection.execute(
-                "SELECT failures,window_started FROM login_failures WHERE identity_hash=?",
-                (identity,),
-            ).fetchone()
-            count = row["failures"] + 1 if row and row["window_started"] >= cutoff else 1
+            # A sign-in that succeeded does not use up the client's window.
             connection.execute(
-                "INSERT INTO login_failures(identity_hash,failures,window_started) "
-                "VALUES (?,?,?) ON CONFLICT(identity_hash) DO UPDATE SET "
-                "failures=excluded.failures,window_started=excluded.window_started",
-                (identity, count, row["window_started"] if row and
-                 row["window_started"] >= cutoff else _now()),
+                "UPDATE login_failures SET failures=failures-1 "
+                "WHERE identity_hash=? AND failures>0", (_client_window(client),)
             )
 
     @contextmanager

@@ -43,7 +43,14 @@ The schema, save timestamps and display-list behavior stay unchanged. Focused pr
 is test_profiles.py and test_web_profile_visibility.py, including retained HTTP503
 storage errors, genuine deleted-project404 and non-admin operation concealment.
 Each profile has an immutable 32-hex `project_id` distinct from its directory
-label: `create()` assigns a random one and `save()` requires one. A rename
+label: `create()` assigns a random one and `save()` requires one.
+`create(overwrite=True)` (`adore init --force`) keeps a readable profile's
+`project_id` and, unless given, `created_at`, `last_used_at`, `use_count`,
+`archived` and `display_name` (`_KEPT_ON_OVERWRITE`), so `repository-auth.json`
+and consumption history stay bound; only an unreadable profile gets a new ID.
+`resolve(reference)` reads a 32-hex reference as a project ID first and any other
+as a name, so a 32-character name is never mistaken for an ID; two matches raise
+`AmbiguousProfileError`. Metadata is written atomically with LF line endings. A rename
 persists that ID, while a malformed ID fails closed. A `profile.json` with
 unknown or missing keys was written by another ADORE build and is refused with
 "delete or fix that file"; nothing derives a substitute ID or fills defaults.

@@ -29,7 +29,6 @@ from adore.web.store import WebStore
 
 LOG = logging.getLogger(__name__)
 _EXECUTION = ("start", "retry", "restart", "cancel")
-_CONFIGURATION = ("pause", "resume", "delete")
 _OWNER = "ADORE_PROJECT_COMMAND_OWNER"
 _CHILD_SECONDS = 21600
 

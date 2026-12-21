@@ -14,7 +14,7 @@ from urllib.parse import quote, unquote, urlsplit
 from adore.config import load_config, validate_budgets
 from adore.profiles import Profile, ProfileStore
 from adore.state import RunState, StateError
-from adore.util import utc_now_iso
+from adore.util import strict_json_loads, utc_now_iso
 
 _RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 _FILES = ("state.json", "ticket.json", "journal.jsonl")
@@ -136,18 +136,8 @@ def _object(raw: bytes, code: str) -> dict:
     Returns: One decoded JSON object.
     Raises JobReadError: For unsupported or unparseable JSON.
     """
-    def unique(pairs: list[tuple]) -> dict:
-        """Preserve one unambiguous value for each persisted object key."""
-        value = dict(pairs)
-        if len(value) != len(pairs):
-            raise ValueError
-        return value
-
-    def invalid_constant(_value: str):
-        raise ValueError
-
     try:
-        value = json.loads(raw, object_pairs_hook=unique, parse_constant=invalid_constant)
+        value = strict_json_loads(raw.decode("utf-8"))
         if not isinstance(value, dict):
             raise ValueError
         return value

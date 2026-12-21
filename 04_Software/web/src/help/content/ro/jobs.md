@@ -5,7 +5,7 @@ O lucrare este munca pe care o face ADORE pentru un tichet, de la preluare pân�
 
 Confirmați **Anulează**. Curățarea încearcă să elimine mediul și directorul de lucru, inclusiv modificările nepublicate; pot rămâne resurse. Starea și dovezile rămân. Ștergerea este separată.
 
-Deschide **Acțiuni job**, lângă etapa curentă, pentru **Reîncearcă**, **Anulează** sau recuperarea confirmată într-un job nou, când sunt disponibile. Apar doar comenzile permise pentru acest job.
+Deschide **Acțiuni lucrare**, lângă etapa curentă, pentru **Reîncearcă**, **Anulează** sau recuperarea confirmată într-o lucrare nouă, când sunt disponibile. Apar doar comenzile permise pentru această lucrare.
 
 Pornirea este confirmată după admiterea durabilă și preluarea lucrării de către serviciu. Lucrarea are apoi propriul progres și rezultat. O comandă în coadă sau în curs nu confirmă singură admiterea. Anularea este confirmată numai după oprirea lucrării cu un rezultat de anulare salvat. Punerea cererii în coadă sau trimiterea semnalului de oprire nu confirmă anularea. Dacă rezultatul este incert, verifică lucrarea înainte de reluare.
 
@@ -13,7 +13,7 @@ Fiecare proiect are o singură limită de lucrări simultane, comună pornirii, 
 
 Lucrările simultane au dosare de lucru, resurse, credențiale și ieșiri separate. Anularea uneia lasă celelalte lucrări active. Actualizările comune pot aștepta; agenții cu resurse pregătite continuă.
 
-Proiectele progresează independent. La limita de două, două lucrări pot rula împreună, iar următoarea pornire așteaptă un loc. Oprirea aplicației oprește lucrătorii și joburile; munca întreruptă cu rezultat incert cere verificare înainte de o reîncercare explicită.
+Proiectele progresează independent. La limita de două, două lucrări pot rula împreună, iar următoarea pornire așteaptă un loc. Oprirea aplicației oprește lucrătorii și lucrările; munca întreruptă cu rezultat incert cere verificare înainte de o reîncercare explicită.
 
 După reducerea limitei, lucrările admise care nu au început așteaptă un loc conform noii limite. Lucrările deja în execuție continuă, chiar peste limita redusă, iar curățarea păstrează locul până la eliberarea sigură. Setările altui proiect și administrarea serverului rămân disponibile.
 
@@ -31,11 +31,11 @@ ADORE parcurge etapele AEGIS pe rând, fiecare încercare într-o sesiune nouă 
 | Construire | Agentul implementează tichetul și alege verificările potrivite conform instrucțiunilor repository-ului. |
 | Validare | Agentul raportează verificările conform instrucțiunilor repository-ului, inclusiv cele rezervate CI și nerulate local, și închide task-ul AEGIS. ADORE urmărește finalizarea fără să reia testele. |
 
-Specificarea și Proiectarea pot fi înregistrate ca omise când cerințe existente acoperă deja lucrarea. După Validare, lucrarea afișează etapa **Finalizată** cât timp așteaptă aprobarea, este publicată și se află în revizie umană. AEGIS poate reveni la orice etapă anterioară, inclusiv din Proiectare în Specificare. ADORE salvează etapa și continuă în aceeași conversație a jobului, în limitele existente. O sarcină finalizată revine la Validare când este necesară o verificare nouă. O etapă primește implicit trei încercări eșuate (**Încercări eșuate permise per etapă**).
+Specificarea și Proiectarea pot fi înregistrate ca omise când cerințe existente acoperă deja lucrarea. După Validare, lucrarea afișează etapa **Finalizată** cât timp așteaptă aprobarea, este publicată și se află în revizie umană. AEGIS poate reveni la orice etapă anterioară, inclusiv din Proiectare în Specificare. ADORE salvează etapa și continuă în aceeași conversație a lucrării, în limitele existente. O sarcină finalizată revine la Validare când este necesară o verificare nouă. O etapă primește implicit trei încercări eșuate (**Încercări eșuate permise per etapă**).
 
-## Joburi directe {#direct-evidence}
+## Lucrări directe {#direct-evidence}
 
-Lista și pagina jobului arată **Flux de lucru**: **AEGIS** sau **Direct**, conform înregistrării jobului. Un job direct folosește **Implementare** (`build`), **Validare** (`validate`), apoi **Finalizată**. Nu are Încadrare, Specificare, Proiectare sau task AEGIS. Cronologia arată numai evenimente salvate, nu pași presupus terminați.
+Lista și pagina lucrării arată **Flux de lucru**: **AEGIS** sau **Direct**, conform înregistrării lucrării. O lucrare directă folosește **Implementare** (`build`), **Validare** (`validate`), apoi **Finalizată**. Nu are Încadrare, Specificare, Proiectare sau task AEGIS. Cronologia arată numai evenimente salvate, nu pași presupus terminați.
 
 **Ultima încercare înregistrată** arată ultima lansare înregistrată a agentului. Fără una, apare **Încercare indisponibilă**. Agentul raportează testele și verificările; ADORE nu le execută independent.
 
@@ -43,13 +43,13 @@ Lista și pagina jobului arată **Flux de lucru**: **AEGIS** sau **Direct**, con
 
 ## Clarificare {#clarification}
 
-Când executorul cere informații, ADORE publică pe tichet un comentariu de clarificare cu întrebările și adaugă `agent-clarify`. Jobul arată așteptarea clarificării. **Citește întrebarea** deschide întrebarea în **Detalii job**, iar **Răspunde pe tichet** folosește locația salvată.
+Când executorul cere informații, ADORE publică pe tichet un comentariu de clarificare cu întrebările și adaugă `agent-clarify`. Lucrarea arată așteptarea clarificării. **Citește întrebarea** deschide întrebarea în **Detalii lucrare**, iar **Răspunde pe tichet** folosește locația salvată.
 
-Joburile Direct salvează un checkpoint înainte de a cere clarificări și îl publică dacă publicarea progresului este activată. Fișierele de schimb sunt excluse; salvarea progresului nu finalizează și nu aprobă jobul.
+Lucrările Direct salvează un checkpoint înainte de a cere clarificări și îl publică dacă publicarea progresului este activată. Fișierele de schimb sunt excluse; salvarea progresului nu finalizează și nu aprobă lucrarea.
 
 Răspundeți cu un comentariu obișnuit pe tichet, apoi adăugați `agent-answered`. Ambele sunt necesare; comentariile ADORE nu contează. ADORE elimină ambele etichete și reia lucrul. Întrebările nu se numără ca încercări eșuate. **Numărul maxim de runde de întrebări** (3 implicit) limitează de câte ori poate întreba o lucrare, iar **Timpul acordat unui răspuns uman** (72 de ore implicit) face lucrarea să eșueze când expiră.
 
-Păstrați toate răspunsurile noi împreună sub 64 KiB, inclusiv citatele și titlurile. Dacă jobul așteaptă din cauza lungimii lor, scurtați-le pe tichet înainte de termen. La reîncercare se păstrează răspunsurile salvate înainte de lansare.
+Păstrați toate răspunsurile noi împreună sub 64 KiB, inclusiv citatele și titlurile. Dacă lucrarea așteaptă din cauza lungimii lor, scurtați-le pe tichet înainte de termen. La reîncercare se păstrează răspunsurile salvate înainte de lansare.
 
 ## Aprobare {#approval}
 
@@ -85,17 +85,17 @@ Pentru lucrările locale, **Reia** verifică executorul instalat și acceptă ac
 
 Când o comandă în container depășește limita de timp, ADORE oprește containerul înaintea altei comenzi. Următoarea încercare permisă reia același container, cu dependențele și fișierele instalate; accesul la rețea rămâne neschimbat. Dacă oprirea sau repornirea sigură nu poate fi confirmată, lucrarea eșuează și păstrează dovezile pentru verificare înainte de **Reia**. Pregătirea eșuată păstrează procedura sa explicită de recuperare.
 
-Joburile în container păstrează imaginea și resursa alese la pornire, chiar fără pregătire. Dacă resursa este înlocuită, pornește un job nou. Pregătirea rămâne opțională.
+Lucrările în container păstrează imaginea și resursa alese la pornire, chiar fără pregătire. Dacă resursa este înlocuită, pornește o lucrare nouă. Pregătirea rămâne opțională.
 
 ## Renunță și pornește din nou {#restart}
 
-Pentru un job eșuat, **Renunță și repornește cu AEGIS** sau **Renunță și repornește fără AEGIS** șterge starea salvată, worktree-ul cu lucrul nepublicat și branchul remote propriu nemodificat. Citește avertismentul și confirmă. ADORE verifică proprietatea înainte de curățare și pornește același tichet deschis cu setările curente doar după curățarea completă. Monitorizarea rămâne în pauză dacă era oprită. Administratorii și dezvoltatorii alocați pot folosi acțiunea.
+Pentru o lucrare eșuată, **Renunță și repornește cu AEGIS** sau **Renunță și repornește fără AEGIS** șterge starea salvată, worktree-ul cu lucrul nepublicat și branchul remote propriu nemodificat. Citește avertismentul și confirmă. ADORE verifică proprietatea înainte de curățare și pornește același tichet deschis cu setările curente doar după curățarea completă. Monitorizarea rămâne în pauză dacă era oprită. Administratorii și dezvoltatorii alocați pot folosi acțiunea.
 
-Reîncercarea nu poate corecta mediul de execuție sau setările stabile schimbate; detaliile jobului explică situația și oferă acțiunea confirmată. Restabilește setările salvate pentru a păstra lucrul existent. Reîncercarea poate revalida schimbările volatile ale mediului nativ, inclusiv variabilele procesorului după redimensionarea unui VM.
+Reîncercarea nu poate corecta mediul de execuție sau setările stabile schimbate; detaliile lucrării explică situația și oferă acțiunea confirmată. Restabilește setările salvate pentru a păstra lucrul existent. Reîncercarea poate revalida schimbările volatile ale mediului nativ, inclusiv variabilele procesorului după redimensionarea unui VM.
 
-Resursele străine, alt calculator sau cont, dovezile de proprietate corupte ori un branch remote modificat blochează recuperarea. Curățarea parțială păstrează dovezile rămase fără un job nou. Dacă jobul se schimbă după confirmare, reîncarcă detaliile și verifică din nou. Lockul CLI poate aparține workerului web: pune monitorizarea în pauză din Rezumatul proiectului și așteaptă încheierea jobului limitat. Nu șterge un lock activ.
+Resursele străine, alt calculator sau cont, dovezile de proprietate corupte ori un branch remote modificat blochează recuperarea. Curățarea parțială păstrează dovezile rămase fără o lucrare nouă. Dacă lucrarea se schimbă după confirmare, reîncarcă detaliile și verifică din nou. Lockul CLI poate aparține workerului web: pune monitorizarea în pauză din Rezumatul proiectului și așteaptă încheierea lucrării limitate. Nu șterge un lock activ.
 
-Dacă un job șters anterior a lăsat un branch fără checkpoint înregistrat, ADORE îl păstrează și folosește o generație nouă. Un checkpoint cunoscut modificat blochează în continuare recuperarea. Sunt încercate cel mult trei nume alternative, iar regulile depozitului trebuie să permită un nume liber; altfel recuperarea se oprește înainte de curățare. Rezultatul explică păstrarea unui branch vechi.
+Dacă o lucrare ștearsă anterior a lăsat un branch fără checkpoint înregistrat, ADORE îl păstrează și folosește o generație nouă. Un checkpoint cunoscut modificat blochează în continuare recuperarea. Sunt încercate cel mult trei nume alternative, iar regulile depozitului trebuie să permită un nume liber; altfel recuperarea se oprește înainte de curățare. Rezultatul explică păstrarea unui branch vechi.
 
 ## Urmărirea lucrărilor {#following-jobs}
 
@@ -111,9 +111,9 @@ Folosește **Lucrări** din meniul lateral sau fila separată **Lucrări** a pro
 | Ultima activitate | Momentul ultimului eveniment salvat. |
 | Consum | Tokenurile folosite de lucrare. |
 
-Faceți clic pe un antet de coloană pentru a sorta. **Caută joburi** potrivește titluri, numere, proiecte, ID-uri de lucrare, stare, etapă sau rezultat. Filtrul **Stare** oferă Lucrări active, În așteptare, Revizie umană și Joburi încheiate. Pagina se reîmprospătează singură cât timp este vizibilă.
+Faceți clic pe un antet de coloană pentru a sorta. **Caută lucrări** potrivește titluri, numere, proiecte, ID-uri de lucrare, stare, etapă sau rezultat. Filtrul **Stare** oferă Lucrări active, În așteptare, Revizie umană și Lucrări încheiate. Pagina se reîmprospătează singură cât timp este vizibilă.
 
-Detaliile înlocuiesc lista din care au fost deschise. Deasupra titlului sunt **Activitate**, **Sesiunile agentului** și **Detalii job**, cu **Arată tichetul** și **Închide** în dreapta. Statusul, etapa și workflow-ul sunt sub titlu. Bugetele și consumul ocupă coloana din dreapta. Acțiunile necesare pentru întrebare, aprobare și review rămân vizibile. **Închide** restaurează pagina, selecția proiectului, căutarea, filtrele și paginarea.
+Detaliile înlocuiesc lista din care au fost deschise. Deasupra titlului sunt **Activitate**, **Sesiunile agentului** și **Detalii lucrare**, cu **Arată tichetul** și **Închide** în dreapta. Statusul, etapa și workflow-ul sunt sub titlu. Bugetele și consumul ocupă coloana din dreapta. Acțiunile necesare pentru întrebare, aprobare și review rămân vizibile. **Închide** restaurează pagina, selecția proiectului, căutarea, filtrele și paginarea.
 
 **Activitate** este un tabel paginat cu ora, activitatea, etapa și sesiunea. Alege 10, 25, 50 sau Toate și folosește Anterior/Următor. **Deschide conversația** deschide sesiunea exactă atunci când etapa și încercarea identifică o singură lansare înregistrată; evenimentele fără o asociere sigură nu au legătură. Revenirea păstrează pagina. Bugetele și consumul sunt în coloana din dreapta, sub conținut pe ecrane înguste.
 
@@ -121,7 +121,7 @@ Detaliile înlocuiesc lista din care au fost deschise. Deasupra titlului sunt **
 
 **Sesiunile agentului** deschide sesiunea curentă sau ultima sesiune încheiată. Conversația arată promptul inițial, răspunsurile agentului, mesajele utilizatorului și apelurile/rezultatele instrumentelor care pot fi extinse. Răspunsurile folosesc Markdown lizibil. Mesajele apar direct, cu un singur autor; raționamentul și instrumentele pot fi extinse. Consumul rămâne în panoul din dreapta.
 
-Pi păstrează o conversație de implementare pentru job între etape, continuări și corecții. Procesele pot reporni la checkpointuri; conversația se reia cu contextul și compactarea automată Pi. Selectorul arată în continuare încercările înregistrate, fiecare cu activitatea și consumul propriu. Revizuirile independente folosesc contexte separate când politica repository-ului le cere.
+Pi păstrează o conversație de implementare pentru lucrare între etape, continuări și corecții. Procesele pot reporni la checkpointuri; conversația se reia cu contextul și compactarea automată Pi. Selectorul arată în continuare încercările înregistrate, fiecare cu activitatea și consumul propriu. Revizuirile independente folosesc contexte separate când politica repository-ului le cere.
 
 Sesiune, selectorul și activitatea în direct sunt pe același rând, deasupra conversației, aliniate cu lățimea acesteia. Conversația folosește înălțimea disponibilă și se derulează în interior când apar mesaje noi. Butoanele de trimitere sunt în dreapta câmpului pe ecrane late și sub el pe ecrane înguste.
 
@@ -133,29 +133,29 @@ Lansările noi păstrează explicit prompturile trimise și ora mesajelor. Sesiu
 
 ### Trimiterea instrucțiunilor {#instructions}
 
-Introdu un **Mesaj pentru agent** la baza conversației curente. **Trimite acum** îl transmite la următorul punct sigur al agentului; **Pune mesajul în așteptare** așteaptă încheierea lucrului curent. Între sesiuni, punerea în așteptare rămâne disponibilă cât timp jobul lucrează. Conversațiile istorice sunt doar pentru citire.
+Introdu un **Mesaj pentru agent** la baza conversației curente. **Trimite acum** îl transmite la următorul punct sigur al agentului; **Pune mesajul în așteptare** așteaptă încheierea lucrului curent. Între sesiuni, punerea în așteptare rămâne disponibilă cât timp lucrarea rulează. Conversațiile istorice sunt doar pentru citire.
 
-Mesajul apare în conversație cu **În așteptare**, **Primit de agent** sau eroare. Primit confirmă recepția, nu finalizarea lucrului. Erorile de introducere sunt explicate la trimitere: 1–4000 de caractere fără NUL și cel mult 256 de instrucțiuni păstrate pe job.
+Mesajul apare în conversație cu **În așteptare**, **Primit de agent** sau eroare. Primit confirmă recepția, nu finalizarea lucrului. Erorile de introducere sunt explicate la trimitere: 1–4000 de caractere fără NUL și cel mult 256 de instrucțiuni păstrate pe lucrare.
 
-Instrucțiunile neconfirmate rămân în așteptare pentru o sesiune ulterioară. Primirea confirmată este salvată în job și publicată pe tichet; erorile temporare ale comentariului sunt reîncercate separat.
+Instrucțiunile neconfirmate rămân în așteptare pentru o sesiune ulterioară. Primirea confirmată este salvată în lucrare și publicată pe tichet; erorile temporare ale comentariului sunt reîncercate separat.
 
-## Bugetele jobului {#budgets}
+## Bugetele lucrării {#budgets}
 
 Detaliile afișează **Lansări executor** (de exemplu 9 / 20) și **Lucru activ (secunde)** lângă limitele actuale ale proiectului, independent de statisticile de tokenuri. La 90% apare avertizarea de apropiere; la limită se cere majorarea înainte de reluare. Limita implicită este 20 în înrolare și `adore init`.
 
-Administratorii pot urma **Ajustează bugetele în Setările proiectului**, deschide **Implementare**, modifica doar bugete, alege **Salvează** și confirma valorile exacte. Salvarea revizuită numai a bugetelor este permisă când joburile așteaptă clarificări, fără conductor activ sau operații neterminate. Celelalte setări păstrează verificările obișnuite de repaus și pauză; dezvoltatorii au acces doar la citire.
+Administratorii pot urma **Ajustează bugetele în Setările proiectului**, deschide **Implementare**, modifica doar bugete, alege **Salvează** și confirma valorile exacte. Salvarea revizuită numai a bugetelor este permisă când lucrările așteaptă clarificări, fără conductor activ sau operații neterminate. Celelalte setări păstrează verificările obișnuite de repaus și pauză; dezvoltatorii au acces doar la citire.
 
-Bugetele sunt recitite înaintea fiecărei încercări, inclusiv la reluare și reîncercare. Încercarea în curs își păstrează limita de timp. Lucrul activ se cumulează între reîncercări, răspunsuri și revizii; așteptarea este exclusă. Majorarea păstrează consumul, taskul și progresul salvat. Un job eșuat prin epuizarea bugetului cere în continuare **Reia** după ajustare. Configurația nevalidă sau lipsă oprește încercările următoare până la corectare.
+Bugetele sunt recitite înaintea fiecărei încercări, inclusiv la reluare și reîncercare. Încercarea în curs își păstrează limita de timp. Lucrul activ se cumulează între reîncercări, răspunsuri și revizii; așteptarea este exclusă. Majorarea păstrează consumul, taskul și progresul salvat. O lucrare eșuată prin epuizarea bugetului cere în continuare **Reia** după ajustare. Configurația nevalidă sau lipsă oprește încercările următoare până la corectare.
 
 Dacă limitele actuale nu pot fi citite, detaliile păstrează consumul salvat, dovezile și acțiunile de recuperare. Limitele arată — cu un mesaj explicit de indisponibilitate; nu se presupune o valoare implicită. Corectează configurația înainte de o nouă execuție.
 
-## Detalii job și diagnostic {#operational-evidence}
+## Detalii lucrare și diagnostic {#operational-evidence}
 
-**Detalii job** arată o singură dată rezultatul salvat, **Branch**, **Ultimul commit publicat** când există, legătura MR/PR și rundele de review separat. Un branch absent apare ca **Neînregistrat**. Commitul publicat este ultimul checkpoint trimis și verificat, nu amprenta unui candidat.
+**Detalii lucrare** arată o singură dată rezultatul salvat, **Branch**, **Ultimul commit publicat** când există, legătura MR/PR și rundele de review separat. Un branch absent apare ca **Neînregistrat**. Commitul publicat este ultimul checkpoint trimis și verificat, nu amprenta unui candidat.
 
 Când este necesară clarificarea, **Citește întrebarea** deschide această filă. Întrebarea folosește Markdown lizibil, legăturile nesigure sunt inactive și imaginile nu sunt încărcate automat. Acțiunile de răspuns, aprobare și review rămân vizibile lângă status când sunt necesare. Întrebarea originală este în **Diagnostic**.
 
-**Diagnostic** este inițial restrâns. Deschide-l pentru identificatorii interni ai proiectului și jobului, **Încercări eșuate în etapa curentă**, dovezi ale încercării directe sau pregătirii și ultima ieșire a executorului. Rundele de review sunt separate de erorile etapei curente.
+**Diagnostic** este inițial restrâns. Deschide-l pentru identificatorii interni ai proiectului și lucrării, **Încercări eșuate în etapa curentă**, dovezi ale încercării directe sau pregătirii și ultima ieșire a executorului. Rundele de review sunt separate de erorile etapei curente.
 
 **Date indisponibile** numește tichetul, istoricul, titlul sau ora activității doar când aceste surse lipsesc. Acestea descriu dovezile disponibile, nu consumul de tokenuri. Consumul rămâne în dreapta.
 
@@ -167,22 +167,22 @@ Ultima ieșire a executorului prezintă stdout/stderr operaționale normalizate,
 
 **Rezumat** arată limita lucrărilor paralele, locurile libere și lucrările în așteptare alături de informațiile operaționale. Lucrări și Tichete sunt file separate în proiect, fără subfilă Capacitate. Pagina globală Lucrări păstrează tabelul Capacitate cu limite, locuri libere, coadă, monitorizare și paginarea existentă.
 
-Coada numără cererile trimise și joburile admise care așteaptă lansarea, nu tichetele necerute. Un proiect ocupat nu blochează alte proiecte. Setările păstrează **Ultimele tale operații** și rezultatele salvate; În coadă și În desfășurare nu înseamnă Confirmat.
+Coada numără cererile trimise și lucrările admise care așteaptă lansarea, nu tichetele necerute. Un proiect ocupat nu blochează alte proiecte. Setările păstrează **Ultimele tale operații** și rezultatele salvate; În coadă și În desfășurare nu înseamnă Confirmat.
 
-O limită redusă pregătită oprește deja pornirile și reluările noi până când ocuparea scade sub ea; joburile deja pornite continuă; rezervările în coadă așteaptă un loc de execuție. Nu mărește niciodată limita activă. Aplicarea sigură așteaptă în continuare lucrul neterminat; valoarea salvată și candidatul rămân vizibile până la Salvează sau Renunță la modificări.
+O limită redusă pregătită oprește deja pornirile și reluările noi până când ocuparea scade sub ea; lucrările deja pornite continuă; rezervările în coadă așteaptă un loc de execuție. Nu mărește niciodată limita activă. Aplicarea sigură așteaptă în continuare lucrul neterminat; valoarea salvată și candidatul rămân vizibile până la Salvează sau Renunță la modificări.
 
 ## Alegerea fluxului de lucru {#workflow-choice}
 
-În **Acțiuni job**, alegeți **Renunță și repornește cu AEGIS** sau **Renunță și repornește fără AEGIS** pentru un job nou, apoi acceptați confirmarea scurtă a browserului privind ștergerea lucrului existent. Lipsa AEGIS dezactivează acea acțiune. Tichetele păstrează selectorul **Flux de lucru** înainte de **Pornește**. Reîncercarea, continuarea și corecțiile de review păstrează fluxul salvat și aceeași conversație Pi.
+În **Acțiuni lucrare**, alegeți **Renunță și repornește cu AEGIS** sau **Renunță și repornește fără AEGIS** pentru o lucrare nouă, apoi acceptați confirmarea scurtă a browserului privind ștergerea lucrului existent. Lipsa AEGIS dezactivează acea acțiune. Tichetele păstrează selectorul **Flux de lucru** înainte de **Pornește**. Reîncercarea, continuarea și corecțiile de review păstrează fluxul salvat și aceeași conversație Pi.
 
-## Repornirea joburilor anulate {#restart-cancelled}
+## Repornirea lucrărilor anulate {#restart-cancelled}
 
-Pentru cel mai recent job anulat, alege **Repornește jobul** în Tichete, selectează fluxul și confirmă, sau alege **Repornește jobul cu AEGIS** / **Repornește jobul fără AEGIS** din acțiunile jobului. ADORE aplică setările curente și verificările normale de admitere; monitorizarea pauzată rămâne pauzată.
+Pentru cea mai recentă lucrare anulată, alege **Repornește lucrarea** în Tichete, selectează fluxul și confirmă, sau alege **Repornește lucrarea cu AEGIS** / **Repornește lucrarea fără AEGIS** din acțiunile lucrării. ADORE aplică setările curente și verificările normale de admitere; monitorizarea pauzată rămâne pauzată.
 
-Execuția nouă are identitate, resurse de lucru, conversație și bugete distincte. Jobul anulat, activitatea, sesiunile salvate și rezultatul rămân accesibile. **Jobul anterior** și **Jobul nou** leagă execuțiile; un job vechi deja repornit nu poate crea un duplicat. Confirmarea deschide jobul nou după admiterea durabilă.
+Execuția nouă are identitate, resurse de lucru, conversație și bugete distincte. Lucrarea anulată, activitatea, sesiunile salvate și rezultatul rămân accesibile. **Lucrarea anterioară** și **Lucrarea nouă** leagă execuțiile; o lucrare veche deja repornită nu poate crea un duplicat. Confirmarea deschide lucrarea nouă după admiterea durabilă.
 
-În cazul unei reporniri neconfirmate, reîncarcă Joburi sau Tichete și caută jobul nou înainte de a reîncerca. Lipsa confirmării nu înseamnă că a eșuat curățarea sau că nu s-a creat un job. O repornire refuzată este raportată separat.
+În cazul unei reporniri neconfirmate, reîncarcă Lucrări sau Tichete și caută lucrarea nouă înainte de a reîncerca. Lipsa confirmării nu înseamnă că a eșuat curățarea sau că nu s-a creat o lucrare. O repornire refuzată este raportată separat.
 
-Istoricul nu expiră automat. Operatorul poate șterge o execuție veche selectată prin `adore delete RUN_ID --force`. Retenția auditului nu șterge istoricul joburilor.
+Istoricul nu expiră automat. Operatorul poate șterge o execuție veche selectată prin `adore delete RUN_ID --force`. Retenția auditului nu șterge istoricul lucrărilor.
 
-Retry, clarificările și revizuirea păstrează setările de execuție salvate și conversația Pi a jobului. Schimbările imaginii, modelului sau rețelei proiectului se aplică joburilor noi. Verificările identității resurselor, regulile curente de aprobare și limitele jobului rămân active. După timeout, implementarea păstrată contează chiar dacă următoarea încercare doar verifică rezultatul și scrie un sumar.
+Retry, clarificările și revizuirea păstrează setările de execuție salvate și conversația Pi a lucrării. Schimbările imaginii, modelului sau rețelei proiectului se aplică lucrărilor noi. Verificările identității resurselor, regulile curente de aprobare și limitele lucrării rămân active. După timeout, implementarea păstrată contează chiar dacă următoarea încercare doar verifică rezultatul și scrie un sumar.

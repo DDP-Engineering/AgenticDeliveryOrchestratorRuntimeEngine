@@ -217,22 +217,12 @@ def test_stopped_service_home_copy_restores_identity_profile_and_run(tmp_path):
     ).lifecycle == "done"
 
 
-def test_login_failure_window_is_bounded(tmp_path):
-    """Repeated bad credentials lock out one identity and client."""
-    store = WebStore(tmp_path / "web.db")
-    for _ in range(5):
-        assert store.allow_login("admin", "local")
-        store.record_login("admin", "local", success=False)
-    assert not store.allow_login("admin", "local")
-    assert store.allow_login("admin", "another-client")
-
-
 def test_sign_in_attempts_are_counted_before_the_password_check(tmp_path):
     """Five attempts are admitted per identity and client; success clears the count."""
     store = WebStore(tmp_path / "web.db")
     assert [store.reserve_login("admin", "local") for _ in range(6)] == [True] * 5 + [False]
     assert store.reserve_login("admin", "another-client")
-    store.record_login("admin", "local", success=True)
+    store.record_successful_login("admin", "local")
     assert store.reserve_login("admin", "local")
 
 
@@ -250,7 +240,7 @@ def test_successful_sign_ins_do_not_use_up_the_client_window(tmp_path):
     store = WebStore(tmp_path / "web.db")
     for index in range(40):
         assert store.reserve_login(f"user-{index}", "shared-address")
-        store.record_login(f"user-{index}", "shared-address", success=True)
+        store.record_successful_login(f"user-{index}", "shared-address")
 
 
 def test_sign_in_route_limits_wrong_passwords_and_recovers_after_success(tmp_path):
@@ -276,20 +266,21 @@ def test_ended_login_failure_windows_and_expired_sessions_are_removed(tmp_path):
     admin = store.authenticate("admin", "admin")
     expired, _ = store.create_session(admin["id"])
     for name in ("guess-one", "guess-two"):
-        store.record_login(name, "local", success=False)
+        assert store.reserve_login(name, "local")
     with sqlite3.connect(store.path) as connection:
         connection.execute("UPDATE login_failures SET window_started='2000-01-01T00:00:00+00:00'")
         connection.execute("UPDATE sessions SET expires_at='2000-01-01T00:00:00+00:00'")
     connection.close()
 
-    store.record_login("guess-three", "local", success=False)
+    assert store.reserve_login("guess-three", "local")
     current, _ = store.create_session(admin["id"])
 
     with sqlite3.connect(store.path) as connection:
         failures = connection.execute("SELECT COUNT(*) FROM login_failures").fetchone()[0]
         sessions = connection.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
     connection.close()
-    assert (failures, sessions) == (1, 1)
+    # The new attempt's window and the client's renewed window remain.
+    assert (failures, sessions) == (2, 1)
     assert store.session_user(expired) is None
     assert store.session_user(current)["username"] == "admin"
 

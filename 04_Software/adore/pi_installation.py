@@ -10,7 +10,7 @@ import tempfile
 
 from adore.profiles import adore_home
 from adore.resource_lock import ResourceLockError, resource_lock
-from adore.util import run_command, strict_json_loads
+from adore.util import is_linked, run_command, strict_json_loads
 
 PI_VERSION = "1.10.0"
 WEB_VERSION = "0.46.0"
@@ -26,10 +26,11 @@ BUNDLED_TOOLS = Path(__file__).with_name("_native_tools")
 class PiInstallationError(RuntimeError):
     """A safe, actionable native Pi prerequisite or installation failure."""
 
-    def __init__(self, reason: str, message: str, exit_code: int | None = None):
-        """Retain only the closed reason and measured exit code."""
+    def __init__(self, reason: str, message: str, exit_code: int | None = None, *,
+                 found: str | None = None):
+        """Retain only the closed reason, measured exit code and found `vX.Y.Z` Node."""
         super().__init__(message)
-        self.reason, self.exit_code = reason, exit_code
+        self.reason, self.exit_code, self.found = reason, exit_code, found
 
 
 @dataclass(frozen=True)
@@ -83,9 +84,7 @@ def _node_path() -> Path:
 
 def _linked(path: Path) -> bool:
     """Recognize symlinks and Windows reparse points on the managed tree."""
-    return path.is_symlink() or bool(
-        getattr(path.lstat(), "st_file_attributes", 0) & 0x400
-    )
+    return is_linked(path.lstat())
 
 
 def _regular(root: Path, path: Path) -> bool:
@@ -126,12 +125,25 @@ def _check_packages(pi: ManagedPi) -> None:
         )
 
 
+#: Host variables Node and Pi need to start and reach TLS endpoints; personal
+#: npm, Pi and Node configuration (and every credential) stays out.
+HOST_ENV_KEYS = frozenset({"SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP",
+                           "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"})
+
+
+def host_environment(*, path: bool) -> dict[str, str]:
+    """
+    The current process's `HOST_ENV_KEYS` values, matched case-insensitively.
+    path: Also keep the host PATH (tool operations resolve npm through it).
+    Returns: A fresh mapping the caller extends with its own isolated folders.
+    """
+    keep = HOST_ENV_KEYS | {"PATH"} if path else HOST_ENV_KEYS
+    return {key: value for key, value in os.environ.items() if key.upper() in keep}
+
+
 def _environment(root: Path) -> dict[str, str]:
     """Keep personal npm, Pi and Node configuration out of tool operations."""
-    keep = {"PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "TMPDIR",
-            "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"}
-    env = {key: value for key, value in os.environ.items() if key.upper() in keep}
-    return {**env, **PI_ENV, "HOME": str(root), "USERPROFILE": str(root),
+    return {**host_environment(path=True), **PI_ENV, "HOME": str(root), "USERPROFILE": str(root),
             "APPDATA": str(root), "LOCALAPPDATA": str(root), "XDG_CONFIG_HOME": str(root),
             "XDG_CACHE_HOME": str(root), "PI_CODING_AGENT_DIR": str(root / "agent")}
 
@@ -146,7 +158,7 @@ def _check_node(node: Path, runner, cwd: Path) -> None:
     if version[0] != NODE_MINIMUM[0] or version < NODE_MINIMUM:
         raise PiInstallationError(
             "node-incompatible", "Use Node 22.23.4 or later in the 22.x line "
-            f"for managed Pi (found {match[0]}).", result.exit_code
+            f"for managed Pi (found {match[0]}).", result.exit_code, found=match[0]
         )
 
 

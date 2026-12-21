@@ -20,6 +20,8 @@ _DURATION_RE = re.compile(r"^\s*(\d+)\s*([smhd]?)\s*$", re.IGNORECASE)
 _DURATION_UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 
 DEFAULT_COMMAND_TIMEOUT = 600.0
+# After a timeout: how long to wait for the killed command's pipes to close.
+TIMEOUT_DRAIN_GRACE = 5.0
 
 # CSI, OSC (BEL or ST terminated), DCS/SOS/PM/APC strings, then any other ESC
 # sequence; an unterminated string sequence ends at its own line.
@@ -132,6 +134,37 @@ def background_process_options() -> dict[str, int]:
     return {"creationflags": 0x08000000} if sys.platform == "win32" else {}
 
 
+def _stop_after_timeout(process: subprocess.Popen) -> tuple[bytes, bytes]:
+    """
+    Kill a timed-out command and collect its output without an unbounded wait.
+    subprocess.run would, on Windows, call communicate() with no limit after
+                kill(); a descendant that inherited the pipes (git -> ssh or a
+                credential helper, npm, a docker plugin) then held the caller
+                forever. The whole process tree is stopped first, and pipes a
+                surviving descendant still holds are abandoned after a grace.
+    process: The timed-out child, started with stdout/stderr pipes.
+    Returns: Captured stdout and stderr bytes, possibly partial.
+    """
+    if sys.platform == "win32":
+        taskkill = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "taskkill.exe"
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            subprocess.run(  # noqa: S603 - fixed system tool, numeric PID
+                [str(taskkill), "/F", "/T", "/PID", str(process.pid)],
+                capture_output=True, stdin=subprocess.DEVNULL, check=False,
+                timeout=TIMEOUT_DRAIN_GRACE, **background_process_options(),
+            )
+    with contextlib.suppress(OSError):
+        process.kill()
+    try:
+        stdout, stderr = process.communicate(timeout=TIMEOUT_DRAIN_GRACE)
+    except subprocess.TimeoutExpired as exc:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(timeout=TIMEOUT_DRAIN_GRACE)
+        stdout, stderr = exc.stdout, exc.stderr
+    return (stdout if isinstance(stdout, bytes) else b"",
+            stderr if isinstance(stderr, bytes) else b"")
+
+
 def run_command(
     argv: Sequence[str],
     *,
@@ -168,29 +201,17 @@ def run_command(
 
         child_env = automatic_environment(env)
         spawn_argv = windows_azure_argv(argv_list, child_env)
-        completed = subprocess.run(  # noqa: S603 - fixed argv, no shell
+        process = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
             spawn_argv,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             cwd=str(cwd) if cwd is not None else None,
-            timeout=timeout,
             env=child_env,
             stdin=subprocess.DEVNULL,
-            check=False,
             **background_process_options(),
         )
     except FileNotFoundError as exc:
         return CommandResult(argv=argv_list, exit_code=127, stderr=str(exc), raw_stdout=b"")
-    except subprocess.TimeoutExpired as exc:
-        stdout = _decode(exc.stdout)
-        stderr = _decode(exc.stderr)
-        return CommandResult(
-            argv=argv_list,
-            exit_code=124,
-            stdout=stdout,
-            stderr=stderr or f"timeout after {timeout}s",
-            timed_out=True,
-            raw_stdout=exc.stdout if isinstance(exc.stdout, bytes) else stdout.encode("utf-8"),
-        )
     except OSError as exc:
         # Everything else the OS can refuse: a locked or antivirus-held
         # executable (WinError 5), a command line past the Windows
@@ -201,12 +222,28 @@ def run_command(
         # existing error path. 126 mirrors the shell's "found but not
         # executable", distinct from 127 (missing) and 124 (timeout).
         return CommandResult(argv=argv_list, exit_code=126, stderr=str(exc), raw_stdout=b"")
+    try:
+        raw_stdout, raw_stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raw_stdout, raw_stderr = _stop_after_timeout(process)
+        stderr = _decode(raw_stderr)
+        return CommandResult(
+            argv=argv_list,
+            exit_code=124,
+            stdout=_decode(raw_stdout),
+            stderr=stderr or f"timeout after {timeout}s",
+            timed_out=True,
+            raw_stdout=raw_stdout,
+        )
+    except BaseException:
+        _stop_after_timeout(process)  # never leave the child running on an interrupt
+        raise
     return CommandResult(
         argv=argv_list,
-        exit_code=completed.returncode,
-        stdout=_decode(completed.stdout),
-        stderr=_decode(completed.stderr),
-        raw_stdout=completed.stdout,
+        exit_code=process.returncode,
+        stdout=_decode(raw_stdout),
+        stderr=_decode(raw_stderr),
+        raw_stdout=raw_stdout,
     )
 
 
@@ -418,6 +455,10 @@ def load_env_file(path: str | Path = ".env") -> dict[str, str]:
     return values
 
 
+#: A status line `curl -i`-style CLIs print to stderr (`tea api -i`); group 1 is the code.
+HTTP_STATUS_RE = re.compile(r"^HTTP/[\d.]+\s+(\d{3})", re.MULTILINE)
+
+
 def strict_json_loads(source: str) -> object:
     """
     Decode external JSON without duplicate keys or non-finite numbers.
@@ -444,6 +485,20 @@ def strict_json_loads(source: str) -> object:
         raise ValueError("JSON nesting exceeds decoder bound") from exc
 
 
+#: Windows FILE_ATTRIBUTE_REPARSE_POINT: a junction, mount point or other redirect.
+_REPARSE_POINT = 0x400
+
+
+def is_linked(info: os.stat_result) -> bool:
+    """
+    Whether an `lstat` result is a symlink or a Windows reparse point.
+    info: The entry's own status (`Path.lstat` / `stat(follow_symlinks=False)`).
+    Returns: True when following the entry could lead somewhere else.
+    """
+    attributes = getattr(info, "st_file_attributes", 0)
+    return stat.S_ISLNK(info.st_mode) or bool(attributes & _REPARSE_POINT)
+
+
 class UnsafeFileError(OSError):
     """A file the agent can write is not a plain bounded regular file."""
 
@@ -466,7 +521,7 @@ def read_agent_file(path: Path, limit: int) -> bytes | None:
     except FileNotFoundError:
         return None
     if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
-            or getattr(before, "st_file_attributes", 0) & 0x400):
+            or is_linked(before)):
         raise UnsafeFileError(f"{path.name} is not a plain regular file")
     flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
              | getattr(os, "O_BINARY", 0))
@@ -504,7 +559,7 @@ def open_agent_file_for_write(path: Path) -> BinaryIO:
         before = None
     if before is not None and (
             not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
-            or getattr(before, "st_file_attributes", 0) & 0x400):
+            or is_linked(before)):
         raise UnsafeFileError(f"{path.name} is not a plain regular file")
     flags = (os.O_WRONLY | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
              | getattr(os, "O_BINARY", 0))

@@ -86,7 +86,6 @@ from adore.state import (
     StateStore,
     content_hash,
     derive_run_id,
-    run_id_pattern,
 )
 from adore.util import (
     CommandResult,
@@ -392,9 +391,9 @@ class Orchestrator:
                     system_packages=config.container.system_packages,
                     egress=egress_policy(config), selinux_relabel=config.container.selinux_relabel,
                 )
-            if config.execution.backend == "local":
-                from adore.local_execution import LocalBackend
+            from adore.local_execution import LocalBackend
 
+            if config.execution.backend == "local":
                 if isinstance(self.backend, LocalBackend):
                     if any(getattr(config, section) != getattr(self.backend.config, section)
                            for section in ("execution", "local", "executor", "worktree")):
@@ -404,7 +403,9 @@ class Orchestrator:
                         )
                 elif isinstance(self.backend, ContainerBackend):
                     self.backend = LocalBackend(config)
-            elif isinstance(self.backend, ContainerBackend):
+            elif isinstance(self.backend, ContainerBackend | LocalBackend):
+                # A saved container job keeps its container even after the
+                # project switched to native execution.
                 self.backend = ContainerBackend(self.containers)
             from adore.executor.launcher import PiExecutor
 
@@ -457,7 +458,7 @@ class Orchestrator:
             self.log("interrupted; shutting down cleanly")
             return 0
 
-    def poll_once(self, *, dry_run: bool = False, locked: bool = False,
+    def poll_once(self, *, dry_run: bool = False,
                   ticket_iid: int | None = None, admit_only: bool = False,
                   reconcile: bool = True, workflow: str | None = None) -> dict[str, Any]:
         """
@@ -465,7 +466,6 @@ class Orchestrator:
         ticket_iid: Positive explicit Start; monitoring pause is preserved.
         workflow: Optional manual aegis/direct override for this new job only.
         admit_only: Reserve without launching work, for process dispatch.
-        locked: Retained call signature; admission always locks itself.
         """
         mode = requested_workflow(self.config.workflow.mode, workflow)
         if workflow is not None and ticket_iid is None:
@@ -869,10 +869,26 @@ class Orchestrator:
             return {"picked": None, "start_reason": "workflow_unavailable",
                     "payload_error": _sanitize(exc)}
         cleanup = {"retain_history": True} if preserve else {}
-        retained = self.delete(run_id, owned_resources=True, retain_unpublished=True, **cleanup)
+        # Relabel before abandoning: a platform failure here leaves the old job
+        # in place, and a refused cleanup puts the original labels back, so the
+        # ticket never ends without a job and without its ready label.
         lifecycle = self.config.labels.lifecycle
-        self.forge.remove_labels(run.ticket_iid, [lifecycle.failed, lifecycle.working])
-        self.forge.add_labels(run.ticket_iid, [lifecycle.ready])
+        original = list(ticket.labels)
+        stale = [label for label in (lifecycle.failed, lifecycle.working) if label in original]
+        self.forge.add_labels(run.ticket_iid, [ready])
+        try:
+            self.forge.remove_labels(run.ticket_iid, [lifecycle.failed, lifecycle.working])
+            retained = self.delete(run_id, owned_resources=True, retain_unpublished=True,
+                                   **cleanup)
+        except BaseException:
+            try:
+                if ready not in original:
+                    self.forge.remove_labels(run.ticket_iid, [ready])
+                if stale:
+                    self.forge.add_labels(run.ticket_iid, stale)
+            except ForgeError as exc:
+                self.log(f"restart {run_id}: labels not restored: {_sanitize(exc)}")
+            raise
         self._admission_targets[run.ticket_iid] = target
         self._admission_branches[run.ticket_iid] = selected
         self._admission_run_ids[run.ticket_iid] = (replacement_run_id or run_id, previous_id)
@@ -1068,10 +1084,9 @@ class Orchestrator:
                  `_cleanup_run_ids`), so containers, proxies, networks and
                  worktrees of other projects stay even when they share the
                  slug, egress network prefix or worktree root. Active, failed,
-                 human-owned and corrupt runs keep their resources, and a
-                 proxy or network any other existing executor still derives
-                 stays. Without the executor
-                 listing no proxy or network is removed.
+                 human-owned and corrupt runs keep their resources; each
+                 eligible run releases only what its own record names
+                 (`release_owned`).
         Returns: Lock outcome, removed resources (sorted) and corrupt run IDs.
         """
         corrupt = self.store.invalid_runs()
@@ -1084,15 +1099,18 @@ class Orchestrator:
             "worktrees_removed": [],
             "corrupt_runs": corrupt,
         }
-        if self.store.reclaim_stale_lock():
+        try:
+            cleared = self.store.reclaim_stale_lock()
+        except LockHeldError:
+            cleared = False  # another process is reclaiming it right now
+        if cleared:
             report["lock_cleared"] = True
         else:
             lock = self.store.lock_info()
             if lock is not None:
                 report["lock_held_by"] = lock.get("pid", "unknown")
-        prefix = f"{self.identity.slug}-run-"
         if self.config.execution.backend == "local":
-            eligible, _, runs = self._cleanup_run_ids(prefix, set(corrupt), set(), scopes=scopes)
+            eligible, runs = self._cleanup_run_ids(set(corrupt), scopes=scopes)
             for run_id in sorted(eligible):
                 run = runs.get(run_id)
                 if run is None or not run.execution.get("resource"):
@@ -1106,16 +1124,10 @@ class Orchestrator:
                     continue
                 report["worktrees_removed"].append(run_id)
             return report
-        listed: set[str] | None = None
-        with contextlib.suppress(IsolationError):
-            listed = set(self.containers.list_executors(prefix))
-        eligible, protected, runs = self._cleanup_run_ids(
-            prefix, set(corrupt), listed or set(), scopes=scopes
-        )
-        native = {run_id for run_id, run in runs.items()
-                  if run.execution["plan"]["backend"] == "local"}
-        eligible -= native
-        protected |= native
+        eligible, runs = self._cleanup_run_ids(set(corrupt), scopes=scopes)
+        # A native job's resources are released by the local backend only.
+        eligible -= {run_id for run_id, run in runs.items()
+                     if run.execution["plan"]["backend"] == "local"}
 
         for run_id in sorted(eligible):
             run = runs[run_id]
@@ -1138,23 +1150,19 @@ class Orchestrator:
 
     def _cleanup_run_ids(
         self,
-        prefix: str,
         corrupt: set[str],
-        executors: set[str],
         *, scopes: contextlib.ExitStack | None = None,
-    ) -> tuple[set[str], set[str], dict[str, RunState]]:
+    ) -> tuple[set[str], dict[str, RunState]]:
         """
-        Split this project's run IDs into removable and kept ones.
-        Owned run IDs are the runs in this project's state store,
-                    its corrupt run directories, and names of this project's
-                    run-ID form (`run_id_pattern`) found as worktree-root
-                    directories or executor containers. Protected ones are
-                    active, failed, handed-off, handoff-pending and corrupt
-                    runs; every other owned run ID is eligible.
-        prefix: Executor-container prefix ("<slug>-run-").
+        Pick this project's runs whose resources may be removed.
+        Only runs with readable state in this project's store can be
+                    eligible: a worktree directory or container without one
+                    has no record to prove ownership, so it is never touched.
+                    Active, failed, handed-off, handoff-pending and corrupt
+                    runs are kept.
         corrupt: Run IDs whose persisted state fails to load.
-        executors: Listed executor container names under `prefix`.
-        Returns: (eligible run IDs, protected run IDs, loadable runs by ID).
+        scopes: Holds each eligible run's control lock until cleanup ends.
+        Returns: (eligible run IDs, loadable runs by ID).
         """
         runs = {run.run_id: run for run in self.store.list_runs()}
         protected = corrupt | {
@@ -1162,15 +1170,7 @@ class Orchestrator:
             if run.lifecycle in ACTIVE_LIFECYCLES
             or run.lifecycle in {"failed", "handed-off", "handoff-pending"}
         }
-        own_form = run_id_pattern(self.config.platform.kind, self.config.platform.repo)
-        owned = set(runs) | corrupt | {
-            path.name for path in self.worktrees.list_dirs()
-            if own_form.fullmatch(path.name)
-        } | {
-            name[len(prefix):] for name in executors
-            if own_form.fullmatch(name[len(prefix):])
-        }
-        protected |= owned - set(runs)
+        owned = set(runs) | corrupt
         for run_id in owned - protected:
             try:
                 self._verify_run_resources(runs[run_id])
@@ -1186,7 +1186,7 @@ class Orchestrator:
                 try:
                     current = self.store.load(run_id)
                 except FileNotFoundError:
-                    continue  # Owned state-less resources remain eligible under their run lock.
+                    continue  # State removed meanwhile: its record still names the resources.
                 except StateError:
                     protected.add(run_id)
                     continue
@@ -1194,7 +1194,7 @@ class Orchestrator:
                 if (current.lifecycle in ACTIVE_LIFECYCLES
                         or current.lifecycle in {"failed", "handed-off", "handoff-pending"}):
                     protected.add(run_id)
-        return owned - protected, protected, runs
+        return owned - protected, runs
 
     def purge_resources(self) -> dict[str, Any]:
         """
@@ -1228,7 +1228,7 @@ class Orchestrator:
                     report["worktrees_retained"].append(run.run_id)
                     continue
                 self._verify_run_resources(run)
-                if self.config.execution.backend == "local":
+                if run.execution["plan"]["backend"] == "local":
                     try:
                         resource = run.execution.get("resource")
                         if not resource:
@@ -1564,6 +1564,11 @@ class Orchestrator:
                     self._fail_immediately(run, "AEGIS_PROTOCOL", exc)
                     return
                 except _CheckpointHalted:
+                    return
+                except IsolationError as exc:
+                    # A checkpoint the task path does not settle itself: never
+                    # leave the job working without an outcome.
+                    self._fail_immediately(run, "CHECKPOINT_FAILED", exc)
                     return
                 except AegisTaskError as exc:
                     self._fail_immediately(run, "AEGIS_FATAL", exc)
@@ -2356,8 +2361,7 @@ class Orchestrator:
             self._checkpoint(run, f"ADORE integrate {run.base_ref}")
             return True
         evidence = result.stderr or result.stdout or "target merge reported conflicts"
-        if not self._stage_failure(run, "INTEGRATION_CONFLICT", evidence):
-            return False
+        self._stage_failure(run, "INTEGRATION_CONFLICT", evidence)
         return False
 
 
@@ -2474,15 +2478,9 @@ class Orchestrator:
             return False
         if label not in ticket.labels:
             return False
-        if run.workflow == "direct":
-            try:
-                ready = self._direct_evidence_ready(run)
-            except StateError as exc:
-                self._fail_immediately(run, "VERIFICATION_EVIDENCE", exc)
-                return False
-            if not ready:
-                self._invalidate_approval(run, ticket, "direct candidate evidence is incomplete")
-                return False
+        if run.workflow == "direct" and not self._direct_evidence_ready(run):
+            self._invalidate_approval(run, ticket, "direct candidate evidence is incomplete")
+            return False
         try:
             self._transient(run, "approval-fetch", self.worktrees.fetch)
             target = self.worktrees.ref_head(run.base_ref)
@@ -3619,7 +3617,13 @@ class Orchestrator:
             task=task_id,
             trigger="revise-label" if requested else "pipeline-failed",
         )
-        self._checkpoint(run, f"ADORE create revision {task_id}")
+        try:
+            self._checkpoint(run, f"ADORE create revision {task_id}")
+        except _CheckpointHalted:
+            return  # already settled; not a reconcile error
+        except IsolationError as exc:
+            self._fail_immediately(run, "CHECKPOINT_FAILED", exc)
+            return
         summary["revised"] += 1
         thread = self._render_thread(comments)
         if auto_repair:
@@ -3858,17 +3862,17 @@ class Orchestrator:
             raise ExecutionRecoveryError("system_packages is available only in containers")
         if run.execution:
             return
+        if admission_revision is None:
+            # Only admission plans a new run, and it always pins the revision.
+            raise ExecutionRecoveryError("a new execution plan needs its admission revision")
         try:
             if run.active_task_id:
                 raise PreparationError(
                     "existing run has no execution plan; delete its run directory and start fresh")
-            if recipe and admission_revision is None and not self.worktrees.exists(run.run_id):
-                self.worktrees.fetch()
             plan = resolve_plan(
                 self.config,
                 runner=getattr(self.worktrees, "runner", run_command),
-                expected_revision=(admission_revision or self.worktrees.ref_head(run.base_ref))
-                if recipe else None,
+                expected_revision=admission_revision if recipe else None,
             )
             if recipe:
                 run.base_ref = plan["selection"].rsplit("@", 1)[1]
@@ -4406,7 +4410,8 @@ class Orchestrator:
                 pass
             else:
                 raise IsolationError("unrecorded native control prevents cancellation cleanup")
-        elif self.config.execution.backend == "local" or pinned_native:
+        elif pinned_native:
+            # The saved plan decides: the project may have switched backend since.
             self.backend.remove(run.container, expected=run.execution.get("resource") or None)
         else:
             self.containers.release_owned(

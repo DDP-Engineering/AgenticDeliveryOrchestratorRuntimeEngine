@@ -1,6 +1,6 @@
 import { settingDefault, settingLimit, validSettingNumber, settingConstraints } from "./settingLimits.ts";
 import { azureCopy } from "./azureDevops";
-import { completedConfiguration } from "./configurationTasks";
+import { postProjectRoute } from "./projectRoutes";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Locale, MessageKey } from "./i18n";
 import { ApiError, describeError } from "./errors";
@@ -17,7 +17,7 @@ import { settingDisplayLabel } from "./settingLabels";
 import { settingPurpose, settingVisible, PURPOSE_GROUPS } from "./settings";
 import { pipelineFailureValue, publicationValue, settingsCopy } from "./settingsCopy";
 import { HelpLink } from "./HelpCenter";
-import { CUSTOM, CHATGPT, DEFAULT_OPENAI_MODEL, DEFAULT_OPENAI_THINKING, defaultThinking, ENDPOINT_APIS, connectionCopy, providerModels, providerThinking, thinkingCopy, providerName, providerVariable, readProviderCatalog, validEndpointUrl, type ProviderCatalog } from "./agentConnection";
+import { applyConnectionChange, CUSTOM, CHATGPT, DEFAULT_OPENAI_MODEL, DEFAULT_OPENAI_THINKING, ENDPOINT_APIS, connectionCopy, providerModels, providerThinking, thinkingCopy, providerName, providerVariable, readProviderCatalog, validEndpointUrl, type Connection, type ProviderCatalog } from "./agentConnection";
 import { CONTEXT_TOPICS } from "./help/topics.ts";
 import { readinessKeys, validReadinessMeasurement, validWorkflow, type RepositoryWorkflow } from "./readiness";
 import { readinessCheckLabel, WorkflowInformation } from "./ReadinessEvidence";
@@ -123,6 +123,17 @@ const payload = (draft: Draft): Omit<Draft, typeof numeric[number] | "env_keys">
   draft.env_keys.split(",").map(value => value.trim()).filter(Boolean),
   max_iterations: Number(draft.max_iterations), max_wall_clock_seconds: Number(draft.max_wall_clock_seconds),
   max_cost_usd: Number(draft.max_cost_usd), max_files_touched: Number(draft.max_files_touched) });
+/** Draft fields that make up the agent connection, by their connection name. */
+/** The network proxy image ADORE builds itself (`branding.EGRESS_PROXY_IMAGE`). */
+const EGRESS_PROXY_IMAGE = "adore-egress-proxy:1.0.0";
+const connectionFields: Partial<Record<FieldName, keyof Connection>> = { provider: "provider", model: "model", thinking: "thinking",
+  endpoint_base_url: "base_url", endpoint_api: "api" };
+/** One connection edit applied with the shared change rules, returned as draft fields. */
+const connectionDraft = (draft: Draft, field: keyof Connection, value: string): Pick<Draft, "provider" | "model" | "thinking" | "endpoint_base_url" | "endpoint_api"> => {
+  const next = applyConnectionChange({ provider: draft.provider, model: draft.model, thinking: draft.thinking,
+    base_url: draft.endpoint_base_url, api: draft.endpoint_api }, { [field]: value });
+  return { provider: next.provider, model: next.model, thinking: next.thinking, endpoint_base_url: next.base_url, endpoint_api: next.api };
+};
 const fieldFor = (path: string): FieldName | undefined => {
   const aliases: Record<string, FieldName> = { "executor.env_keys": "env_keys", "worktree.repo_path": "repo_path",
     "platform.repo": "repo", "container.runtime": "runtime", "container.image": "image",
@@ -244,7 +255,6 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
     }
   };
   const correct = (finding: Finding) => {
-    if (finding.field === "references_confirmed") { move(3); return; }
     const field = fieldFor(finding.field);
     const target = field ? fields.findIndex(group => group.includes(field)) : CHECK;
     move(Math.max(1, target), field);
@@ -252,11 +262,9 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
   /** A failed check opens the step that fixes it; the sign-in check focuses the sign-in panel. */
   const correctCheck = (key: string) => {
     if (["git", "forge_cli", "forge_auth"].includes(key)) { move(1); return; }
-    if (!["executor_sign_in", "web_search_key"].includes(key)) { move(3); return; }
+    if (key !== "executor_sign_in") { move(3); return; }
     move(2);
-    if (key !== "executor_sign_in") return;
-    if (step === 2) document.getElementById("chatgpt-sign-in")?.focus();
-    else focusTarget.current = "chatgpt-sign-in";
+    focusTarget.current = "chatgpt-sign-in";
   };
   const change = (field: FieldName, value: string) => {
     setEnvironment(null);
@@ -271,11 +279,7 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
       ...(prefilled !== null && current.display_name === prefilled ? { display_name: "" } : {}),
       // A new URL needs a new read and a new derived ID.
       ...(field === "clone_url" ? { name: "", repo: "", repo_path: "", target_branch: "" } : {}),
-      ...(field === "model" ? { thinking: defaultThinking(current.provider, String(value)) } : {}),
-      ...(field === "provider" ? (value === CHATGPT || value === "openai"
-        ? { model: DEFAULT_OPENAI_MODEL, thinking: DEFAULT_OPENAI_THINKING } : { thinking: "" }) : {}),
-      ...(field === "provider" ? (value === CUSTOM ? { endpoint_api: current.endpoint_api || ENDPOINT_APIS[0] }
-        : { endpoint_base_url: "", endpoint_api: "" }) : {}) }));
+      ...(connectionFields[field] ? connectionDraft(current, connectionFields[field], value) : {}) }));
   };
   const validateLocal = (groups: number[]) => {
     const errors: Finding[] = [];
@@ -313,22 +317,8 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
     setFindings(errors); setFailure(null);
     return errors.length === 0;
   };
-  const call = async (path: string, body: unknown): Promise<unknown> => {
-    let response: Response;
-    try {
-      response = await fetch("/api/v1/projects/" + path, { method: "POST", credentials: "same-origin",
-        cache: "no-store", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) });
-    } catch { throw new ApiError("network_error"); }
-    response = await completedConfiguration(response);
-    // A 401 without a readable body still means the session ended.
-    const unreadable = response.status === 401 ? "authentication_required" : "unexpected_response";
-    const value = await response.json().catch(() => { throw new ApiError(unreadable); });
-    if (!response.ok) {
-      if (typeof value?.detail?.code !== "string") throw new ApiError(unreadable);
-      throw new SetupError(value.detail.code, isFindings(value.detail.issues) ? value.detail.issues : []);
-    }
-    return value;
-  };
+  const call = (path: string, body: unknown): Promise<unknown> => postProjectRoute(path, body, csrf,
+    (code, issues) => new SetupError(code, isFindings(issues) ? issues : []));
   const reject = (cause: unknown) => {
     setFailure(cause);
     setFindings(cause instanceof SetupError ? cause.findings : []);
@@ -506,8 +496,16 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
     </div>;
   };
   const workflow = verification?.workflow ?? preview?.workflow ?? "not-inspected";
-  const status = stale ? c.stale : !verification ? c.unverified : verification.status === "failed" ? c.failedCheck :
-    verification.status === "partial" ? c.partial : c.verified;
+  // ADORE builds its own default executor image and the network proxy image when the
+  // project is created, so before that their absence is expected, not a failed prerequisite.
+  const absent = (image: string) => draft.execution_backend !== "local" && !!images?.available && !images.images.includes(image);
+  const awaitsPreparation = (key: string, result: boolean | null) => result === false
+    && (key === "executor_cli" ? draft.image.trim() === initial.image && absent(initial.image)
+      : key === "egress_proxy" && absent(EGRESS_PROXY_IMAGE));
+  const onlyPreparation = !!verification && verification.status === "failed"
+    && Object.entries(verification.checks).every(([key, result]) => result !== false || awaitsPreparation(key, result));
+  const status = stale ? c.stale : !verification ? c.unverified : onlyPreparation ? c.preparedStatus
+    : verification.status === "failed" ? c.failedCheck : verification.status === "partial" ? c.partial : c.verified;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (step >= CHECK || step === 1 && (detecting || !detected) || !validateLocal([step])) return;
@@ -594,7 +592,7 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
           <div className="verify-action">
             <button type="button" className="ghost" disabled={!!busy} onClick={() => void runValidation()}>{c.recheck}</button>
             <span role="status"><span className={"action-result " + (stale ? "warn" : !verification ? "muted"
-              : verification.status === "failed" ? "fail" : verification.status === "partial" ? "warn" : "ok")}>{status}</span></span>
+              : onlyPreparation ? "warn" : verification.status === "failed" ? "fail" : verification.status === "partial" ? "warn" : "ok")}>{status}</span></span>
           </div>
           {verification && <><p>{c.checked}: {new Date(verification.checked_at).toLocaleString(locale)}</p><ul>{Object.entries(verification.checks).filter(([key]) => draft.execution_backend !== "local" || key !== "container_runtime").map(([key, result]) =>
             {
@@ -602,6 +600,8 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
               const guidance = nativeExecutor ? localFailureText(locale, verification.local_probe)
 
                 : c.checkHelp[key as keyof typeof c.checkHelp];
+              if (awaitsPreparation(key, result)) return <li key={key}>
+                <strong>{readinessCheckLabel(locale, key)}</strong>: ◷ {c.checkPrepared}</li>;
               return <li key={key}>
                 <strong>{nativeExecutor ? c.localExecutor : readinessCheckLabel(locale, key)}</strong>: {result === true ? "✓" : result === false ? "✕" : "?"} {result === true ? c.checkPassed : result === false ? c.checkFailed : c.notChecked}
                 {result !== true && guidance && <p>{guidance}</p>}
@@ -614,7 +614,7 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
           {reviewed.draft.execution_backend === "local" && <section className="enrollment-review"><h3>{localCopy[locale].title}</h3><p>{localCopy[locale].notice}</p><p>{localCopy[locale].machine}: {String((reviewed.preview.review?.local_execution as Record<string, unknown>)?.machine ?? "—")} · {localCopy[locale].account}: {String((reviewed.preview.review?.local_execution as Record<string, unknown>)?.account ?? "—")}</p></section>}
           {fields.slice(1, CHECK).map((group, index) => <section className="enrollment-review" key={index}>
             <h3>{c.steps[index]}</h3><button type="button" className="text-button" onClick={() => move(index + 1)}>{c.change} — {c.steps[index]}</button>
-            <dl>{group.filter(key => (key !== "auth_mode" && (key !== "env_keys" || reviewed.draft.env_keys.length > 0) && (key !== "clone_url" || !!reviewed.draft.clone_url)) && (!key.startsWith("endpoint_") || reviewed.draft.provider === CUSTOM) && (reviewed.draft.execution_backend === "local" ? !["runtime", "image"].includes(key) : !key.startsWith("local_"))).map(key => <div key={key}><dt>{labels[key]}</dt><dd>{key === "provider" ? providerName(String(reviewed.preview.review?.provider ?? ""), catalog, locale) : key === "execution_backend" ? (reviewed.draft.execution_backend === "local" ? c.installed : c.container) : key === "thinking" && !reviewed.draft.thinking ? thinkingCopy[locale].default : key === "auth_mode" ? ({ en: "API key", fr: "Clé API", de: "API-Schlüssel", ro: "Cheie API" }[locale]) : (Array.isArray(reviewed.preview.review?.[key]) ?
+            <dl>{group.filter(key => (key !== "auth_mode" && (key !== "env_keys" || reviewed.draft.env_keys.length > 0) && (key !== "clone_url" || !!reviewed.draft.clone_url)) && (!key.startsWith("endpoint_") || reviewed.draft.provider === CUSTOM) && (reviewed.draft.execution_backend === "local" ? !["runtime", "image"].includes(key) : !key.startsWith("local_"))).map(key => <div key={key}><dt>{labels[key]}</dt><dd>{key === "provider" ? providerName(String(reviewed.preview.review?.provider ?? ""), catalog, locale) : key === "execution_backend" ? (reviewed.draft.execution_backend === "local" ? c.installed : c.container) : key === "thinking" && !reviewed.draft.thinking ? thinkingCopy[locale].default : (Array.isArray(reviewed.preview.review?.[key]) ?
               (reviewed.preview.review?.[key] as string[]).join(", ") : String(reviewed.preview.review?.[key] ?? "")) || "—"}</dd></div>)}
               {(index === 0 ? [["branch_template", c.branches]] : index === 1 ? (reviewed.preview.review?.credential_variable ? [["credential_variable", c.credentialVariable]] : []) :
                 index === 3 ? [["hold_label", c.hold], ["exclude_label", c.exclude]] : []).map(([key, label]) =>
@@ -627,8 +627,10 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
               <dd>{String(reviewed.preview.review?.[key] ?? "—")}</dd></div>)}</dl></section>
           <p className="enrollment-digest">{c.revision}: {reviewed.preview.revision}</p>
           <DefaultSettings defaults={reviewed.preview.defaults} locale={locale} backend={reviewed.draft.execution_backend} />
-          <label className="forge-labels-option"><input type="checkbox" checked={createLabels} onChange={event => setCreateLabels(event.target.checked)} />
+          <label className="forge-labels-option"><input type="checkbox" checked={createLabels} aria-describedby="forge-labels-note"
+            onChange={event => setCreateLabels(event.target.checked)} />
             <span>{forgeLabelsCopy[locale].option}</span></label>
+          <p className="field-hint" id="forge-labels-note">{forgeLabelsCopy[locale].optionNote}</p>
         </>}
       </fieldset>
       {busy && (!environment || environment.status === "ready") && <p role="status">{c.busy} {c.checkingHelp}</p>}

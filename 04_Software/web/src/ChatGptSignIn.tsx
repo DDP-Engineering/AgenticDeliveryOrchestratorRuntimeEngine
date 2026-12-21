@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Locale } from "./i18n";
 import { describeError } from "./errors";
-import { chatgptCopy, deviceOf, readChatGptStart, readChatGptView, type ChatGptActions, type ChatGptDevice,
+import { chatgptCopy, codeExpiry, deviceOf, readChatGptStart, readChatGptView, type ChatGptActions, type ChatGptDevice,
   type ChatGptMethod, type ChatGptView } from "./chatgptCopy";
 import { startVisiblePolling } from "./polling";
 
@@ -26,6 +26,8 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  // Each started attempt restarts the expiry window (a restart can follow minutes later).
+  const [attempt, setAttempt] = useState(0);
   const waiting = (!!link || !!device) && !!view?.pending;
   // A device code needs no typing, so only the browser fallback holds the caller's polling.
   useLayoutEffect(() => { setPollBlocked(busy || waiting && !!link); }, [busy, waiting, link, setPollBlocked]);
@@ -38,6 +40,17 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
   const latest = useRef<ChatGptView | null>(null);
   const codeField = useRef<HTMLInputElement>(null);
   const pageField = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  // Start, the browser fallback and Cancel remove the pressed button; focus then
+  // moves to the first control of what replaced it instead of the page body.
+  const moveFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!moveFocus.current || busy) return;
+    moveFocus.current = false;
+    const target = panel.current?.querySelector<HTMLElement>(
+      ".chatgpt-device input, .chatgpt-browser a, .button-row button:not(:disabled)");
+    (target ?? panel.current)?.focus();
+  }, [busy, waiting, device, link]);
   // Every status read joins the same tracked request. Mutations wait for it so
   // an automatic completion cannot be followed by an obsolete manual one.
   const loadStatus = () => {
@@ -86,7 +99,7 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
       setView(previous => previous ? {...previous, pending: false} : previous);
     }, 960_000);
     return () => { current = false; halt(); window.clearTimeout(expiry); };
-  }, [view?.pending, locale]);
+  }, [view?.pending, locale, attempt]);
 
   const act = async (work: () => Promise<unknown>, after: (raw: unknown) => void, completing = false) => {
     if (acting.current) return;
@@ -114,6 +127,8 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
   };
   const begin = (method: ChatGptMethod) => act(() => start(method), raw => {
     const started = readChatGptStart(raw);
+    moveFocus.current = true;
+    setAttempt(value => value + 1);
     setAddress("");
     if (started.method === "browser") { setLink(started.authorize_url); setDevice(null); }
     else { setDevice(deviceOf(started)); setLink(""); }
@@ -125,7 +140,10 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
     setAddress("");
     void act(() => complete(pasted), raw => { setView(readChatGptView(raw)); setLink(""); setNotice(c.signedIn); }, true);
   };
-  const stop = () => act(cancel, raw => { setView(readChatGptView(raw)); setLink(""); setDevice(null); });
+  const stop = () => act(cancel, raw => {
+    moveFocus.current = true;
+    setView(readChatGptView(raw)); setLink(""); setDevice(null);
+  });
   const remove = () => act(disconnect, raw => { setView(readChatGptView(raw)); setLink(""); setNotice(c.disconnected); });
   /** Copy to the clipboard; where the browser refuses, select the text for a manual copy. */
   const copy = async (field: HTMLInputElement | null) => {
@@ -138,7 +156,7 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
     if (event.key === "Enter") { event.preventDefault(); action?.(); }
   };
   const minutes = Math.max(1, Math.ceil((device?.expires_in ?? 0) / 60));
-  return <section className="executor-credentials-embedded" id="chatgpt-sign-in" tabIndex={-1} aria-labelledby="chatgpt-sign-in-title">
+  return <section ref={panel} className="executor-credentials-embedded" id="chatgpt-sign-in" tabIndex={-1} aria-labelledby="chatgpt-sign-in-title">
     <h3 id="chatgpt-sign-in-title">{c.title}</h3>
     <p className="muted">{c.help}</p>
     {hint && <p className="field-hint">{hint}</p>}
@@ -155,7 +173,7 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
       <ol>
         <li>{c.deviceStep1}
           <div className="inline-field">
-            <input ref={pageField} aria-label={c.copyPage} readOnly value={device.verification_uri} onFocus={event => event.target.select()}
+            <input ref={pageField} aria-label={c.pageField} readOnly value={device.verification_uri} onFocus={event => event.target.select()}
               onKeyDown={event => enter(event)} />
             <a className="ghost" href={device.verification_uri} target="_blank" rel="noopener noreferrer">{c.link}</a>
             <button className="ghost" type="button" onClick={() => void copy(pageField.current)}>{c.copyPage}</button>
@@ -168,7 +186,7 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
           </div></li>
       </ol>
       <p aria-live="polite" className="chatgpt-waiting"><span className="spinner" aria-hidden="true" /> {c.waiting}</p>
-      <p className="field-hint">{c.codeExpires.replace("{minutes}", String(minutes))}</p>
+      <p className="field-hint">{codeExpiry(locale, minutes)}</p>
       <div className="button-row">
         <button className="ghost" type="button" onClick={() => void begin("browser")}>{c.useBrowser}</button>
         <button className="ghost" type="button" onClick={() => void stop()}>{c.cancel}</button>

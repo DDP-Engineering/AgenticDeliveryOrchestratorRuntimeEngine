@@ -15,6 +15,13 @@ from tests.test_isolation import FakeRunner, _fail, _ok
 from tests.test_orchestrator import make_engine, make_run
 
 
+@pytest.fixture(autouse=True)
+def cloned_repository(tmp_path):
+    """Fake-Git tests drive these paths as existing clones (WorktreeManager needs `.git`)."""
+    for path in (tmp_path,):
+        (path / ".git").mkdir(parents=True, exist_ok=True)
+
+
 @pytest.mark.parametrize("kind", ["github", "gitlab", "gitea"])
 @pytest.mark.parametrize("enabled", [True, False])
 def test_merged_run_branch_cleanup_on_every_forge(tmp_path, kind, enabled):

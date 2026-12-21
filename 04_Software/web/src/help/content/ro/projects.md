@@ -63,7 +63,7 @@ Selectează direct ZIP-ul exportat complet: configurația și definițiile imagi
 
 Un proiect nou începe cu monitorizarea oprită. Dezvoltatorii îl văd după ce un administrator acordă accesul în fila **Acces** a proiectului. În fila **Rezumat**:
 
-Rezumatul arată și limita paralelă, locurile libere și joburile în coadă în dreptunghiuri compacte lângă informațiile operaționale.
+Rezumatul arată și limita paralelă, locurile libere și lucrările în coadă în dreptunghiuri compacte lângă informațiile operaționale.
 
 Setări, Statistici, Istoric și Acces nu repetă panoul de capacitate a proiectului.
 

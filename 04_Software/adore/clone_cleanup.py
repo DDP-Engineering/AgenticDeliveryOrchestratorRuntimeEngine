@@ -13,16 +13,6 @@ from adore.util import CommandRunner, run_command
 from adore.web.repository_source import RepositorySourceError, parse_repository_url, read_origin
 
 STATUS_TIMEOUT = 30
-REASONS = (
-    "outside-repos",
-    "missing",
-    "not-a-clone",
-    "origin-mismatch",
-    "shared",
-    "worktrees",
-    "uncommitted",
-    "unknown",
-)
 
 
 @dataclass(frozen=True)

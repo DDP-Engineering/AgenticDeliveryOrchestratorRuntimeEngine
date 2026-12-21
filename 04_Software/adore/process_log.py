@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 from pathlib import Path
+import sys
 
 from adore.branding import PROCESS_LOG_FILE
 from adore.resource_lock import ResourceLockError, resource_lock
@@ -14,10 +15,19 @@ PROCESS_LOG_BACKUPS = 5
 
 
 
+def _print_safely(line: str) -> None:
+    """Print one line, replacing characters the console encoding cannot show."""
+    try:
+        print(line)
+    except UnicodeEncodeError:
+        encoding = getattr(sys.stdout, "encoding", None) or "ascii"
+        print(line.encode(encoding, errors="replace").decode(encoding))
+
+
 class ProcessLogger:
     """
     Tee-style line logger with fixed-size rotation.
-    `emit()` prints to stdout and then appends the same line to disk;
+    `emit()` appends the line to disk and then prints it to stdout;
              `append()` is available for tests and for non-stdout writes. The
              logger opens the file per line so short-lived `run --once`
              invocations do not need lifecycle management.
@@ -42,11 +52,19 @@ class ProcessLogger:
 
     def emit(self, line: str) -> None:
         """
-        Print a line and append it to the process log.
+        Append a line to the process log, then print it.
+        The file is written first and the console line is printed even
+                when that write fails, so neither copy depends on the other.
+                A console that cannot encode a character (cp1252 when stdout
+                is redirected on Windows) gets a replacement character
+                instead of stopping the caller.
         line: Text line without a required trailing newline.
+        Raises OSError: When the log file cannot be written.
         """
-        print(line)
-        self.append(line)
+        try:
+            self.append(line)
+        finally:
+            _print_safely(line)
 
     def append(self, line: str) -> None:
         """

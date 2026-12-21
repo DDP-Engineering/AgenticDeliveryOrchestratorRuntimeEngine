@@ -20,8 +20,6 @@ REQUEST_DEADLINE = 60.0
 COMMAND_TIMEOUT = 30.0
 #: Run lifecycles that no longer have work to cancel.
 FINISHED_LIFECYCLES = ("done", "failed", "cancelled", "handed-off", "handoff-pending")
-#: Start blocker while the project's pickup is stopped (`adore pause`).
-PICKUP_PAUSED = "pickup_paused"
 
 
 class TicketReadError(Exception):

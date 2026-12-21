@@ -1189,3 +1189,31 @@ def test_comment_unicode_transport_failure_is_typed(provider: str) -> None:
     forge = build_forge(provider, "owner/repo", runner=runner)
     with pytest.raises(ForgeError):
         forge.post_comment(1, "Question — țară")
+
+
+_MALFORMED_RECORDS = [
+    {"title": "no number"}, {"number": "x", "iid": "x", "id": "x"}, "not a record",
+    {"number": 3, "iid": 3, "id": [3], "labels": 7, "user": 5, "author": 5},
+]
+
+
+@pytest.mark.parametrize("record", _MALFORMED_RECORDS)
+@pytest.mark.parametrize("call", [
+    ("github", "list_ready"), ("github", "get_ticket"), ("github", "list_comments"),
+    ("github", "list_mr_comments"), ("gitlab", "list_ready"), ("gitlab", "list_comments"),
+    ("gitea", "list_ready"), ("gitea", "get_ticket"), ("gitea", "list_comments"),
+])
+def test_a_malformed_forge_record_is_a_forge_error(call, record):
+    """Bad platform JSON stays inside ForgeError, so pollers keep their usual handling."""
+    kind, method = call
+    single = method == "get_ticket"
+    body = json.dumps(record if single else [record])
+    if kind == "github":
+        forge = GitHubForge("owner/repo", FakeRunner(*[_ok(body), _ok("[]")] * 2))
+    elif kind == "gitlab":
+        forge = GitLabForge("grp/proj", FakeRunner(_ok(body), _ok("[]")))
+    else:
+        forge = GiteaForge("owner/repo", FakeRunner(_api_ok(body), _api_ok("[]")))
+    argument = "agent-ready" if method == "list_ready" else 3
+    with pytest.raises(ForgeError):
+        getattr(forge, method)(argument)

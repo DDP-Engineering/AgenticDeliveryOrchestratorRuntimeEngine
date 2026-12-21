@@ -9,7 +9,7 @@ import stat
 
 from adore.execution import ExecutionRecoveryError
 from adore.local_process import atomic_record, read_record
-from adore.util import strict_json_loads
+from adore.util import is_linked, strict_json_loads
 
 CONVERSATION_DIR = "pi-conversation"
 SESSION_FILE = "session.jsonl"
@@ -23,7 +23,7 @@ _ENTRY_TYPES = {
 def _checked(path: Path, *, directory: bool = False) -> os.stat_result:
     """Refuse symlink, reparse, hardlink and unexpected file types."""
     info = path.lstat()
-    if (path.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400
+    if (is_linked(info)
             or not (stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode))
             or not directory and info.st_nlink != 1):
         raise ValueError("unsafe conversation path")

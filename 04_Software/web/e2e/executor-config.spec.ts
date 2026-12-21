@@ -271,6 +271,8 @@ test("an administrator signs the server in with ChatGPT by device code or browse
   // Device code: the code and OpenAI's page, no paste, then signed in once approved.
   await panel.getByRole("button",{name:c.start,exact:true}).click();
   await expect(panel.getByLabel(c.code,{exact:true})).toHaveValue("ABCD-1234");
+  // The pressed button is gone; focus moves to the new panel's first control, not the page body.
+  await expect(panel.getByLabel(c.pageField,{exact:true})).toBeFocused();
   const devicePage=panel.getByRole("link",{name:c.link,exact:true});
   await expect(devicePage).toHaveAttribute("href","https://auth.openai.com/codex/device");
   await expect(devicePage).toHaveAttribute("target","_blank");await expect(devicePage).toHaveAttribute("rel","noopener noreferrer");
@@ -285,6 +287,7 @@ test("an administrator signs the server in with ChatGPT by device code or browse
   await panel.getByRole("button",{name:c.useBrowser,exact:true}).click();
   const link=panel.getByRole("link",{name:c.link,exact:true});
   await expect(link).toHaveAttribute("href",/^https:\/\/auth\.openai\.com\//);
+  await expect(link).toBeFocused();
   await expect(link).toHaveAttribute("target","_blank");await expect(link).toHaveAttribute("rel","noopener noreferrer");
   const field=panel.getByLabel(c.field,{exact:true});
   await field.fill("http://localhost:1455/auth/callback?code=c&state=another-attempt");

@@ -5,6 +5,8 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-21
+
 ### Added
 
 - Add an AI access step to enrollment; it never blocks Continue, and ChatGPT sign-in may follow later.
@@ -14,9 +16,44 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 - Sign in with ChatGPT once per server, without a project, container or executor image.
 - Get every ChatGPT stage and model-check token from the server's managed Pi; executor images no longer carry the ChatGPT helper. Sign in with ChatGPT again after updating.
+- Check the AEGIS payload during `adore init` by reading `.agentic/aegis.py`, never by running it, as REQ-SEC-3a92db66 requires for enrollment.
 
 ### Fixed
 
+- Edit only the requested setting when a configuration file has commented or spaced table headers or quoted keys, and refuse key spellings that cannot be edited safely instead of writing an invalid file.
+- Apply the same value and embedded-secret checks to direct project setting edits as to reviewed edits.
+- Fail a job with CHECKPOINT_FAILED when its task-creation or revision checkpoint fails, instead of leaving it working.
+- Stop and clean up a container job with its own backend after its project switched to native execution.
+- Refuse a repository lock on a path that is not a clone, instead of creating Git metadata that breaks a later clone.
+- Finish a native command with invalid UTF-8 output at once, instead of blocking it until its timeout.
+- Return from a timed-out command on Windows even when a child process it started still holds its output, and stop the whole process tree.
+- Write the process log line before printing it, and print lines the console cannot encode with replacement characters instead of stopping the poll.
+- Count a changed file with a non-ASCII name once toward the files-touched limit.
+- Accept an executor Dockerfile saved with a UTF-8 byte order mark.
+- Say why the server's managed Pi cannot run when ChatGPT sign-in fails, for example that Pi is not installed.
+- Log the stage, exception kind and code location when environment preparation fails unexpectedly, without its output.
+- Name the failed checks on the project Summary, with a ChatGPT sign-in button when that check failed; enrollment names Settings → Agent and model → Authentication.
+- Restart the device-code expiry timer for every new ChatGPT sign-in attempt.
+- Keep keyboard focus in the ChatGPT sign-in panel after Start, the browser link or Cancel.
+- Show the user role choices in the selected language when adding a user.
+- Keep a project's ID, creation time, usage counters and archive state when `adore init --force` re-creates it, so its repository credentials and consumption history stay attached.
+- Reclaim a lock left by a dead process under a kernel lock, so two processes recovering it at once cannot both own it.
+- Answer 503 `project_save_failed` with a remediation, instead of 500, when renaming, archiving or restoring a project cannot write its profile.
+- Report field-level issues for malformed bundle import requests, like the other import routes.
+- Treat malformed issue, comment and pull request records from GitHub, GitLab and Gitea as platform errors, so polling keeps running.
+- Move a restarted ticket's labels before removing its old job, and put them back if the cleanup is refused.
+- Return to the sign-in form when the session ends during enrollment or raw import.
+- Open, configure and apply settings to a project whose name is 32 characters long; only a 32-character hexadecimal reference is read as a project ID.
+- Write project metadata with LF line endings on Windows too.
+- Treat a platform command that timed out as failed on every GitHub, GitLab and Gitea call, not only when updating a pull request description.
+- Show a missing ADORE executor or network proxy image as prepared when the project is created during enrollment, instead of as a failed check.
+- Say that ADORE builds the network proxy image when a project is created or imported, instead of naming a source-tree file.
+- Name the found Node version when it is incompatible with managed Pi, and show a version command's exit code only when it is not zero.
+- Explain next to the enrollment option that creating the ADORE labels writes to the remote repository with the server's forge command-line account.
+- Give the ChatGPT device page field its own accessible name, use the singular for the last minute of a device code, and translate the Forge column header.
+- Show Settings group names as written, and put the human approval note after the introduction on the help page What ADORE does.
+- Call a job lucrare everywhere in Romanian, matching the Lucrări menu, in the interface, help and release notes.
+- Stop the web worker cleanly when a stop request races a child's exit; it no longer exits with an unconfirmed-shutdown error.
 - Keep one reasoning setting when the chosen model's default is replaced, so enrollment can create the project.
 
 ## [0.22.1] - 2026-12-12

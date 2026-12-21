@@ -132,6 +132,8 @@ Focused offline proof: `tests/test_isolation.py`.
 
 Shared worktree registry operations and checkpoint sequences use a bounded lock
 keyed by the resolved Git common directory, including linked-worktree clones.
+A path without `.git` is refused as not a cloned repository; the lock never
+creates Git metadata there.
 Remote fetch has a separate key; network publication and executor sessions do not
 hold the registry lock. Git config repair respects `config.lock` and atomically
 publishes only the unchanged inspected source. Run removal never prunes other

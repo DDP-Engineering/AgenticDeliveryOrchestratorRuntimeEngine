@@ -86,7 +86,7 @@ export function UserCreation({ projects, ready, locale, send, onCreated, onBusyC
       <button className="primary" type="submit">{copy.next}</button>
     </form>}
     {step === "access" && <div className="form-stack">
-      <label>{roleLabel}<select value={draft.role} onChange={e => setDraft({ ...draft, role: e.target.value as Intent["role"], project_ids: [], allow_no_projects: false })}><option value="developer">Dev</option><option value="admin">Admin</option></select></label>
+      <label>{roleLabel}<select value={draft.role} onChange={e => setDraft({ ...draft, role: e.target.value as Intent["role"], project_ids: [], allow_no_projects: false })}><option value="developer">{messages[locale].developer}</option><option value="admin">{messages[locale].admin}</option></select></label>
       <p>{draft.role === "admin" ? copy.adminHelp : copy.devHelp}</p>
       {draft.role === "admin" ? <strong>{copy.global}</strong> : <fieldset><legend>{copy.projects}</legend>
         {!ready && <p role="status">{copy.loading}</p>}
@@ -96,7 +96,7 @@ export function UserCreation({ projects, ready, locale, send, onCreated, onBusyC
       <div className="actions"><button className="ghost" onClick={() => correction("identity")}>{copy.correctIdentity}</button><button className="primary" disabled={!accessValid} onClick={() => { setReviewed({ username: draft.username, role: draft.role, project_ids: [...draft.project_ids], allow_no_projects: draft.allow_no_projects }); setStep("review"); }}>{copy.review}</button></div>
     </div>}
     {step === "review" && reviewed && <div className="form-stack">
-      <dl><dt>{usernameLabel}</dt><dd>{reviewed.username}</dd><dt>{roleLabel}</dt><dd>{reviewed.role === "admin" ? "Admin" : "Dev"}</dd><dt>{copy.projects}</dt><dd>{reviewed.role === "admin" ? copy.global : reviewed.project_ids.length ? <ul>{reviewed.project_ids.map((id, index) => <li key={id}>{labels(reviewed.project_ids, projects)[index]}</li>)}</ul> : copy.empty}</dd></dl>
+      <dl><dt>{usernameLabel}</dt><dd>{reviewed.username}</dd><dt>{roleLabel}</dt><dd>{reviewed.role === "admin" ? messages[locale].admin : messages[locale].developer}</dd><dt>{copy.projects}</dt><dd>{reviewed.role === "admin" ? copy.global : reviewed.project_ids.length ? <ul>{reviewed.project_ids.map((id, index) => <li key={id}>{labels(reviewed.project_ids, projects)[index]}</li>)}</ul> : copy.empty}</dd></dl>
       <p>{reviewed.role === "admin" ? copy.adminHelp : copy.devHelp}</p>
       <div className="actions"><button className="ghost" disabled={busy} onClick={() => correction("identity")}>{copy.correctIdentity}</button><button className="ghost" disabled={busy} onClick={() => correction("access")}>{copy.correctAccess}</button><button className="primary" disabled={busy || !ready} onClick={() => void submit()}>{copy.submit}</button></div>
       {busy && <p role="status">{copy.creating}</p>}

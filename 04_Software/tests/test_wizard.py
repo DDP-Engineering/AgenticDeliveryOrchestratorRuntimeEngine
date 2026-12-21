@@ -509,94 +509,35 @@ def test_wizard_reports_a_missing_aegis_payload(tmp_path: Path) -> None:
     assert validate_config(load_config(store.config_path("p"))) == []
 
 
-@pytest.mark.parametrize("interpreter", ["python", "python3"])
-@pytest.mark.parametrize("available", [True, False])
-def test_wizard_probes_with_effective_interpreter(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interpreter: str, available: bool,
+@pytest.mark.parametrize(("source", "line"), [
+    ('VERSION = "0.16.2"\nSCHEMA = 1\n', "  [OK] AEGIS payload (schema 1)"),
+    ('VERSION = "1.0.0"\nSCHEMA = 1\n', "  [CHECK] AEGIS payload"),
+])
+def test_wizard_inspects_aegis_without_running_repository_code(
+    tmp_path: Path, source: str, line: str,
 ) -> None:
-    """Real candidate validation supplies probe Python; failures never gate saving."""
+    """REQ-SEC-3a92db66: `adore init` reads the payload and never runs it; CHECK never blocks."""
     clone = _clone(tmp_path)
     wrapper = clone / ".agentic" / "aegis.py"
     wrapper.parent.mkdir()
-    wrapper.write_text("# fake companion\n", encoding="utf-8")
-    if interpreter != "python":
-        original = wizard._assemble_sections
-
-        def assemble(**kwargs):
-            """Arrange an existing config key, without adding a wizard answer."""
-            sections = original(**kwargs)
-            for header, values in sections:
-                if header == "workflow":
-                    values["aegis_python"] = interpreter
-                    break
-            else:
-                sections.append(("workflow", {"aegis_python": interpreter}))
-            return sections
-
-        monkeypatch.setattr(wizard, "_assemble_sections", assemble)
-
-    calls: list[list[str]] = []
+    wrapper.write_text(source, encoding="utf-8")
     base_runner = _runner()
 
     def probe(argv, **kwargs):
-        """Fake external probes, preserving argv and candidate-read ordering."""
-        if len(argv) > 1 and argv[1] == ".agentic/aegis.py":
-            assert kwargs["cwd"] == str(clone)
-            assert "confirm" in asker.reads
-            calls.append(list(argv))
-            if not available:
-                return CommandResult(exit_code=127, stderr="not found")
-            if argv[-1] == "--version":
-                return CommandResult(exit_code=0, stdout="aegis 0.16.2")
-            return CommandResult(exit_code=0, stdout=json.dumps({
-                "schema": 1, "command": "status", "tasks": [], "unreadable": [],
-            }))
+        """Refuse any command that would execute the target's companion."""
+        assert not any("aegis.py" in str(arg) for arg in argv), argv
         return base_runner(argv, **kwargs)
 
     store = _store(tmp_path)
-    asker = ScriptedAsker(_answers(clone))
     lines: list[str] = []
-    run_wizard(store, asker=asker, out=lines.append, runner=probe, os_key="linux", name="p")
-    config = load_config(store.config_path("p"))
-    assert validate_config(config) == []
-    assert config.workflow.aegis_python == interpreter
-    expected = [[interpreter, ".agentic/aegis.py", "--version"]]
-    if available:
-        expected.append([interpreter, ".agentic/aegis.py", "status", "--all", "--json"])
-        assert "  [OK] AEGIS payload (schema 1)" in lines
-    else:
-        assert "  [CHECK] AEGIS payload" in lines
-        printed = "\n".join(lines)
-        assert f"{interpreter} is not available to run the AEGIS companion CLI" in printed
-        assert "JSON schema 1" in printed
-    assert calls == expected
-
-
-def test_wizard_reports_unsupported_present_payload_without_direct_fallback(tmp_path: Path) -> None:
-    """A broken installed contract is CHECK, not absence or a profile-save block."""
-    clone = _clone(tmp_path)
-    wrapper = clone / ".agentic" / "aegis.py"
-    wrapper.parent.mkdir()
-    wrapper.write_text("# fake companion\n", encoding="utf-8")
-    base_runner = _runner()
-    calls = []
-
-    def probe(argv, **kwargs):
-        """An unsupported version must stop probing before status."""
-        if ".agentic/aegis.py" in argv:
-            calls.append(list(argv))
-            return CommandResult(stdout="aegis 1.0.0")
-        return base_runner(argv, **kwargs)
-
-    store = _store(tmp_path)
-    lines = []
     run_wizard(store, asker=ScriptedAsker(_answers(clone)), out=lines.append,
-               runner=probe, os_key="linux", name="unsupported")
-    assert calls == [["python", ".agentic/aegis.py", "--version"]]
-    assert "  [CHECK] AEGIS payload" in lines
-    assert any("aegis 1.0.0" in line for line in lines)
-    assert not any("No AEGIS found" in line for line in lines)
-    assert validate_config(load_config(store.config_path("unsupported"))) == []
+               runner=probe, os_key="linux", name="p")
+    assert line in lines
+    assert not any("No AEGIS found" in item for item in lines)
+    if "CHECK" in line:
+        assert any("1.0.0 is unsupported" in item for item in lines)
+    assert wrapper.read_text(encoding="utf-8") == source
+    assert validate_config(load_config(store.config_path("p"))) == []
 
 
 def test_wizard_reprompts_on_malformed_branch_template(tmp_path: Path) -> None:

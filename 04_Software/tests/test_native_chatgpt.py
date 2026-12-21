@@ -138,8 +138,17 @@ def test_native_missing_pi_is_typed_without_leaking_paths(tmp_path, monkeypatch)
     monkeypatch.setattr("adore.pi_installation.verify_pi", missing)
     directory = tmp_path / "auth"
     signed_in(directory)
-    with pytest.raises(chatgpt.ChatGptError, match="helper-failed"):
+    with pytest.raises(chatgpt.ChatGptError, match="helper-failed") as raised:
         chatgpt.bearer_token(chatgpt.NativeHelper(), directory, 600)
+    assert raised.value.reason == "pi-missing"
+    assert "Managed Pi is not installed." in raised.value.sentence()
+    assert "private-path" not in raised.value.sentence()
+
+
+def test_an_unknown_helper_reason_is_dropped():
+    """Only closed reasons reach the operator; anything else stays the bare code."""
+    error = chatgpt.ChatGptError("helper-failed", "C:/Users/someone/node")
+    assert error.reason == "" and error.diagnostic() == ""
 
 
 def test_the_server_helper_is_the_only_copy():

@@ -13,6 +13,13 @@ import pytest
 from tests.execution_records import execution_record
 from tests.test_retry_revalidation import retry_fixture, upgrade
 
+
+@pytest.fixture(autouse=True)
+def cloned_repository(tmp_path):
+    """Fake-Git tests drive these paths as existing clones (WorktreeManager needs `.git`)."""
+    for path in (tmp_path, tmp_path / "repo"):
+        (path / ".git").mkdir(parents=True, exist_ok=True)
+
 # PUBLIC CONTRACT TESTS
 
 

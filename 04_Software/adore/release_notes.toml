@@ -11,6 +11,10 @@ schema = 1
 [[release]]
 version = "Unreleased"
 
+[[release]]
+version = "0.23.0"
+date = "2026-12-21"
+
 [[release.entry]]
 category = "new"
 topic = { en = "AI access", fr = "Accès IA", de = "KI-Zugang", ro = "Acces AI" }
@@ -27,9 +31,59 @@ topic = { en = "ChatGPT sign-in", fr = "Connexion ChatGPT", de = "ChatGPT-Anmeld
 text = { en = "One sign-in serves the whole server. Sign in again once after updating.", fr = "Une connexion sert tout le serveur. Reconnectez-vous une fois après la mise à jour.", de = "Eine Anmeldung gilt für den ganzen Server. Nach dem Update einmal neu anmelden.", ro = "O autentificare servește tot serverul. Autentifică-te din nou o dată după actualizare." }
 
 [[release.entry]]
+category = "improved"
+topic = { en = "Enrollment", fr = "Inscription", de = "Aufnahme", ro = "Înrolare" }
+text = { en = "adore init checks the AEGIS payload by reading it, without running repository code.", fr = "adore init vérifie la charge AEGIS en la lisant, sans exécuter le code du dépôt.", de = "adore init prüft die AEGIS-Nutzlast durch Lesen, ohne Repository-Code auszuführen.", ro = "adore init verifică AEGIS citind fișierul, fără să ruleze cod din repository." }
+
+[[release.entry]]
 category = "fixed"
 topic = { en = "Enrollment", fr = "Inscription", de = "Aufnahme", ro = "Înrolare" }
-text = { en = "Choosing a reasoning effort no longer stops project creation.", fr = "Le choix de l’effort de raisonnement n’empêche plus la création du projet.", de = "Die Wahl des Denkaufwands verhindert das Anlegen des Projekts nicht mehr.", ro = "Alegerea efortului de raționament nu mai blochează crearea proiectului." }
+text = { en = "Reasoning effort no longer blocks creation; images built at creation are not shown as failed.", fr = "L’effort de raisonnement ne bloque plus la création ; les images à construire ne sont plus en échec.", de = "Der Denkaufwand blockiert das Anlegen nicht; beim Anlegen gebaute Images gelten nicht als Fehler.", ro = "Efortul de raționament nu mai blochează crearea; imaginile construite la creare nu apar ca eșuate." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "Settings", fr = "Paramètres", de = "Einstellungen", ro = "Setări" }
+text = { en = "Saving a setting no longer damages a configuration file edited by hand.", fr = "Enregistrer un paramètre n’abîme plus un fichier de configuration modifié à la main.", de = "Das Speichern einer Einstellung beschädigt keine von Hand bearbeitete Konfiguration mehr.", ro = "Salvarea unei setări nu mai strică un fișier de configurare editat manual." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Lucrări" }
+text = { en = "A failed checkpoint ends its job; container jobs cancel after a switch to native.", fr = "Un point de contrôle échoué termine la tâche ; l’annulation marche après passage au natif.", de = "Ein gescheiterter Checkpoint beendet den Auftrag; Abbruch klappt nach Wechsel zu nativ.", ro = "Un checkpoint eșuat încheie lucrarea; anularea merge și după trecerea la execuție nativă." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "Execution", fr = "Exécution", de = "Ausführung", ro = "Execuție" }
+text = { en = "Unreadable check output fails at once; a Dockerfile with a byte order mark is accepted.", fr = "Une sortie illisible échoue tout de suite ; un Dockerfile avec BOM est accepté.", de = "Unlesbare Prüfausgabe scheitert sofort; ein Dockerfile mit BOM wird akzeptiert.", ro = "Ieșirea ilizibilă eșuează imediat; un Dockerfile cu marcaj BOM este acceptat." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "Windows", fr = "Windows", de = "Windows", ro = "Windows" }
+text = { en = "Stuck commands stop at their limit, and no ticket title stops polling or the log.", fr = "Les commandes bloquées s’arrêtent au délai ; aucun titre n’arrête l’interrogation.", de = "Hängende Befehle enden beim Zeitlimit; kein Ticket-Titel stoppt Abfrage oder Protokoll.", ro = "Comenzile blocate se opresc la limită; niciun titlu nu oprește interogarea sau jurnalul." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "ChatGPT sign-in", fr = "Connexion ChatGPT", de = "ChatGPT-Anmeldung", ro = "Autentificare ChatGPT" }
+text = { en = "A failed sign-in says why Pi cannot run; each new code gets its full time.", fr = "Une connexion échouée dit pourquoi Pi ne démarre pas ; chaque code a tout son délai.", de = "Eine gescheiterte Anmeldung nennt den Pi-Grund; jeder neue Code hat volle Laufzeit.", ro = "O autentificare eșuată spune de ce Pi nu pornește; fiecare cod nou are tot timpul." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "Summary", fr = "Résumé", de = "Übersicht", ro = "Rezumat" }
+text = { en = "The Summary names failed checks and links to ChatGPT sign-in when it is missing.", fr = "Le résumé nomme les contrôles échoués et mène à la connexion ChatGPT manquante.", de = "Die Übersicht nennt fehlgeschlagene Prüfungen und führt zur ChatGPT-Anmeldung.", ro = "Rezumatul numește verificările eșuate și duce la autentificarea ChatGPT lipsă." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "Users", fr = "Utilisateurs", de = "Benutzer", ro = "Utilizatori" }
+text = { en = "Role names when adding a user follow the selected language.", fr = "Les noms de rôle à l’ajout d’un utilisateur suivent la langue choisie.", de = "Rollennamen beim Hinzufügen eines Benutzers folgen der gewählten Sprache.", ro = "Numele rolurilor la adăugarea unui utilizator urmează limba aleasă." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "Projects", fr = "Projets", de = "Projekte", ro = "Proiecte" }
+text = { en = "Re-creating with --force keeps a project's identity; 32-character names open again.", fr = "Recréer avec --force garde l’identité du projet ; les noms de 32 caractères s’ouvrent.", de = "Neu anlegen mit --force behält die Projektidentität; 32-stellige Namen öffnen wieder.", ro = "Recrearea cu --force păstrează identitatea proiectului; numele de 32 de caractere merg." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "Sign-in", fr = "Connexion", de = "Anmeldung", ro = "Autentificare" }
+text = { en = "An expired session during enrollment or import returns to the sign-in form.", fr = "Une session expirée pendant l’inscription ou l’import ramène à la connexion.", de = "Eine abgelaufene Sitzung bei Aufnahme oder Import führt zur Anmeldung zurück.", ro = "O sesiune expirată în înrolare sau import duce înapoi la autentificare." }
 
 [[release]]
 version = "0.22.1"
@@ -38,7 +92,7 @@ date = "2026-12-12"
 [[release.entry]]
 category = "improved"
 topic = { en = "Consumption", fr = "Consommation", de = "Verbrauch", ro = "Consum" }
-text = { en = "Jobs loads consumption only for the current page or the open job.", fr = "La consommation se charge uniquement pour la page actuelle ou la tâche ouverte.", de = "Verbrauchsdaten werden nur für die aktuelle Seite oder den geöffneten Auftrag geladen.", ro = "Se încarcă doar consumul joburilor din pagina curentă sau al jobului deschis." }
+text = { en = "Jobs loads consumption only for the current page or the open job.", fr = "La consommation se charge uniquement pour la page actuelle ou la tâche ouverte.", de = "Verbrauchsdaten werden nur für die aktuelle Seite oder den geöffneten Auftrag geladen.", ro = "Se încarcă doar consumul lucrărilor din pagina curentă sau al lucrării deschise." }
 
 [[release.entry]]
 category = "fixed"
@@ -57,22 +111,22 @@ text = { en = "Pi 1.10.0 adds GPT-6.2 Astra and GPT-6.3 Astra to the model list.
 
 [[release.entry]]
 category = "improved"
-topic = { en = "Job details", fr = "Détails", de = "Auftragsdetails", ro = "Detalii job" }
+topic = { en = "Job details", fr = "Détails", de = "Auftragsdetails", ro = "Detalii lucrare" }
 text = { en = "See the next step and read activity on a phone without scrolling sideways.", fr = "Consultez la prochaine étape et l’activité sur mobile sans défilement horizontal.", de = "Nächsten Schritt und Aktivität auf dem Handy ohne seitliches Scrollen lesen.", ro = "Vezi pasul următor și citește activitatea pe telefon fără derulare laterală." }
 
 [[release.entry]]
 category = "improved"
-topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Joburi" }
-text = { en = "Faster ticket lists and more accurate activity times for waiting jobs.", fr = "Listes de tickets plus rapides et activité plus précise pour les tâches en attente.", de = "Schnellere Ticketlisten und genauere Aktivitätszeiten für wartende Aufträge.", ro = "Liste de tichete mai rapide și ore de activitate mai precise pentru joburile în așteptare." }
+topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Lucrări" }
+text = { en = "Faster ticket lists and more accurate activity times for waiting jobs.", fr = "Listes de tickets plus rapides et activité plus précise pour les tâches en attente.", de = "Schnellere Ticketlisten und genauere Aktivitätszeiten für wartende Aufträge.", ro = "Liste de tichete mai rapide și ore de activitate mai precise pentru lucrările în așteptare." }
 
 [[release.entry]]
 category = "fixed"
-topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Joburi" }
+topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Lucrări" }
 text = { en = "Follow slow operations and open job details even when the list cannot refresh.", fr = "Suivez les opérations lentes même si la liste ne s’actualise pas.", de = "Langsame Vorgänge bleiben auch bei Listenfehlern sichtbar.", ro = "Urmărește operațiile lente chiar dacă lista nu se actualizează." }
 
 [[release.entry]]
 category = "fixed"
-topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Joburi" }
+topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Lucrări" }
 text = { en = "Keep all new replies and enforce limits when handing off completed work.", fr = "Conservez les réponses et appliquez les limites à la remise du travail.", de = "Alle neuen Antworten bleiben erhalten und Limits gelten bei der Übergabe.", ro = "Păstrează toate răspunsurile noi și respectă limitele la predarea lucrării." }
 
 [[release]]
@@ -92,7 +146,7 @@ text = { en = "OpenAI and ChatGPT setup defaults to GPT-6.2 Sol with high reason
 [[release.entry]]
 category = "fixed"
 topic = { en = "Ticket pickup", fr = "Prise des tickets", de = "Ticketaufnahme", ro = "Preluarea tichetelor" }
-text = { en = "Jobs start from the same remote commit used to check AEGIS.", fr = "Les tâches démarrent au commit distant utilisé pour vérifier AEGIS.", de = "Jobs starten vom selben Remote-Commit, aus dem AEGIS geprüft wird.", ro = "Joburile pornesc din commitul remote folosit la verificarea AEGIS." }
+text = { en = "Jobs start from the same remote commit used to check AEGIS.", fr = "Les tâches démarrent au commit distant utilisé pour vérifier AEGIS.", de = "Jobs starten vom selben Remote-Commit, aus dem AEGIS geprüft wird.", ro = "Lucrările pornesc din commitul remote folosit la verificarea AEGIS." }
 
 [[release]]
 version = "0.21.0"
@@ -195,7 +249,7 @@ date = "2026-11-17"
 [[release.entry]]
 category = "improved"
 topic = { en = "Jobs", fr = "Travaux", de = "Jobs", ro = "Lucrări" }
-text = { en = "Jobs follow AEGIS 0.16, where Specify and Design can be skipped.", fr = "Les travaux suivent AEGIS 0.16, où Spécification et Conception peuvent être ignorées.", de = "Jobs folgen AEGIS 0.16, in dem Spezifikation und Entwurf entfallen können.", ro = "Joburile urmează AEGIS 0.16, unde Specificarea și Proiectarea pot fi omise." }
+text = { en = "Jobs follow AEGIS 0.16, where Specify and Design can be skipped.", fr = "Les travaux suivent AEGIS 0.16, où Spécification et Conception peuvent être ignorées.", de = "Jobs folgen AEGIS 0.16, in dem Spezifikation und Entwurf entfallen können.", ro = "Lucrările urmează AEGIS 0.16, unde Specificarea și Proiectarea pot fi omise." }
 
 [[release.entry]]
 category = "improved"
@@ -225,12 +279,12 @@ text = { en = "Pi has up to 30 seconds to initialize its conversation before rec
 [[release.entry]]
 category = "fixed"
 topic = { en = "Jobs", fr = "Travaux", de = "Jobs", ro = "Lucrări" }
-text = { en = "Restart confirms the new job correctly and distinguishes refused from unconfirmed actions.", fr = "Le redémarrage confirme le nouveau travail et distingue refus et absence de confirmation.", de = "Neustart bestätigt den neuen Job korrekt und unterscheidet Ablehnung und fehlende Bestätigung.", ro = "Repornirea confirmă corect jobul nou și distinge refuzul de lipsa confirmării." }
+text = { en = "Restart confirms the new job correctly and distinguishes refused from unconfirmed actions.", fr = "Le redémarrage confirme le nouveau travail et distingue refus et absence de confirmation.", de = "Neustart bestätigt den neuen Job korrekt und unterscheidet Ablehnung und fehlende Bestätigung.", ro = "Repornirea confirmă corect lucrarea nouă și distinge refuzul de lipsa confirmării." }
 
 [[release.entry]]
 category = "new"
 topic = { en = "Jobs", fr = "Travaux", de = "Jobs", ro = "Lucrări" }
-text = { en = "Restart cancelled jobs with current settings while keeping their history.", fr = "Redémarrez les travaux annulés avec les paramètres actuels en conservant leur historique.", de = "Abgebrochene Jobs mit aktuellen Einstellungen neu starten und ihren Verlauf behalten.", ro = "Repornește joburile anulate cu setările curente, păstrând istoricul." }
+text = { en = "Restart cancelled jobs with current settings while keeping their history.", fr = "Redémarrez les travaux annulés avec les paramètres actuels en conservant leur historique.", de = "Abgebrochene Jobs mit aktuellen Einstellungen neu starten und ihren Verlauf behalten.", ro = "Repornește lucrările anulate cu setările curente, păstrând istoricul." }
 
 [[release.entry]]
 category = "fixed"
@@ -279,12 +333,12 @@ text = { en = "Start controls share a compact row without repeated explanations.
 [[release.entry]]
 category = "improved"
 topic = { en = "Administration", fr = "Administration", de = "Administration", ro = "Administrare" }
-text = { en = "This build needs a fresh web database; project settings and job records remain.", fr = "Cette version exige une base web neuve ; paramètres des projets et travaux conservés.", de = "Dieser Build benötigt eine neue Webdatenbank; Projekteinstellungen und Jobs bleiben erhalten.", ro = "Această versiune cere o bază web nouă; setările proiectelor și joburile se păstrează." }
+text = { en = "This build needs a fresh web database; project settings and job records remain.", fr = "Cette version exige une base web neuve ; paramètres des projets et travaux conservés.", de = "Dieser Build benötigt eine neue Webdatenbank; Projekteinstellungen und Jobs bleiben erhalten.", ro = "Această versiune cere o bază web nouă; setările proiectelor și lucrările se păstrează." }
 
 [[release.entry]]
 category = "new"
 topic = { en = "Jobs", fr = "Travaux", de = "Jobs", ro = "Lucrări" }
-text = { en = "Choose With AEGIS or Without AEGIS before starting or restarting each job.", fr = "Choisissez Avec AEGIS ou Sans AEGIS avant de démarrer ou recommencer chaque tâche.", de = "Wählen Sie Mit AEGIS oder Ohne AEGIS vor jedem Start oder Neustart eines Jobs.", ro = "Alegeți Cu AEGIS sau Fără AEGIS înainte de pornirea sau repornirea fiecărui job." }
+text = { en = "Choose With AEGIS or Without AEGIS before starting or restarting each job.", fr = "Choisissez Avec AEGIS ou Sans AEGIS avant de démarrer ou recommencer chaque tâche.", de = "Wählen Sie Mit AEGIS oder Ohne AEGIS vor jedem Start oder Neustart eines Jobs.", ro = "Alegeți Cu AEGIS sau Fără AEGIS înainte de pornirea sau repornirea fiecărei lucrări." }
 
 [[release.entry]]
 category = "new"
@@ -314,7 +368,7 @@ text = { en = "New OpenAI projects default to gpt-6.1-terra; existing project mo
 [[release.entry]]
 category = "improved"
 topic = { en = "Jobs", fr = "Travaux", de = "Jobs", ro = "Lucrări" }
-text = { en = "Pi keeps the same job conversation across stages, continuations and corrections.", fr = "Pi conserve la conversation du travail entre étapes, reprises et corrections.", de = "Pi behält das Jobgespräch über Phasen, Fortsetzungen und Korrekturen hinweg.", ro = "Pi păstrează conversația jobului între etape, continuări și corecții." }
+text = { en = "Pi keeps the same job conversation across stages, continuations and corrections.", fr = "Pi conserve la conversation du travail entre étapes, reprises et corrections.", de = "Pi behält das Jobgespräch über Phasen, Fortsetzungen und Korrekturen hinweg.", ro = "Pi păstrează conversația lucrării între etape, continuări și corecții." }
 
 [[release]]
 version = "0.16.0"
@@ -323,7 +377,7 @@ date = "2026-11-15"
 [[release.entry]]
 category = "fixed"
 topic = { en = "Jobs", fr = "Travaux", de = "Jobs", ro = "Lucrări" }
-text = { en = "Unrecognized job containers are refused; remove them manually before a fresh start.", fr = "Les conteneurs de travail non reconnus sont refusés ; supprimez-les avant de recommencer.", de = "Nicht erkannte Jobcontainer werden abgewiesen; vor einem Neustart manuell entfernen.", ro = "Containerele nerecunoscute sunt refuzate; elimină-le manual înainte de un job nou." }
+text = { en = "Unrecognized job containers are refused; remove them manually before a fresh start.", fr = "Les conteneurs de travail non reconnus sont refusés ; supprimez-les avant de recommencer.", de = "Nicht erkannte Jobcontainer werden abgewiesen; vor einem Neustart manuell entfernen.", ro = "Containerele nerecunoscute sunt refuzate; elimină-le manual înainte de o lucrare nouă." }
 
 [[release.entry]]
 category = "fixed"
@@ -333,7 +387,7 @@ text = { en = "Removed settings are rejected with a clear instruction to delete 
 [[release.entry]]
 category = "fixed"
 topic = { en = "Jobs", fr = "Travaux", de = "Jobs", ro = "Lucrări" }
-text = { en = "Concurrent jobs keep separate resources and statistics; changed environments need a fresh job.", fr = "Les travaux gardent ressources et statistiques séparées ; un milieu changé exige un nouveau travail.", de = "Jobs behalten getrennte Ressourcen und Statistiken; geänderte Umgebungen brauchen neue Jobs.", ro = "Joburile au resurse și statistici separate; schimbarea mediului cere un job nou." }
+text = { en = "Concurrent jobs keep separate resources and statistics; changed environments need a fresh job.", fr = "Les travaux gardent ressources et statistiques séparées ; un milieu changé exige un nouveau travail.", de = "Jobs behalten getrennte Ressourcen und Statistiken; geänderte Umgebungen brauchen neue Jobs.", ro = "Lucrările au resurse și statistici separate; schimbarea mediului cere o lucrare nouă." }
 
 
 [[release.entry]]
@@ -395,7 +449,7 @@ text = { en = "Capacity appears only in Summary and the Capacity tab.", fr = "La
 [[release.entry]]
 category = "improved"
 topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Lucrări" }
-text = { en = "Capacity and current job states have their own table; Summary keeps three compact values.", fr = "Capacité et états des tâches dans un tableau paginé ; trois valeurs compactes dans le résumé.", de = "Kapazität und aktuelle Aufträge als Seitentabelle; drei kompakte Werte in der Übersicht.", ro = "Capacitatea și starea joburilor într-un tabel paginat; trei valori compacte în Rezumat." }
+text = { en = "Capacity and current job states have their own table; Summary keeps three compact values.", fr = "Capacité et états des tâches dans un tableau paginé ; trois valeurs compactes dans le résumé.", de = "Kapazität und aktuelle Aufträge als Seitentabelle; drei kompakte Werte in der Übersicht.", ro = "Capacitatea și starea lucrărilor într-un tabel paginat; trei valori compacte în Rezumat." }
 
 [[release.entry]]
 category = "fixed"
@@ -465,7 +519,7 @@ text = { en = "Compact model fields, one Save and direct complete export; image 
 [[release.entry]]
 category = "fixed"
 topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Lucrări" }
-text = { en = "Jobs preserve progress and stop checkpoints containing suspicious new paths.", fr = "Les tâches gardent leur progrès et arrêtent les points de contrôle aux chemins suspects.", de = "Jobs bewahren Fortschritt und stoppen Prüfpunkte bei verdächtigen neuen Pfaden.", ro = "Joburile păstrează progresul și opresc punctele de control cu căi noi suspecte." }
+text = { en = "Jobs preserve progress and stop checkpoints containing suspicious new paths.", fr = "Les tâches gardent leur progrès et arrêtent les points de contrôle aux chemins suspects.", de = "Jobs bewahren Fortschritt und stoppen Prüfpunkte bei verdächtigen neuen Pfaden.", ro = "Lucrările păstrează progresul și opresc punctele de control cu căi noi suspecte." }
 
 [[release.entry]]
 category = "fixed"
@@ -480,7 +534,7 @@ text = { en = "Keep sign-in and Pi errors; retry Windows locks. Restore enrollme
 [[release.entry]]
 category = "fixed"
 topic = { en = "Jobs", fr = "Tâches", de = "Aufträge", ro = "Lucrări" }
-text = { en = "Jobs keep Git and text correct. Direct jobs fix Windows summaries and recovery.", fr = "Git et textes préservés. Tâches Direct : résumés Windows, annulation et reprise corrigés.", de = "Git und Texte bleiben korrekt. Direkte Aufträge: Windows-Berichte, Abbruch und Wiederherstellung.", ro = "Git și textele rămân corecte. Joburi Direct: rezumate Windows, anularea verificărilor și recuperare." }
+text = { en = "Jobs keep Git and text correct. Direct jobs fix Windows summaries and recovery.", fr = "Git et textes préservés. Tâches Direct : résumés Windows, annulation et reprise corrigés.", de = "Git und Texte bleiben korrekt. Direkte Aufträge: Windows-Berichte, Abbruch und Wiederherstellung.", ro = "Git și textele sunt corecte. Lucrări Direct: rezumate Windows, anularea verificărilor și recuperare." }
 
 [[release.entry]]
 category = "fixed"

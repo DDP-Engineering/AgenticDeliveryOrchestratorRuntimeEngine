@@ -21,7 +21,7 @@ def environment_security_args(
     """
     from adore.isolation import IsolationError
 
-    expression = "{{json .Host.Security}}" if command in {"podman", "podman-remote"} else (
+    expression = "{{json .Host.Security}}" if command == "podman" else (
         "{{json .SecurityOptions}}")
     result = runner([*runtime, "info", "--format", expression], timeout=15)
     if not result.ok or result.timed_out:
@@ -29,7 +29,7 @@ def environment_security_args(
                              result.argv, result.stderr)
     try:
         security = json.loads(result.stdout)
-        if command in {"podman", "podman-remote"}:
+        if command == "podman":
             if not isinstance(security, dict) or any(
                 type(security.get(key)) is not bool for key in ("apparmorEnabled", "seccompEnabled")
             ):

@@ -359,27 +359,51 @@ def _set_toml_scalar(text: str, dotted_key: str, value: str, *, literal: str | N
             f"{dotted_key!r}"
         )
     *table_parts, key = parts
-    header = "[" + ".".join(table_parts) + "]"
-    new_line = f"{key} = {literal if literal is not None else _toml_scalar_literal(value)}"
+    table = ".".join(table_parts)
+    scalar = literal if literal is not None else _toml_scalar_literal(value)
+    changed = _splice_toml_scalar(text, table, key, f"{key} = {scalar}")
+    _require_only_key_changed(text, changed, table_parts, key, scalar)
+    return changed
+
+
+_TOML_HEADER_RE = re.compile(
+    r"\s*(\[\[?)\s*([A-Za-z0-9_\-]+(?:\s*\.\s*[A-Za-z0-9_\-]+)*)\s*(\]\]?)\s*(?:#.*)?"
+)
+
+
+def toml_table_header(line: str) -> str | None:
+    """
+    Name the table a TOML header line opens, whatever its spacing or comment.
+    line: One line of TOML text, with or without its line ending.
+    Returns: `name` for `[name]`, `[[name]]` for an array-of-tables header,
+                or None when the line is not a bare-key header.
+    """
+    match = _TOML_HEADER_RE.fullmatch(line.rstrip("\r\n"))
+    if match is None or len(match.group(1)) != len(match.group(3)):
+        return None
+    name = ".".join(part.strip() for part in match.group(2).split("."))
+    return name if match.group(1) == "[" else f"[[{name}]]"
+
+
+def _splice_toml_scalar(text: str, table: str, key: str, new_line: str) -> str:
+    """Replace or insert `new_line` for `key` in `[table]`, touching no other line."""
     newline = _newline(text)
     # Split on LF only: each line keeps its own CR, so joining with LF gives
     # every untouched line back byte for byte.
     lines = text.split("\n")
-
     header_idx = next(
-        (i for i, line in enumerate(lines) if line.strip() == header), None
+        (i for i, line in enumerate(lines) if toml_table_header(line) == table), None
     )
     if header_idx is None:
         prefix = "" if text == "" or text.endswith("\n") else newline
-        return f"{text}{prefix}{newline}{header}{newline}{new_line}{newline}"
+        return f"{text}{prefix}{newline}[{table}]{newline}{new_line}{newline}"
 
-    block_end = len(lines)
-    for j in range(header_idx + 1, len(lines)):
-        stripped = lines[j].strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
-            block_end = j
-            break
-    key_re = re.compile(rf"^(\s*){re.escape(key)}\s*=")
+    block_end = next(
+        (j for j in range(header_idx + 1, len(lines)) if toml_table_header(lines[j]) is not None),
+        len(lines),
+    )
+    spelled = "|".join(re.escape(form) for form in (key, f'"{key}"', f"'{key}'"))
+    key_re = re.compile(rf"^(\s*)(?:{spelled})\s*=")
     for k in range(header_idx + 1, block_end):
         body = lines[k].removesuffix("\r")
         match = key_re.match(body)
@@ -394,6 +418,33 @@ def _set_toml_scalar(text: str, dotted_key: str, value: str, *, literal: str | N
     else:
         lines.insert(header_idx + 1, new_line + newline.removesuffix("\n"))
     return "\n".join(lines)
+
+
+def _require_only_key_changed(
+    before: str, after: str, table_parts: list[str], key: str, scalar: str
+) -> None:
+    """
+    Refuse a text edit unless its only parsed effect is the requested value.
+    A spelling the line editor does not handle (a dotted key, an inline
+                table, a quoted header) would otherwise add a duplicate key or
+                change another table's key; this turns every such case into
+                a refusal instead of a wrong file.
+    Raises ValueError: When either text is not TOML or anything else changed.
+    """
+    try:
+        expected = tomllib.loads(before)
+        changed = tomllib.loads(after)
+        wanted = tomllib.loads(f"v = {scalar}")["v"]
+    except tomllib.TOMLDecodeError as exc:
+        raise ValueError(f"cannot edit this config's spelling of the key: {exc}") from exc
+    node = expected
+    for part in table_parts:
+        node = node.setdefault(part, {})
+        if not isinstance(node, dict):
+            raise ValueError("cannot edit this config's spelling of the key")
+    node[key] = wanted
+    if changed != expected:
+        raise ValueError("cannot edit this config's spelling of the key")
 
 
 def _config_set(args: argparse.Namespace) -> int:

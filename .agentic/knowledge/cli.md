@@ -47,7 +47,9 @@ respect the selected run lock; force is required for destructive state changes.
 `config set` shares a per-directory edit lock with the web API; contention
 returns a nonzero result without changing the config file. It reads and
 writes the file as bytes and keeps its CR LF or LF line endings; added lines
-take the file's ending.
+take the file's ending. Headers match with spacing or a trailing comment and
+keys bare or quoted; the parsed result must differ only in the requested key,
+so a dotted key or inline table is refused rather than duplicated.
 `handoff` queues a validated request when a conductor holds the lock and
 completes the transfer under the lock when idle. The terminal state preserves
 the worktree for human ownership and grants no publication approval.

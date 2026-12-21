@@ -1,7 +1,5 @@
 # Was ADORE leistet
 
-Die menschliche Freigabe vor Veröffentlichung ist standardmäßig aktiv. Administratoren können **Menschliche Freigabe vor PR/MR verlangen** in Einstellungen ändern. Ohne diese Freigabe prüft ADORE vor Veröffentlichung Kandidat und Ziel auf Aktualität; Repository-Tests bleiben Aufgabe des Agenten.
-
 ADORE macht aus einem vorbereiteten Ticket in Ihrer Code-Forge einen Entwurf für einen Merge Request oder Pull Request, den Menschen prüfen. Diese Seite erklärt den Ablauf und die beiden Rollen; die übrigen Themen behandeln jeweils einen Bildschirm.
 
 ## Was ADORE leistet {#what-adore-does}
@@ -12,6 +10,8 @@ ADORE beobachtet die Projekte, die ein Administrator eingerichtet hat. Ist ein T
 - Der Agent folgt dem AEGIS-Workflow des Repositorys Phase für Phase: Rahmen, Spezifikation, Entwurf, Umsetzung und Validierung. Spezifikation und Entwurf können entfallen, wenn bestehende Anforderungen die Änderung bereits abdecken.
 - ADORE beobachtet das vom Agenten gemeldete Ergebnis und bittet einen Menschen um Freigabe.
 - Nach der Freigabe veröffentlicht ADORE einen MR/PR-Entwurf, den Menschen prüfen. Ein Projekt kann stattdessen so eingestellt werden, dass ein fertiger MR/PR veröffentlicht wird.
+
+Die menschliche Freigabe vor Veröffentlichung ist standardmäßig aktiv. Administratoren können **Menschliche Freigabe vor PR/MR verlangen** in Einstellungen ändern. Ohne diese Freigabe prüft ADORE vor Veröffentlichung Kandidat und Ziel auf Aktualität; Repository-Tests bleiben Aufgabe des Agenten.
 
 > ADORE führt nie einen Merge aus. Es gibt keine Merge-Operation; ob zusammengeführt wird, entscheidet ein Mensch in der Forge.
 

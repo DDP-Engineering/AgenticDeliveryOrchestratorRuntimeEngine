@@ -311,8 +311,14 @@ def _supported_version(output: str) -> tuple[int, int, int]:
     return major, minor, patch
 
 
-def validate_payload_source(source: str) -> None:
-    """Read the committed companion metadata without executing it on the host."""
+def validate_payload_source(source: str) -> str:
+    """
+    Read the committed companion metadata without executing it on the host.
+    source: Text of `.agentic/aegis.py`.
+    Returns: The literal VERSION, for example "0.16.2".
+    Raises AegisProtocolError: Invalid syntax, missing or non-literal metadata,
+               an unsupported version or a schema other than JSON_SCHEMA.
+    """
     try:
         module = ast.parse(source)
     except (SyntaxError, ValueError, RecursionError) as exc:
@@ -326,11 +332,13 @@ def validate_payload_source(source: str) -> None:
                     literal = value.value if isinstance(value, ast.Constant) else None
                     metadata[name.id].append(literal)
     versions, schemas = metadata["VERSION"], metadata["SCHEMA"]
-    if len(versions) != 1 or not isinstance(versions[0], str):
+    version = versions[0] if len(versions) == 1 else None
+    if not isinstance(version, str):
         raise AegisProtocolError("AEGIS target payload must declare one literal VERSION")
-    _supported_version("aegis " + versions[0])
+    _supported_version("aegis " + version)
     if len(schemas) != 1 or type(schemas[0]) is not int or schemas[0] != JSON_SCHEMA:
         raise AegisProtocolError(f"AEGIS target payload must declare SCHEMA = {JSON_SCHEMA}")
+    return version
 
 
 class AegisClient:
@@ -384,16 +392,6 @@ class AegisClient:
         if not TASK_ID_RE.fullmatch(task_id) or path != expected:
             raise AegisProtocolError(f"AEGIS returned an invalid task path {path!r}")
         return task_id
-
-    def list_tasks(self, *, include_done: bool = True) -> tuple[AegisTask, ...]:
-        """List task summaries and fail on any unreadable journal."""
-        argv = ["status"]
-        if include_done:
-            argv.append("--all")
-        argv.append("--json")
-        payload, _ = self._json(argv)
-        summaries = self._status_list(payload)
-        return tuple(self.task_status(item["id"]) for item in summaries)
 
     def task_status(self, task_id: str) -> AegisTask:
         """Return a fully validated view of one task journal."""

@@ -12,6 +12,9 @@ async function enter(page:Page) {
  await page.getByLabel("Repository URL",{exact:false}).fill("ssh://git@forge.e2e.invalid:2222/team/local-executors.git");
  await page.getByRole("button",{name:"Read repository",exact:true}).click();
  await page.getByRole("button",{name:"Continue",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"AI access",exact:true})).toBeVisible();
+ await page.getByLabel(/^Model \*/).fill("fixture-model");
+ await page.getByRole("button",{name:"Continue",exact:true}).click();
  await page.getByLabel("Runs in",{exact:false}).selectOption("local");
 }
 

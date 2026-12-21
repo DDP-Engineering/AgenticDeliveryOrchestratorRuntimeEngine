@@ -25,6 +25,9 @@ make invalid state/ownership visible to CLI and orchestrator recovery paths.
 
 Corrupt or unknown state never resets itself. Locks are reclaimed only when a
 readable same-host owner PID is provably dead; unknown ownership stays locked.
+The proof, the unlink and the re-creation run under the kernel scope lock
+`reclaim-<lock stem>`; a concurrent reclaimer gets `LockHeldError`
+(`acquire_lock` returns False, cleanup reports the lock as held).
 Run updates and journal writes are atomic enough to preserve recovery evidence,
 and failed runs are retained until an operator performs an explicit action.
 Cancellation markers identify one run and are consumed by the active conductor;

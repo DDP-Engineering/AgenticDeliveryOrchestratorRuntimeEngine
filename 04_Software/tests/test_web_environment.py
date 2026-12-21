@@ -238,3 +238,28 @@ def test_worker_owned_preparation_persists_progress_for_another_api_instance(tmp
         record.write_text(json.dumps(corrupt))
         with pytest.raises(EnvironmentError):
             another.read(completed["id"])
+
+
+def test_an_unexpected_failure_is_logged_by_kind_and_stage_without_its_text(tmp_path, caplog):
+    """The administrator can see why preparation failed; output and paths stay private."""
+    pool = EnvironmentPreparation(tmp_path, Engine([EXECUTOR_BASE_IMAGE]))
+
+    def broken(job, *args):
+        pool._update(job, "building")
+        raise FileNotFoundError("PRIVATE/recipe/Dockerfile.executor-base")
+
+    pool._prepare = broken
+    with caplog.at_level("ERROR", logger="adore.web.environment"):
+        failed = finish(pool.read, pool.start(config()))
+    assert failed["error"] == "environment_preparation_failed"
+    record = next(r for r in caplog.records if r.name == "adore.web.environment")
+    text = record.getMessage()
+    assert "FileNotFoundError" in text and "building" in text and "test_web_environment.py" in text
+    assert "PRIVATE" not in text and record.exc_info is None
+
+
+def test_enrollment_names_the_same_proxy_image_adore_builds() -> None:
+    """The wizard recognises a not-yet-built proxy image by ADORE's own image name."""
+    wizard = Path(__file__).resolve().parents[1] / "web" / "src" / "EnrollmentWizard.tsx"
+    source = wizard.read_text(encoding="utf-8")
+    assert f'const EGRESS_PROXY_IMAGE = "{EGRESS_PROXY_IMAGE}";' in source

@@ -3,17 +3,29 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-import json
 import os
 from pathlib import Path
 import platform
 import re
 import shlex
+import stat
 from time import monotonic
 
-from adore.aegis import MINIMUM_SERIES, SUPPORTED_MAJOR, VERSION_RE
+from adore.aegis import (
+    MINIMUM_SERIES,
+    SUPPORTED_MAJOR,
+    VERSION_RE,
+    AegisProtocolError,
+    validate_payload_source,
+)
 from adore.gitea_auth import GiteaAuthError, portable_tea_runner
-from adore.util import CommandResult, CommandRunner, run_command, strict_json_loads
+from adore.util import (
+    CommandResult,
+    CommandRunner,
+    is_linked,
+    run_command,
+    strict_json_loads,
+)
 
 # Component keys for guidance_for(); also the tool names probed.
 GIT = "git"
@@ -41,6 +53,8 @@ _RUNTIME_DISCOVERY_DISTROS = 8
 # The supported contract when the target repository carries an AEGIS payload.
 AEGIS_WRAPPER = ".agentic/aegis.py"
 AEGIS_SCHEMA_VERSION = 1
+# Same bound the orchestrator applies to the committed payload blob.
+AEGIS_PAYLOAD_LIMIT = 1024 * 1024
 #: Human form of the supported range, built from the client's own constants so
 #: doctor can never disagree with the gate the orchestrator actually applies.
 AEGIS_SUPPORTED_TEXT = (
@@ -210,8 +224,8 @@ class ToolStatus:
 class AuthStatus:
     """Whether the platform CLI is present AND authenticated."""
 
-    kind: str            # gitlab | github | gitea
-    cli: str             # glab | gh | tea
+    kind: str            # gitlab | github | gitea | azure_devops
+    cli: str             # glab | gh | tea | az
     present: bool
     authenticated: bool
     detail: str = ""
@@ -230,9 +244,9 @@ class RuntimeDetection:
 class AegisStatus:
     """
     Whether a target repository carries a usable AEGIS payload.
-    The Python companion CLI must exist, report a supported version, and
-             return a valid schema-1 status-list payload with no unreadable
-             journals. `detail` carries the bounded failure reason.
+    The companion CLI must be a bounded regular UTF-8 file whose literal
+             VERSION is supported and whose SCHEMA is 1. It is read, never
+             run (REQ-SEC-3a92db66). `detail` carries the bounded failure reason.
     """
 
     repo_path: str
@@ -253,18 +267,6 @@ class AegisStatus:
             and self.config_valid
             and self.schema_version == AEGIS_SCHEMA_VERSION
         )
-
-
-@dataclass
-class EnvironmentReport:
-    """Aggregate of every probe, for the wizard and `adore doctor`."""
-
-    os_key: str
-    git: ToolStatus
-    runtimes: RuntimeDetection
-    platform_cli: ToolStatus
-    auth: AuthStatus
-    executor: ToolStatus
 
 
 def aegis_version_supported(version: str) -> bool:
@@ -452,7 +454,7 @@ def auth_status(
     Verify platform authentication using its account probe.
     Gitea shares portable current-account discovery and requires a
                 successful HTTP response with a valid, unambiguous identity.
-    kind: "gitlab", "github" or "gitea".
+    kind: "gitlab", "github", "gitea" or "azure_devops" (which needs `platform`).
     runner: Injectable command runner.
     external_auth: False when the caller already owns credential authority.
     Returns: Presence and verified authentication, with value-free Gitea guidance.
@@ -506,80 +508,59 @@ def auth_status(
     return AuthStatus(kind, cli, True, result.ok, detail)
 
 
-def detect_aegis(
-    repo_path: str | Path,
-    runner: CommandRunner = run_command,
-    *,
-    aegis_python: str = "python",
-) -> AegisStatus:
+def detect_aegis(repo_path: str | Path) -> AegisStatus:
     """
-    Probe a target repository for a usable AEGIS payload.
-    Uses the configured workflow interpreter for both probes.
-                Absence is direct-workflow information and runs no commands;
-                AegisStatus.ok still means usable AEGIS, not overall readiness.
-                A present payload requires supported `aegis` version output
-                and a schema-1 `status --all --json` document. ADORE
-                refuses malformed output, unknown versions/schemas and any
-                unreadable journal before ticket pickup.
+    Inspect a target repository for a usable AEGIS payload without running it.
+    REQ-SEC-3a92db66: enrollment identifies the workflow from files only,
+                so the clone's `.agentic/aegis.py` is read as bounded text and
+                its literal VERSION/SCHEMA are checked by the same gate the
+                orchestrator applies before admission. Absence is
+                direct-workflow information; AegisStatus.ok means usable AEGIS,
+                not overall readiness. Whether the configured interpreter can
+                run the companion is proven inside the executor at the first
+                AEGIS job.
     repo_path: Local clone the runs are created from.
-    runner: Injectable command runner.
-    aegis_python: Workflow interpreter executable (default: python).
     Returns: The AegisStatus.
     """
     root = Path(repo_path).expanduser()
     wrapper = root / AEGIS_WRAPPER
-    if not wrapper.exists() and not wrapper.is_symlink():
+
+    def unusable(detail: str, version: str = "") -> AegisStatus:
+        """A present payload that cannot be used is a CHECK, never direct."""
+        return AegisStatus(repo_path=str(root), wrapper_present=True,
+                           config_valid=False, version=version, detail=detail[:400])
+
+    try:
+        info = wrapper.lstat()
+    except FileNotFoundError:
         return AegisStatus(
             repo_path=str(root), wrapper_present=False, config_valid=False,
             detail="No AEGIS found: tickets run in the direct workflow",
         )
-    version_result = runner([aegis_python, AEGIS_WRAPPER, "--version"], cwd=str(root))
-    version = version_result.stdout.strip()
-    if version_result.exit_code == 127:
-        return AegisStatus(
-            repo_path=str(root), wrapper_present=True, config_valid=False,
-            detail=f"{aegis_python} is not available to run the AEGIS companion CLI",
-        )
-    if not version_result.ok or not aegis_version_supported(version):
-        return AegisStatus(
-            repo_path=str(root), wrapper_present=True, config_valid=False,
-            version=version,
-            detail=(version_result.stderr.strip() or version
-                    or "AEGIS returned no version")[:400],
-        )
-    result = runner(
-        [aegis_python, AEGIS_WRAPPER, "status", "--all", "--json"], cwd=str(root)
-    )
+    except OSError:
+        return unusable(f"{AEGIS_WRAPPER} cannot be inspected")
+    if is_linked(info) or not stat.S_ISREG(info.st_mode):
+        return unusable(f"{AEGIS_WRAPPER} must be a regular file, not a link or directory")
+    if info.st_size > AEGIS_PAYLOAD_LIMIT:
+        return unusable(f"{AEGIS_WRAPPER} must be at most 1 MiB")
     try:
-        payload = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        return AegisStatus(
-            repo_path=str(root), wrapper_present=True, config_valid=False,
-            version=version,
-            detail=(result.stderr.strip() or result.stdout.strip()
-                    or "the AEGIS companion CLI produced no JSON")[:400],
-        )
-    valid_shape = (
-        result.ok
-        and isinstance(payload, dict)
-        and payload.get("command") == "status"
-        and isinstance(payload.get("tasks"), list)
-        and payload.get("unreadable") == []
-    )
-    if not valid_shape:
-        detail = (result.stderr.strip() or str(payload))[:400]
-        return AegisStatus(
-            repo_path=str(root), wrapper_present=True, config_valid=False,
-            version=version, detail=detail,
-        )
-    schema = payload.get("schema")
+        with wrapper.open("rb") as stream:
+            data = stream.read(AEGIS_PAYLOAD_LIMIT + 1)
+    except OSError:
+        return unusable(f"{AEGIS_WRAPPER} cannot be read")
+    if len(data) > AEGIS_PAYLOAD_LIMIT:
+        return unusable(f"{AEGIS_WRAPPER} must be at most 1 MiB")
+    try:
+        source = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return unusable(f"{AEGIS_WRAPPER} must be UTF-8 text")
+    try:
+        version = validate_payload_source(source)
+    except AegisProtocolError as exc:
+        return unusable(str(exc))
     return AegisStatus(
         repo_path=str(root), wrapper_present=True, config_valid=True,
-        schema_version=schema if isinstance(schema, int) else None,
-        version=version,
-        detail="" if schema == AEGIS_SCHEMA_VERSION
-        else f"status reports schema {schema!r}, ADORE requires "
-             f"schema {AEGIS_SCHEMA_VERSION}",
+        schema_version=AEGIS_SCHEMA_VERSION, version=f"aegis {version}",
     )
 
 
@@ -675,31 +656,12 @@ def detect_executor(runner: CommandRunner = run_command) -> ToolStatus:
     return ToolStatus(name=PI, present=True, version=installation.prefix.name)
 
 
-def detect_all(kind: str, runner: CommandRunner = run_command) -> EnvironmentReport:
-    """
-    Run every probe once, for the wizard / a future `adore doctor`.
-    kind: Platform kind ("gitlab" | "github" | "gitea") for the
-                     CLI/auth probes.
-    runner: Injectable command runner.
-    Returns: The aggregate EnvironmentReport.
-    """
-    key = detect_os()
-    return EnvironmentReport(
-        os_key=key,
-        git=detect_git(runner),
-        runtimes=detect_runtimes(runner, os_key=key),
-        platform_cli=detect_platform_cli(kind, runner),
-        auth=auth_status(kind, runner),
-        executor=detect_executor(runner=runner),
-    )
-
-
 def auth_component_for_kind(kind: str) -> str:
     """
     The guidance component key for a platform kind's auth setup.
-    kind: "gitlab" | "github" | "gitea".
-    Returns: GLAB_AUTH / GH_AUTH / TEA_AUTH.
-    Raises ValueError: When kind is not gitlab/github/gitea.
+    kind: "gitlab" | "github" | "gitea" | "azure_devops".
+    Returns: The kind's auth guidance component key.
+    Raises ValueError: When kind is not a supported platform.
     """
     component = _AUTH_COMPONENT_FOR_KIND.get(kind)
     if component is None:

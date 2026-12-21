@@ -28,6 +28,13 @@ from .test_orchestrator import (
 from .test_smoke import _config_file
 
 
+@pytest.fixture(autouse=True)
+def cloned_repository(tmp_path):
+    """Fake-Git tests drive these paths as existing clones (WorktreeManager needs `.git`)."""
+    for path in (tmp_path / "repo",):
+        (path / ".git").mkdir(parents=True, exist_ok=True)
+
+
 class CheckpointWorktrees(FakeWorktrees):
     """Script guarded checkpoint transport independently of delivery pushes."""
 

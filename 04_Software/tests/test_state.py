@@ -553,6 +553,28 @@ def test_reclaim_stale_lock_reports_only_proven_removal(tmp_path: Path) -> None:
     assert store.reclaim_stale_lock() is False
 
 
+def test_two_reclaimers_of_one_stale_lock_never_both_own_it(tmp_path: Path) -> None:
+    """
+    A reclaimer that proved the old owner dead must not delete the lock a
+             faster reclaimer has meanwhile re-created (check and unlink are one
+             step under a kernel lock).
+    """
+    root = tmp_path / ".adore"
+    _write_lock(root, pid=424242, host=socket.gethostname())
+    faster = StateStore(root, slug="adore", process_alive=lambda _pid: False)
+    results = {}
+
+    def probe(_pid: int) -> bool:
+        # While the slower reclaimer is between its check and its unlink.
+        if "faster" not in results:
+            results["faster"] = faster.acquire_lock()
+        return False
+
+    slower = StateStore(root, slug="adore", process_alive=probe)
+    results["slower"] = slower.acquire_lock()
+    assert list(results.values()).count(True) == 1, results
+
+
 def test_live_lock_is_never_reclaimed(tmp_path: Path) -> None:
     """A lock whose owner is still alive is never stolen (no double poller)."""
     root = tmp_path / ".adore"
@@ -818,3 +840,11 @@ def test_lock_is_published_whole_and_leaves_no_draft(tmp_path: Path) -> None:
     info = store.lock_info()
     assert info is not None and info["pid"] == os.getpid()
     store.release_lock()
+
+
+@pytest.mark.parametrize("base", ["../escape-7", "nested/run-7", ".", ""])
+def test_latest_run_ids_refuses_an_unsafe_family_name(tmp_path: Path, base: str) -> None:
+    """A ticket family is a plain run ID; anything that could leave the runs root is refused."""
+    store = StateStore(tmp_path / ".adore", slug="adore")
+    with pytest.raises(StateError):
+        store.latest_run_ids([base])

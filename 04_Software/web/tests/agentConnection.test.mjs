@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  connectionCopy, connectionOf, credentialNote, providerModels, providerName, validConnection, validEndpointUrl, validProviderCatalog,
+  applyConnectionChange, connectionCopy, connectionOf, DEFAULT_OPENAI_MODEL, DEFAULT_OPENAI_THINKING, ENDPOINT_APIS, credentialNote, providerModels, providerName, validConnection, validEndpointUrl, validProviderCatalog,
 } from "../src/agentConnection.ts";
 import { modelConnectionCopy, modelGuidance, validModelEvidence } from "../src/modelEvidence.ts";
 import { connectionRowVisible, settingRows, validPendingConfig } from "../src/settings.ts";
@@ -93,4 +93,18 @@ test("ChatGPT offers the subscription's models and the catalog must carry them",
   assert.equal(validProviderCatalog({ ...catalog, providers: [{ ...catalog.providers[0], thinking: { "gpt-5.5": ["invalid"] } }] }), false);
   assert.equal(validProviderCatalog({ ...catalog, chatgpt: { id: "chatgpt" } }), false);
   for (const locale of locales) assert.doesNotMatch(connectionCopy[locale].chatgptNote, /not available|indisponible|nicht verfügbar|nu este încă/i);
+});
+
+test("one connection change rule serves enrollment and Settings", () => {
+  const openai = { provider: "openai", model: "gpt-5.5", thinking: "medium", base_url: "", api: "" };
+  assert.deepEqual(applyConnectionChange(openai, { provider: "chatgpt" }),
+    { provider: "chatgpt", model: DEFAULT_OPENAI_MODEL, thinking: DEFAULT_OPENAI_THINKING, base_url: "", api: "" });
+  assert.deepEqual(applyConnectionChange(openai, { provider: "anthropic" }), { ...openai, provider: "anthropic", thinking: "" });
+  assert.deepEqual(applyConnectionChange(openai, { provider: "custom" }), { ...openai, provider: "custom", thinking: "", api: ENDPOINT_APIS[0] });
+  assert.deepEqual(applyConnectionChange(openai, { model: DEFAULT_OPENAI_MODEL }), { ...openai, model: DEFAULT_OPENAI_MODEL, thinking: DEFAULT_OPENAI_THINKING });
+  assert.deepEqual(applyConnectionChange(openai, { thinking: "off" }), { ...openai, thinking: "off" });
+  const custom = { provider: "custom", model: "m", thinking: "", base_url: "http://h/v1", api: "openai-responses" };
+  assert.deepEqual(applyConnectionChange(custom, { provider: "openai" }),
+    { provider: "openai", model: DEFAULT_OPENAI_MODEL, thinking: DEFAULT_OPENAI_THINKING, base_url: "", api: "" });
+  assert.deepEqual(applyConnectionChange(custom, { base_url: "http://other/v1" }), { ...custom, base_url: "http://other/v1" });
 });

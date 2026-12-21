@@ -7,12 +7,14 @@ from dataclasses import dataclass
 from hashlib import sha256
 from importlib.resources import files
 import json
+import logging
 import os
 from pathlib import Path
 import shlex
 from tempfile import TemporaryDirectory
 from threading import Event, Lock, Thread
 from time import monotonic
+import traceback
 from uuid import uuid4
 
 from adore.branding import EGRESS_PROXY_IMAGE, EXECUTOR_BASE_IMAGE
@@ -259,9 +261,16 @@ class EnvironmentPreparation:
             self._update(job, "ready")
         except EnvironmentError as exc:
             self._update(job, "failed", error=exc.code)
-        except Exception:
+        except Exception as exc:
             # An unexpected worker failure must also terminate polling. Never expose
-            # subprocess output or configuration through its exception message.
+            # subprocess output or configuration through its exception message:
+            # the log names only the stage, the exception kind and where it rose.
+            frames = traceback.extract_tb(exc.__traceback__)
+            origin = f"{Path(frames[-1].filename).name}:{frames[-1].lineno}" if frames else "?"
+            logging.getLogger(__name__).error(
+                "environment preparation failed during %s: %s at %s",
+                job.stage, type(exc).__name__, origin,
+            )
             self._update(job, "failed", error="environment_preparation_failed")
 
     @contextmanager

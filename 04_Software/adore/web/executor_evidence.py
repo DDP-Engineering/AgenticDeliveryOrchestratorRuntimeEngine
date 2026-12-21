@@ -9,6 +9,7 @@ import stat
 from adore.executor.diagnostics import validate_diagnostics
 from adore.profiles import Profile, ProfileStore
 from adore.state import StateError
+from adore.util import is_linked
 from adore.web.jobs import JobReadError, _event_stage, _journal, _object, _stamp
 
 _SNAPSHOT_BYTES = 150 * 1024
@@ -18,7 +19,7 @@ _JOURNAL_BYTES = 32 * 1024 * 1024
 def _identity(path: Path, *, directory: bool = False):
     """Refuse links, reparse points and nonregular or multiply linked files."""
     info = path.lstat()
-    if (path.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400
+    if (is_linked(info)
             or (not stat.S_ISDIR(info.st_mode) if directory else
                 not stat.S_ISREG(info.st_mode) or info.st_nlink != 1)):
         raise JobReadError("job_evidence_corrupt")

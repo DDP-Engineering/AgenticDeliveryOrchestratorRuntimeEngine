@@ -509,7 +509,8 @@ def test_membership_does_not_transfer_to_replaced_profile(tmp_path):
         client.post("/api/v1/session", json={
             "username": "dev", "password": "longer-password"})
         assert [item["name"] for item in client.get("/api/v1/projects").json()] == ["alpha"]
-        replacement = profiles.create("alpha", overwrite=True)
+        profiles.delete("alpha")  # a different project reuses the name
+        replacement = profiles.create("alpha")
         replacement.created_at = "2026-02-01T00:00:00+00:00"
         profiles.save(replacement)
         assert client.get("/api/v1/projects").json() == []
@@ -558,3 +559,16 @@ def test_corrupt_persisted_membership_returns_typed_error(tmp_path):
         response = client.get("/api/v1/projects")
         assert response.status_code == 503
         assert response.json()["detail"]["code"] == "web_store_corrupt"
+
+
+def test_a_32_character_project_name_that_is_not_an_id_resolves_by_name(tmp_path):
+    """Only a 32-hex reference is tried as an ID; any other 32-character name is a name."""
+    name = "z" * 32
+    profiles = ProfileStore(tmp_path / "home")
+    profiles.create(name)
+    with TestClient(create_app(profiles.home)) as client:
+        csrf = client.post("/api/v1/session", json={
+            "username": "admin", "password": "admin"}).json()["csrf"]
+        assert client.get(f"/api/v1/projects/{name}").status_code == 200
+        archived = client.post(f"/api/v1/projects/{name}/archive", headers={"X-CSRF-Token": csrf})
+        assert archived.status_code == 200, archived.text

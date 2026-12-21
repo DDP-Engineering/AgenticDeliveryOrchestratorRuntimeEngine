@@ -25,7 +25,6 @@ from adore.branding import (
     CONTAINER_REPO_MOUNT,
     CONTAINER_UV_CACHE_MOUNT,
     CONTAINER_WORKTREE_MOUNT,
-    EGRESS_NETWORK_PREFIX,
     EGRESS_PROXY_ALIAS,
 )
 from adore.config import SELINUX_RELABEL_OPTIONS, EgressPolicy
@@ -37,6 +36,7 @@ from adore.util import (
     UnsafeFileError,
     automatic_environment,
     background_process_options,
+    is_linked,
     run_command,
     strict_json_loads,
     write_agent_file,
@@ -276,9 +276,7 @@ def _container_runtime_prefix(runtime: str) -> tuple[list[str], bool, str]:
             elif option.startswith("-"):
                 raise ValueError("unsupported WSL runtime option")
             else:
-                if PureWindowsPath(option).stem.lower() not in {
-                    "docker", "podman", "podman-remote",
-                }:
+                if PureWindowsPath(option).stem.lower() not in {"docker", "podman"}:
                     raise ValueError(
                         "WSL runtime requires an explicit -- or --exec command boundary"
                     )
@@ -361,7 +359,7 @@ def _require_plain_git_dir(path: Path) -> None:
         return
     except OSError as exc:
         raise IsolationError("repository clone Git directory is unavailable") from exc
-    if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+    if not stat.S_ISDIR(info.st_mode) or is_linked(info):
         raise IsolationError("repository clone needs a plain .git directory")
 
 
@@ -443,6 +441,10 @@ class WorktreeManager:
         """
         # Main clones and linked worktrees share their actual Git common directory.
         common = self.repo_path / ".git"
+        if not common.exists():
+            # Creating lock storage here would leave a fake `.git` that makes
+            # a later clone into this path fail as "already exists".
+            raise IsolationError(f"{self.repo_path} is not a cloned repository")
         if common.is_file():
             try:
                 pointer = common.read_text(encoding="utf-8").strip()
@@ -894,13 +896,21 @@ class WorktreeManager:
         Raises IsolationError: When git fails.
         """
         wt = str(self.path_for(run_id))
-        committed = self._run_wt(wt, "diff", "--name-only", f"{base_ref}...HEAD")
-        pending = self._run_wt(wt, "status", "--porcelain")
-        names = {line.strip() for line in committed.stdout.splitlines() if line.strip()}
-        for line in pending.stdout.splitlines():
-            entry = self._porcelain_path(line)
-            if entry:
-                names.add(entry)
+        # -z on both: Git then neither quotes nor escapes paths, so one
+        # non-ASCII file has one spelling in the diff and in the status.
+        committed = self._run_wt(wt, "diff", "--name-only", "-z", f"{base_ref}...HEAD")
+        pending = self._run_wt(wt, "status", "--porcelain", "-z")
+        names = {name for name in committed.stdout.split("\0") if name}
+        entries = pending.stdout.split("\0")
+        index = 0
+        while index < len(entries):
+            entry = entries[index]
+            index += 1
+            if len(entry) < 4:
+                continue
+            names.add(entry[3:])  # a rename counts its destination once
+            if "R" in entry[:2] or "C" in entry[:2]:
+                index += 1  # skip the rename/copy source record
         return len(names)
 
     def ref_head(self, ref: str) -> str:
@@ -1157,25 +1167,6 @@ class WorktreeManager:
         )
         return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
-    @staticmethod
-    def _porcelain_path(line: str) -> str:
-        """
-        The changed path from one `git status --porcelain` line.
-        Strips the two status columns and their trailing space, and
-                    resolves a rename/copy entry ("R  old -> new") to the NEW
-                    path so a single rename counts as one file, not as the odd
-                    string "old -> new". Surrounding quotes git adds for paths
-                    with special characters are removed.
-        line: One porcelain status line.
-        Returns: The repository-relative path, or "" for a blank line.
-        """
-        entry = line[3:].strip() if len(line) > 3 else line.strip()
-        if not entry:
-            return ""
-        if " -> " in entry:  # rename/copy: count the destination path
-            entry = entry.split(" -> ", 1)[1].strip()
-        return entry.strip('"')
-
     @_repository_mutation
     def commit_all_if_dirty(self, run_id: str, message: str, *,
                             exclude_paths: Sequence[str] = ()) -> bool:
@@ -1398,8 +1389,9 @@ class ContainerManager:
     One long-lived container per run-id, kept idle with
              `sleep infinity`; the executor is launched inside it via exec.
              Parked containers are stopped and retained for resume or explicit
-             cleanup boundaries. The worktree and repo are bind-mounted;
-             project dependencies resolve into the mounted cache volumes,
+             cleanup boundaries. The run's worktree, the clone's `.git`
+             directory and the run's io dir are bind-mounted (never the clone's
+             working files); project dependencies resolve into the mounted cache volumes,
              never into the worktree (design 10a).
     """
 
@@ -1707,137 +1699,6 @@ class ContainerManager:
             if not name.endswith(_PROXY_SUFFIX)
         ]
 
-    def list_egress_networks(self, prefix: str | None = None) -> list[str]:
-        """
-        Names of ADORE egress networks.
-        prefix: Optional network-name prefix override.
-        Returns: Matching network names.
-        Raises IsolationError: When the runtime fails.
-        """
-        network_prefix = prefix or self.egress.network_prefix
-        result = self._run(
-            [*self.runtime_argv, "network", "ls",
-             "--filter", f"name={network_prefix}", "--format", "{{.Name}}"]
-        )
-        owned_prefix = f"{network_prefix}-"
-        return [
-            name for line in result.stdout.splitlines()
-            if (name := line.strip()) and name.startswith(owned_prefix)
-        ]
-
-    def cleanup_orphan_containers(
-        self,
-        prefix: str,
-        targets: set[str],
-        retained: set[str],
-    ) -> list[str]:
-        """
-        Best-effort removal of listed target executor containers.
-        Removes a listed executor only when its exact name is one
-                    of `targets` and not one of `retained`, so containers of
-                    other projects under a shared prefix are never touched.
-                    The runtime filter supplies candidates only; exact prefix
-                    filtering happens in `list_containers`. Egress proxies are
-                    handled separately so cleanup can report them after a
-                    profile changes egress mode.
-        prefix: Deterministic executor-container prefix.
-        targets: Exact executor names cleanup may remove.
-        retained: Exact executor names to keep.
-        Returns: Executor container names successfully removed.
-        """
-        wanted = targets - retained
-        removed: list[str] = []
-        for name in self.list_containers(prefix):
-            if name not in wanted:
-                continue
-            try:
-                self._remove_container(name)
-            except IsolationError:
-                continue
-            removed.append(name)
-        return removed
-
-    def cleanup_egress_proxies(
-        self,
-        targets: set[str],
-        retained: set[str],
-    ) -> list[str]:
-        """
-        Best-effort removal of the target executors' proxy containers.
-        Covers each executor's per-run proxy name; a name also
-                    derived from a retained executor is kept. Candidates are
-                    listed by the proxy suffix, not the executor prefix: a
-                    bounded per-run name of a long slug no longer starts with
-                    `<slug>-run-`.
-        targets: Exact executor names whose proxies may go.
-        retained: Exact executor names whose proxies stay.
-        Returns: Proxy container names successfully removed.
-        """
-        wanted = (
-            {self._proxy_name(name) for name in targets}
-            - {self._proxy_name(name) for name in retained}
-        )
-        result = self._run(
-            [*self.runtime_argv, "ps", "--all",
-             "--filter", f"name={_PROXY_SUFFIX}", "--format", "{{.Names}}"]
-        )
-        listed = [
-            name for line in result.stdout.splitlines()
-            if (name := line.strip()) and name.endswith(_PROXY_SUFFIX)
-        ]
-        removed: list[str] = []
-        for name in listed:
-            if name not in wanted:
-                continue
-            try:
-                self._remove_container(name)
-            except IsolationError:
-                continue
-            removed.append(name)
-        return removed
-
-    def cleanup_egress_networks(
-        self,
-        targets: set[str],
-        retained: set[str],
-    ) -> list[str]:
-        """
-        Best-effort removal of the target executors' egress networks.
-        Covers both the canonical ADORE prefix and the current
-                    configured prefix even when the current mode is not
-                    allowlist-proxy. Arbitrary historical prefixes are never
-                    guessed. Each executor's per-run network names are
-                    covered; a name also derived from a retained executor is
-                    kept.
-        targets: Exact executor names whose networks may go.
-        retained: Exact executor names whose networks stay.
-        Returns: Egress network names successfully removed.
-        """
-        prefixes = {EGRESS_NETWORK_PREFIX, self.egress.network_prefix}
-
-        def networks(executors: set[str]) -> set[str]:
-            return {
-                network
-                for prefix in prefixes
-                for name in executors
-                for network in (self._egress_network_name(name, prefix=prefix),)
-            }
-
-        wanted = networks(targets) - networks(retained)
-        removed: list[str] = []
-        seen: set[str] = set()
-        for prefix in sorted(prefixes):
-            for name in self.list_egress_networks(prefix):
-                if name in seen or name not in wanted:
-                    continue
-                seen.add(name)
-                try:
-                    self._remove_network(name)
-                except IsolationError:
-                    continue
-                removed.append(name)
-        return removed
-
     def ensure_volumes(self) -> None:
         """
         Create the persistent cache volumes, idempotently.
@@ -1955,7 +1816,7 @@ class ContainerManager:
                          git_pointer, f"{CONTAINER_WORKTREE_MOUNT}/.git", "ro")]
             # Both native and WSL-wrapped Podman provide explicit image-default
             # removal. Docker's bare-key removal needs a sanitized CLI environment.
-            podman = self._runtime_command in {"podman", "podman-remote"}
+            podman = self._runtime_command == "podman"
             for key in sorted(_GIT_SELECTION_ENV):
                 argv += ["--unsetenv" if podman else "--env", key]
         if self.egress.mode == "none":
@@ -2253,7 +2114,8 @@ class ContainerManager:
         argv: Command and arguments to run inside.
         env: Optional exec-time env; safe keys inline, secrets bare.
         interactive: Attach stdin (`-i`) for a streaming command.
-        Returns: (full argv, process env or None when no env is passed).
+        Returns: (full argv, client process env carrying the variables passed
+                    by name, or None when every variable was passed inline).
         """
         full = [*self.runtime_argv, "exec", *(["-i"] if interactive else [])]
         exec_env = automatic_environment(_without_git_selection(env or {}))
@@ -2410,8 +2272,7 @@ class ContainerManager:
         except FileNotFoundError:
             proxy_dir.mkdir(parents=True)
         else:
-            if (not stat.S_ISDIR(entry.st_mode)
-                    or getattr(entry, "st_file_attributes", 0) & 0x400):
+            if not stat.S_ISDIR(entry.st_mode) or is_linked(entry):
                 raise IsolationError(
                     "egress proxy configuration directory is not a plain directory")
         addresses, names = [], []

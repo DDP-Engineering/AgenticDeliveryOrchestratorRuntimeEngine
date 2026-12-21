@@ -34,6 +34,7 @@ export const chatgptCopy = {
     code: "One-time code", copyCode: "Copy code", copyPage: "Copy address", copied: "Copied.",
     waiting: "Waiting for your approval on the ChatGPT page. This panel updates by itself.",
     codeExpires: "The code is valid for {minutes} more minutes.",
+    codeExpiresOne: "The code is valid for 1 more minute.", pageField: "ChatGPT device page",
     useBrowser: "Use the browser link instead",
     step1: "Open this link in a browser on the ADORE server's computer or your own, and sign in with the ChatGPT account:",
     link: "Open the ChatGPT sign-in page",
@@ -42,19 +43,20 @@ export const chatgptCopy = {
     field: "Redirect address", complete: "Complete sign-in", cancel: "Cancel",
     disconnect: "Disconnect ChatGPT", signedIn: "Signed in with ChatGPT.", disconnected: "ChatGPT disconnected.",
     unreadable: "The ChatGPT sign-in could not be read.",
-    enrollmentHint: "Signing in is optional here: you can continue and sign in later in Settings → Agent and model. Jobs of ChatGPT projects need the sign-in.",
+    enrollmentHint: "Signing in is optional here: you can continue and sign in later in Settings → Agent and model → Authentication. Jobs of ChatGPT projects need the sign-in.",
   },
   ro: {
     title: "Autentificare ChatGPT",
     help: "O singură autentificare ChatGPT Plus sau Pro servește toate proiectele de pe acest server ADORE care folosesc abonamentul ChatGPT. Rămâne pe server; fiecare etapă primește doar un token de acces de scurtă durată.",
     status: "Stare", "signed-in": "Autentificat", "not-signed-in": "Neautentificat", "sign-in-again": "Autentifică-te din nou",
-    againHelp: "Autentificarea salvată nu mai poate fi reîmprospătată. Autentifică-te din nou; joburile eșuează până atunci.",
+    againHelp: "Autentificarea salvată nu mai poate fi reîmprospătată. Autentifică-te din nou; lucrările eșuează până atunci.",
     start: "Autentificare cu ChatGPT", restart: "Autentifică-te din nou",
     deviceStep1: "Pe orice dispozitiv, deschide această pagină:",
     deviceStep2: "Introdu acolo acest cod unic și permite accesul cu contul tău ChatGPT Plus sau Pro:",
     code: "Cod unic", copyCode: "Copiază codul", copyPage: "Copiază adresa", copied: "Copiat.",
     waiting: "Se așteaptă aprobarea ta pe pagina ChatGPT. Acest panou se actualizează singur.",
     codeExpires: "Codul mai este valabil {minutes} minute.",
+    codeExpiresOne: "Codul mai este valabil un minut.", pageField: "Pagina de dispozitiv ChatGPT",
     useBrowser: "Folosește în schimb linkul din browser",
     step1: "Deschide acest link într-un browser pe calculatorul serverului ADORE sau pe al tău și autentifică-te cu contul ChatGPT:",
     link: "Deschide pagina de autentificare ChatGPT",
@@ -63,7 +65,7 @@ export const chatgptCopy = {
     field: "Adresa de redirecționare", complete: "Finalizează autentificarea", cancel: "Anulează",
     disconnect: "Deconectează ChatGPT", signedIn: "Autentificat cu ChatGPT.", disconnected: "ChatGPT a fost deconectat.",
     unreadable: "Autentificarea ChatGPT nu a putut fi citită.",
-    enrollmentHint: "Autentificarea este opțională aici: poți continua și te poți autentifica mai târziu în Setări → Agent și model. Joburile proiectelor ChatGPT au nevoie de autentificare.",
+    enrollmentHint: "Autentificarea este opțională aici: poți continua și te poți autentifica mai târziu în Setări → Agent și model → Autentificare. Lucrările proiectelor ChatGPT au nevoie de autentificare.",
   },
   fr: {
     title: "Connexion ChatGPT",
@@ -76,6 +78,7 @@ export const chatgptCopy = {
     code: "Code à usage unique", copyCode: "Copier le code", copyPage: "Copier l’adresse", copied: "Copié.",
     waiting: "En attente de votre autorisation sur la page ChatGPT. Ce panneau se met à jour tout seul.",
     codeExpires: "Le code reste valable encore {minutes} minutes.",
+    codeExpiresOne: "Le code reste valable encore une minute.", pageField: "Page d’appareil ChatGPT",
     useBrowser: "Utiliser plutôt le lien dans le navigateur",
     step1: "Ouvrez ce lien dans un navigateur sur l’ordinateur du serveur ADORE ou sur le vôtre, et connectez-vous avec le compte ChatGPT :",
     link: "Ouvrir la page de connexion ChatGPT",
@@ -84,7 +87,7 @@ export const chatgptCopy = {
     field: "Adresse de redirection", complete: "Terminer la connexion", cancel: "Annuler",
     disconnect: "Déconnecter ChatGPT", signedIn: "Connecté avec ChatGPT.", disconnected: "ChatGPT déconnecté.",
     unreadable: "La connexion ChatGPT n’a pas pu être lue.",
-    enrollmentHint: "La connexion est facultative ici : vous pouvez continuer et vous connecter plus tard dans Paramètres → Agent et modèle. Les tâches des projets ChatGPT ont besoin de la connexion.",
+    enrollmentHint: "La connexion est facultative ici : vous pouvez continuer et vous connecter plus tard dans Paramètres → Agent et modèle → Authentification. Les tâches des projets ChatGPT ont besoin de la connexion.",
   },
   de: {
     title: "ChatGPT-Anmeldung",
@@ -97,6 +100,7 @@ export const chatgptCopy = {
     code: "Einmalcode", copyCode: "Code kopieren", copyPage: "Adresse kopieren", copied: "Kopiert.",
     waiting: "Warten auf Ihre Freigabe auf der ChatGPT-Seite. Dieser Bereich aktualisiert sich selbst.",
     codeExpires: "Der Code ist noch {minutes} Minuten gültig.",
+    codeExpiresOne: "Der Code ist noch eine Minute gültig.", pageField: "ChatGPT-Geräteseite",
     useBrowser: "Stattdessen den Browser-Link verwenden",
     step1: "Öffnen Sie diesen Link in einem Browser auf dem Rechner des ADORE-Servers oder Ihrem eigenen und melden Sie sich mit dem ChatGPT-Konto an:",
     link: "ChatGPT-Anmeldeseite öffnen",
@@ -105,9 +109,15 @@ export const chatgptCopy = {
     field: "Weiterleitungsadresse", complete: "Anmeldung abschließen", cancel: "Abbrechen",
     disconnect: "ChatGPT trennen", signedIn: "Mit ChatGPT angemeldet.", disconnected: "ChatGPT getrennt.",
     unreadable: "Die ChatGPT-Anmeldung konnte nicht gelesen werden.",
-    enrollmentHint: "Die Anmeldung ist hier optional: Sie können fortfahren und sich später unter Einstellungen → Agent und Modell anmelden. Aufträge von ChatGPT-Projekten benötigen die Anmeldung.",
+    enrollmentHint: "Die Anmeldung ist hier optional: Sie können fortfahren und sich später unter Einstellungen → Agent und Modell → Authentifizierung anmelden. Aufträge von ChatGPT-Projekten benötigen die Anmeldung.",
   },
 } satisfies Record<Locale, Record<string, string>>;
+
+/** How long the device code stays valid, in whole minutes, with the singular for the last one. */
+export function codeExpiry(locale: Locale, minutes: number): string {
+  const copy = chatgptCopy[locale];
+  return minutes === 1 ? copy.codeExpiresOne : copy.codeExpires.replace("{minutes}", String(minutes));
+}
 
 const validDevice = (item: Partial<ChatGptDevice>, minimum: number): boolean =>
   typeof item.user_code === "string" && USER_CODE.test(item.user_code) && item.verification_uri === DEVICE_PAGE

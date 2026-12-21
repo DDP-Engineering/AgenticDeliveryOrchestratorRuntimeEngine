@@ -1,7 +1,5 @@
 # What ADORE does
 
-Human approval before publication is enabled by default. Administrators can change **Require human approval before PR/MR** in Settings. When disabled, ADORE checks candidate and target freshness before publishing; repository tests remain the agent’s responsibility.
-
 ADORE turns a prepared ticket on your code forge into a draft merge request or pull request that people review. This page explains the flow and the two roles; the other topics cover each screen.
 
 ## What ADORE does {#what-adore-does}
@@ -12,6 +10,8 @@ ADORE watches the projects an administrator has enrolled. When a ticket on the f
 - The agent follows the repository's AEGIS workflow one stage at a time: Frame, Specify, Design, Build and Validate. Specify and Design may be skipped when existing requirements already cover the change.
 - ADORE observes the result reported by the agent and asks a person to approve the candidate.
 - After approval, ADORE publishes a draft MR/PR for people to review. A project can be set to publish a ready MR/PR instead.
+
+Human approval before publication is enabled by default. Administrators can change **Require human approval before PR/MR** in Settings. When disabled, ADORE checks candidate and target freshness before publishing; repository tests remain the agent’s responsibility.
 
 > ADORE never merges. It has no merge operation; a person decides whether to merge on the forge.
 

@@ -24,6 +24,12 @@ from adore.util import DEFAULT_COMMAND_TIMEOUT, CommandResult
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def cloned_repo(tmp_path):
+    """Tests drive `tmp_path / "repo"` as an existing clone; Git itself is faked."""
+    (tmp_path / "repo" / ".git").mkdir(parents=True)
+
+
 class FakeRunner:
     """
     Command runner double: records argv + kwargs, replays results.
@@ -259,12 +265,13 @@ def test_changed_files_counts_renames_and_quoted_paths_once(tmp_path: Path) -> N
              destination), strips git's quotes, and de-dups paths appearing in
              both the committed diff and the pending status.
     """
-    committed = _ok("src/a.py\nsrc/b.py\n")
-    pending = _ok('R  old.py -> src/new.py\n M src/a.py\n?? "weird name.py"\n')
+    committed = _ok("src/a.py\0src/b.py\0")
+    pending = _ok("R  src/new.py\0old.py\0 M src/a.py\0?? weird name.py\0")
     runner = FakeRunner(committed, pending)
     manager = WorktreeManager(tmp_path / "repo", tmp_path / "worktrees", runner)
     # src/a.py (both sides), src/b.py, src/new.py (rename dest), weird name.py
     assert manager.changed_files("run-1", "origin/develop") == 4
+    assert all("-z" in call for call in runner.calls)
 
 
 def test_worktree_remove_missing_is_not_an_error(tmp_path: Path) -> None:
@@ -375,7 +382,6 @@ def test_scrub_container_worktree_config_only_removes_adore_mount(tmp_path: Path
     """
     repo = tmp_path / "repo"
     git_dir = repo / ".git"
-    git_dir.mkdir(parents=True)
     config_path = git_dir / "config"
     config_path.write_text(
         "[core]\n"
@@ -522,7 +528,6 @@ def test_container_provision_never_mounts_the_clone_checkout(tmp_path: Path) -> 
              from the clone's checkout, so no container may be able to write it.
     """
     repo = tmp_path / "repo"
-    (repo / ".git").mkdir(parents=True)
     runner = FakeRunner(_fail("No such container"), _ok("cid"))
     _manager(runner).provision("c", repo, tmp_path / "wt", tmp_path / "io", {})
     run_argv = runner.calls[1]
@@ -540,7 +545,7 @@ def test_container_provision_refuses_a_clone_whose_git_entry_is_a_file(tmp_path:
              metadata; it is refused before the runtime creates anything.
     """
     repo = tmp_path / "repo"
-    repo.mkdir()
+    (repo / ".git").rmdir()
     (repo / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
     runner = FakeRunner(_fail("No such container"))
     with pytest.raises(IsolationError, match="plain .git directory"):
@@ -875,117 +880,6 @@ def test_container_remove_allowlist_proxy_removes_proxy_and_network() -> None:
     ]
 
 
-def test_cleanup_container_sweeps_remove_only_exact_targets() -> None:
-    """
-    Executor/proxy sweeps remove only listed names derived from the
-             targets: retained companions, untargeted names under the same
-             prefix, absent targets and filter overmatch are left alone.
-    """
-    listing = "\n".join([
-        "not-adore-run-x",
-        "adore-run-active",
-        "adore-run-orphan",
-        "adore-run-other",
-        "adore-run-active-egress-proxy",
-        "adore-run-orphan-egress-proxy",
-        "adore-run-other-egress-proxy",
-    ])
-    runner = FakeRunner(_ok(listing), _ok(), _ok(listing), _ok())
-    manager = _manager(runner)
-    targets = {"adore-run-orphan", "adore-run-gone"}
-    retained = {"adore-run-active"}
-
-    executors = manager.cleanup_orphan_containers("adore-run-", targets, retained)
-    proxies = manager.cleanup_egress_proxies(targets, retained)
-
-    assert executors == ["adore-run-orphan"]
-    assert proxies == ["adore-run-orphan-egress-proxy"]
-    assert runner.calls[2] == ["docker", "ps", "--all", "--filter", "name=-egress-proxy",
-                               "--format", "{{.Names}}"]
-    assert runner.calls[1] == ["docker", "rm", "--force", "adore-run-orphan"]
-    assert runner.calls[3] == [
-        "docker", "rm", "--force", "adore-run-orphan-egress-proxy",
-    ]
-    assert len(runner.calls) == 4
-
-
-def test_cleanup_network_sweep_survives_allowlist_mode_change() -> None:
-    """
-    Open-mode cleanup still reclaims a target's networks under the
-             canonical and configured prefixes and leaves every other network.
-    """
-    canonical = "\n".join([
-        "other-adore-egress-unowned",
-        "adore-egress-adore-run-active",
-        "adore-egress-adore-run-orphan",
-        "adore-egress-adore-run-other",
-    ])
-    configured = "\n".join([
-        "team-egress-adore-run-orphan",
-        "team-egress-adore-run-other",
-    ])
-    runner = FakeRunner(_ok(canonical), _ok(), _ok(configured), _ok())
-    manager = ContainerManager(
-        "docker",
-        "adore-executor-base:1.0.0",
-        "uv-cache",
-        "npm-cache",
-        runner,
-        egress=EgressPolicy(mode="open", network_prefix="team-egress"),
-    )
-
-    removed = manager.cleanup_egress_networks(
-        {"adore-run-orphan"}, {"adore-run-active"}
-    )
-
-    assert removed == ["adore-egress-adore-run-orphan", "team-egress-adore-run-orphan"]
-    assert runner.calls[1] == [
-        "docker", "network", "rm", "adore-egress-adore-run-orphan",
-    ]
-    assert runner.calls[3] == [
-        "docker", "network", "rm", "team-egress-adore-run-orphan",
-    ]
-    assert len(runner.calls) == 4
-
-
-def test_cleanup_egress_sweeps_keep_names_shared_with_retained_runs() -> None:
-    """
-    Old cut proxy/network names shared by a finished and a retained
-             run of one long-named project are kept; the finished run's own
-             per-run names go.
-    """
-    stem = "adore-run-gitea-dpasare-2026_Networked_Intelligent_Lab_Orchestrator-"
-    done, kept = stem + "26", stem + "27"
-    old_proxy = "adore-run-gitea-dpasare-2026_Networked_Intelligent-egress-proxy"
-    old_network = "adore-egress-adore-run-gitea-dpasare-2026_Networked_Intellige"
-    proxies_listed = [old_proxy] + [f"{_bounded(n, 50)}-egress-proxy" for n in (done, kept)]
-    networks_listed = [old_network] + [f"adore-egress-{_bounded(n, 48)}" for n in (done, kept)]
-    runner = FakeRunner(_ok("\n".join(proxies_listed)), _ok(),
-                        _ok("\n".join(networks_listed)), _ok())
-    manager = _manager(runner)
-
-    proxies = manager.cleanup_egress_proxies({done}, {kept})
-    networks = manager.cleanup_egress_networks({done}, {kept})
-
-    assert proxies == [proxies_listed[1]]
-    assert networks == [networks_listed[1]]
-    assert len(runner.calls) == 4
-
-
-def test_cleanup_egress_proxy_sweep_finds_proxies_of_long_slugs() -> None:
-    """
-    A per-run proxy whose bounded name no longer starts with a long
-             slug's executor prefix is still found and removed.
-    """
-    executor = "examplex-digital-delivery-agent-prod-run-gitea-dpasare-alpha-9"
-    proxy = "examplex-digital-delivery-agent-prod-ru-1cb1a4a1e2-egress-proxy"
-    assert not proxy.startswith("examplex-digital-delivery-agent-prod-run-")
-    runner = FakeRunner(_ok(f"unrelated-egress-proxy\n{proxy}"), _ok())
-
-    assert _manager(runner).cleanup_egress_proxies({executor}, set()) == [proxy]
-    assert runner.calls[1] == ["docker", "rm", "--force", proxy]
-
-
 def test_allowlist_egress_names_are_unique_per_run(tmp_path: Path) -> None:
     """
     Long executor names that share their first characters (two runs of
@@ -1031,22 +925,6 @@ def test_remove_egress_removes_only_the_runs_own_proxy_and_network(tmp_path: Pat
         ["docker", "network", "rm", network26],
     ]
     assert proxy27 != proxy26 and network27 != network26
-
-
-def test_cleanup_container_sweep_continues_after_one_remove_failure() -> None:
-    """One orphan removal failure does not block later cleanup work."""
-    runner = FakeRunner(
-        _ok("adore-run-stuck\nadore-run-removable\n"),
-        _fail("permission denied"),
-        _ok("running"),
-        _ok(),
-    )
-
-    removed = _manager(runner).cleanup_orphan_containers(
-        "adore-run-", {"adore-run-stuck", "adore-run-removable"}, set()
-    )
-
-    assert removed == ["adore-run-removable"]
 
 
 def test_container_provision_is_idempotent(tmp_path: Path) -> None:

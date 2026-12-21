@@ -650,6 +650,25 @@ def test_readiness_reports_managed_pi_prerequisite(tmp_path, monkeypatch, reason
     result = probe_local_executor(config)
     assert not result["ready"] and result["reason"] == reason
     assert not controller.calls and not controller.streams
+    assert result.get("node_version") == ("v22.10.0" if reason == "node-incompatible" else None)
+
+
+@pytest.mark.parametrize(("reason", "version", "valid"), [
+    ("node-incompatible", "v24.18.0", True),
+    ("node-incompatible", "24.18.0", False),
+    ("node-incompatible", "v24.18.0 private", False),
+    ("node-missing", "v24.18.0", False),
+])
+def test_local_probe_carries_only_a_plain_incompatible_node_version(reason, version, valid):
+    """The found Node version is kept only as a bare version of an incompatible Node."""
+    from adore.local_execution import validate_local_probe
+
+    value = {"ready": False, "reason": reason, "exit_code": 0, "node_version": version}
+    if valid:
+        assert validate_local_probe(value, False)["node_version"] == version
+    else:
+        with pytest.raises(ValueError):
+            validate_local_probe(value, False)
 
 
 @pytest.mark.parametrize("scenario", ["provider", "large", "keyless-endpoint"])

@@ -42,7 +42,8 @@ file and passed through the same `load_config`/`validate_config` path as the
 runtime before it can replace a profile, so invalid profiles are never saved.
 Secrets are never written: only required environment-variable names are
 derived. The wizard validates branch-rule compatibility and reports missing
-tools or unsuitable AEGIS payloads as setup guidance, not a hidden mutation.
+tools or unsuitable AEGIS payloads as setup guidance, not a hidden mutation;
+it reads `.agentic/aegis.py` and never runs it (REQ-SEC-3a92db66).
 Pi is the only coding agent, so the wizard asks no agent question. It asks the
 provider (default `openai`, validated against `pi_providers.provider_ids()`:
 a Pi API-key provider id, `chatgpt` for the server's ChatGPT Plus/Pro sign-in,

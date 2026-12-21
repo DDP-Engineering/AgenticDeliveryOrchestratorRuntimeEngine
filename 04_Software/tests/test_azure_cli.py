@@ -15,6 +15,7 @@ from adore.forge.azure_devops import AzureDevOpsForge
 from adore.util import CommandResult, run_command
 import pytest
 
+from tests.popen_fakes import popen_from_run
 from tests.test_azure_devops import SCOPE, pull, work_item
 
 METADATA = json.loads(
@@ -187,7 +188,7 @@ def test_windows_cli_probe_and_arguments_bypass_cmd_safely(monkeypatch, tmp_path
         output = b'{"name":"azure-devops"}' if "extension" in argv else b'azure-cli 2.80.0'
         return SimpleNamespace(returncode=0, stdout=output, stderr=b"")
 
-    monkeypatch.setattr("adore.util.subprocess.run", execute)
+    monkeypatch.setattr("adore.util.subprocess.Popen", popen_from_run(execute))
     assert detect_platform_cli("azure_devops").present
     human = 'space & whoami | < > ^ ! %PATH% "quoted"\nGrüße'
     original = ["az", "repos", "pr", "label", "remove", "--name", human]

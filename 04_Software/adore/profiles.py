@@ -46,6 +46,10 @@ class ProfileError(RuntimeError):
         self.field = field
 
 
+class AmbiguousProfileError(ProfileError):
+    """A route reference is one project's name and another project's ID."""
+
+
 @dataclass
 class Profile:
     """
@@ -79,6 +83,8 @@ class Profile:
 
 
 _PROFILE_FIELDS = frozenset(f.name for f in fields(Profile))
+#: Identity, history and lifecycle that `create(overwrite=True)` carries over.
+_KEPT_ON_OVERWRITE = ("project_id", "created_at", "last_used_at", "use_count", "archived")
 
 
 def validate_display_name(value: object) -> str:
@@ -341,10 +347,26 @@ class ProfileStore:
             validate_display_name(fields_["display_name"])
         allowed = {key: value for key, value in fields_.items()
                    if key in _PROFILE_FIELDS and key != "project_id"}
+        # Overwriting keeps who the project is: its identity binds stored
+        # credentials and consumption history. An unreadable profile has none
+        # to lend, so --force repairs it with a new identity.
+        previous = None
+        if overwrite and self.exists(name):
+            try:
+                previous = self.load(name)
+            except ProfileError:
+                previous = None
         now = self._now()
         profile = Profile(name=name, project_id=uuid4().hex,
                           adore_version=__version__, created_at=now, **allowed)
-        if "display_name" not in fields_:
+        if previous is not None:
+            # The identity always carries over; history and lifecycle unless given.
+            for key in _KEPT_ON_OVERWRITE:
+                if key == "project_id" or key not in fields_:
+                    setattr(profile, key, getattr(previous, key))
+            if "display_name" not in fields_:
+                profile.display_name = previous.display_name or name
+        elif "display_name" not in fields_:
             profile.display_name = name
         self.save(profile)
         return profile
@@ -430,6 +452,24 @@ class ProfileStore:
             raise ProfileError("duplicate project ID")
         return matches[0] if matches else None
 
+    def resolve(self, reference: str) -> Profile | None:
+        """
+        Resolve a route reference that is a profile name or an immutable ID.
+        Only a 32-hex reference is also tried as an ID; any other text is a
+                    name only, even when it is 32 characters long.
+        reference: Profile name or project ID.
+        Returns: The profile, or None when neither matches.
+        Raises AmbiguousProfileError: The name and the ID name different projects.
+        Raises ProfileError: Unreadable metadata or duplicate ID.
+        """
+        named = self.load(reference) if self.exists(reference) else None
+        identified = (self.find_by_id(reference)
+                      if re.fullmatch(r"[0-9a-f]{32}", reference) else None)
+        if (named is not None and identified is not None
+                and named.project_id != identified.project_id):
+            raise AmbiguousProfileError(f"{reference!r} names one project and identifies another")
+        return identified or named
+
     def invalid_profiles(self) -> list[str]:
         """
         Names whose profile.json exists but fails to load.
@@ -493,7 +533,9 @@ class ProfileStore:
 
     def get_active(self) -> str | None:
         """
-        The active profile name, if one is set and still exists.
+        The recorded active profile name, if one is set.
+        The pointer is not checked against the profile store: a profile
+                    deleted since `set_active` is still returned.
         Returns: The active name, or None.
         """
         if not self.active_pointer.is_file():
@@ -544,7 +586,7 @@ class ProfileStore:
         descriptor, name = mkstemp(dir=path.parent, prefix=f".{path.name}-", suffix=".tmp")
         tmp = Path(name)
         try:
-            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
                 json.dump(data, handle, ensure_ascii=False, indent=2)
                 handle.write("\n")
             for delay in (0.02, 0.05, 0.1, 0.2, 0.4):

@@ -14,12 +14,17 @@ timestamps, bounded output helpers, and reparse-point-safe cleanup support.
 ## Public interface
 
 `run_command()` takes an argv sequence and returns `CommandResult`, preserving
-stdout, stderr, exit code and the authoritative timeout flag.
+stdout, stderr, exit code and the authoritative timeout flag. On timeout it
+stops the whole process tree (`taskkill /F /T` on Windows) and waits at most
+`TIMEOUT_DRAIN_GRACE` for the pipes, so a descendant that inherited them cannot
+hold the caller.
 `automatic_environment` copies and fixes child pager values;
 `background_process_options` supplies Windows no-console launch options.
 Helpers parse configuration durations, normalize UTC timestamps, bound external
 text/bytes, and remove only an explicitly selected tree without following
-Windows reparse points.
+Windows reparse points. `is_linked(lstat)` is the one symlink-or-reparse-point
+test every path guard uses; `HTTP_STATUS_RE` reads the status lines `tea api -i`
+prints for the Gitea adapter and repository-access checks.
 
 ## Key behaviors
 

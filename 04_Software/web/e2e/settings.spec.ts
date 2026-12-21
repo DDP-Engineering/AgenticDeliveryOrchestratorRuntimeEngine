@@ -16,6 +16,9 @@ async function openSettings(page: Page, name = "alpha", user = "admin") {
   await page.goto(`/projects/${projects.find((item: { name: string }) => item.name === name).id}/configuration`);
   await expect(page.getByRole("heading", { name: "Project settings", exact: true })).toBeVisible();
   await expect(page.locator("#project-settings > .setting-groups > details[open]")).toHaveCount(0);
+  // Group names are shown as written, the same way the help and messages spell them.
+  await expect(page.locator("#project-settings > .setting-groups > details > summary").filter({ hasText: /^Agent and model/ }))
+    .toHaveCSS("text-transform", "none");
   for (const summary of await page.locator("#project-settings > .setting-groups > details > summary").all()) await summary.click();
 }
 
@@ -476,7 +479,7 @@ test(`purpose guidance and single-setting flow preserve locale ${locale}`, async
     en: ["Active job limit", "Maximum executor launches per job", "Active work time limit (seconds)"],
     fr: ["Limite de tâches actives", "Nombre maximal de lancements de l’exécuteur par tâche", "Limite de temps de travail actif (secondes)"],
     de: ["Limit aktiver Aufträge", "Maximale Executor-Starts je Auftrag", "Zeitlimit für aktive Arbeit (Sekunden)"],
-    ro: ["Limita lucrărilor active", "Numărul maxim de lansări ale executorului per job", "Limita timpului de lucru activ (secunde)"],
+    ro: ["Limita lucrărilor active", "Numărul maxim de lansări ale executorului per lucrare", "Limita timpului de lucru activ (secunde)"],
   };
   const labelNames = {
     en: ["Ready for pickup label", "Clarification answered label", "Status labels"],

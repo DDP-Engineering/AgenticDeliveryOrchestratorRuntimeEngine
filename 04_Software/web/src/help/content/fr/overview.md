@@ -1,7 +1,5 @@
 # Ce que fait ADORE
 
-L’approbation humaine avant publication est activée par défaut. Les administrateurs peuvent modifier **Exiger une approbation humaine avant PR/MR** dans Paramètres. Si elle est désactivée, ADORE contrôle l’actualité du candidat et de la cible avant publication ; les tests du dépôt restent à la charge de l’agent.
-
 ADORE transforme un ticket préparé sur votre forge de code en une demande de fusion (MR) ou de tirage (PR) en brouillon que des personnes relisent. Cette page explique le flux et les deux rôles ; les autres sujets détaillent chaque écran.
 
 ## Ce que fait ADORE {#what-adore-does}
@@ -12,6 +10,8 @@ ADORE surveille les projets qu’un administrateur a inscrits. Lorsqu’un ticke
 - L’agent suit le workflow AEGIS du dépôt, une étape à la fois : Cadrage, Spécification, Conception, Développement et Validation. Spécification et Conception peuvent être ignorées lorsque des exigences existantes couvrent déjà la modification.
 - ADORE observe le résultat rapporté par l’agent et demande à une personne d’approuver le candidat.
 - Après l’approbation, ADORE publie une MR/PR en brouillon que des personnes relisent. Un projet peut être configuré pour publier à la place une MR/PR prête pour la revue.
+
+L’approbation humaine avant publication est activée par défaut. Les administrateurs peuvent modifier **Exiger une approbation humaine avant PR/MR** dans Paramètres. Si elle est désactivée, ADORE contrôle l’actualité du candidat et de la cible avant publication ; les tests du dépôt restent à la charge de l’agent.
 
 > ADORE ne fusionne jamais. Il n’a aucune opération de fusion ; c’est une personne qui décide de fusionner ou non sur la forge.
 

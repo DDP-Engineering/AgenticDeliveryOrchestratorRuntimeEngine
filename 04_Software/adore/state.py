@@ -737,7 +737,9 @@ class StateStore:
         """Resolve ticket families from one inventory, rejecting unsafe or malformed siblings."""
         tickets = {}
         for base in bases:
-            self.run_dir(base)
+            if (not isinstance(base, str) or _RUN_ID_RE.fullmatch(base) is None
+                    or base in {".", ".."}):
+                raise StateError("invalid ticket execution family")
             ticket = re.search(r"-([1-9][0-9]*)$", base)
             if ticket is None:
                 raise StateError("invalid ticket execution family")
@@ -1151,16 +1153,27 @@ class StateStore:
                  systemd/Task Scheduler does not wedge every future start until
                  a manual `adore cleanup`. Every other case fails closed: a live
                  owner, an unreadable record, or a lock from a different host is
-                 never stolen. The reclaim + re-create both go through the same
-                 atomic `open("x")`, so two racing pollers cannot both win.
+                 never stolen. Proof, removal and re-creation run under one
+                 kernel lock, so a slower reclaimer cannot delete the lock a
+                 faster one has just re-created: two racing pollers cannot
+                 both win.
         Returns: True when acquired; False when another instance holds it.
         """
         self.root.mkdir(parents=True, exist_ok=True)
         if self._try_create_lock():
             return True
-        if self.reclaim_stale_lock():
-            return self._try_create_lock()
+        try:
+            with self._scope_lock(self._reclaim_scope()):
+                if self.reclaim_stale_lock():
+                    return self._try_create_lock()
+        except LockHeldError:
+            # Another reclaimer is deciding; it or the live owner keeps the lock.
+            return False
         return False
+
+    def _reclaim_scope(self) -> str:
+        """The kernel lock name that serializes reclaiming this lock file."""
+        return "reclaim-" + self.lock_path.stem
 
     def reclaim_stale_lock(self) -> bool:
         """
@@ -1168,14 +1181,16 @@ class StateStore:
         A live owner, a different-host owner, or an unreadable/unknown
                  record fails closed and remains in place.
         Returns: True only when this call removed a provably stale lock.
+        Raises LockHeldError: Another reclaimer of this lock is deciding.
         """
-        if not self._lock_is_stale():
-            return False
-        try:
-            self.lock_path.unlink()
-        except FileNotFoundError:
-            return False
-        return True
+        with self._scope_lock(self._reclaim_scope()):
+            if not self._lock_is_stale():
+                return False
+            try:
+                self.lock_path.unlink()
+            except FileNotFoundError:
+                return False
+            return True
 
     def _try_create_lock(self) -> bool:
         """

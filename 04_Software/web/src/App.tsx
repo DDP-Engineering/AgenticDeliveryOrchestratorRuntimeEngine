@@ -1,4 +1,5 @@
 import { settingTextLimit } from "./settingLimits.ts";
+import { reportSessionEnd, SESSION_ENDED } from "./projectRoutes";
 import { ProjectCapacity, WorkerStatus as WorkerRoles } from "./ProjectCapacity";
 import { CapacityTable } from "./CapacityTable";
 import { readDraft, writeDraft, clearDraft, clearPrivateDrafts } from "./settingsDrafts";
@@ -16,11 +17,11 @@ import { candidateMatchesEdits, pendingSettingEdits, normalizeSettingDraft, prep
 import { CredentialNamesEditor } from "./CredentialNamesEditor";
 import { ExecutorCredentials, executorCopy } from "./ExecutorCredentials";
 import { ChatGptSignIn } from "./ChatGptSignIn";
-import type { ChatGptActions, ChatGptMethod } from "./chatgptCopy";
+import { chatgptCopy, type ChatGptActions } from "./chatgptCopy";
 import { AgentConnectionEditor } from "./AgentConnectionEditor";
 import { CHATGPT, CONNECTION_KEY, connectionCopy, connectionOf } from "./agentConnection";
 import { RepositoryConnection } from "./RepositoryConnection";
-import { ReadinessEvidence, readinessDetailsLabel, readinessCloseLabel } from "./ReadinessEvidence";
+import { ReadinessEvidence, readinessCheckLabel, readinessDetailsLabel, readinessCloseLabel } from "./ReadinessEvidence";
 import { readReadiness, validProjectVerification, type ProjectReadiness } from "./readiness";
 import { AuditHistory } from "./AuditHistory";
 import { groupRelease, type Release } from "./releaseNotes";
@@ -66,12 +67,13 @@ import { ForgeLabelsAction } from "./ForgeLabels";
 import { settingDisplayLabel } from "./settingLabels";
 import { enrollmentCopy } from "./enrollmentCopy";
 import { DeleteCloneOption } from "./DeleteCloneOption";
+import { useModalDialog } from "./useModalDialog";
 import { CONTEXT_TOPICS, type HelpTopic } from "./help/topics.ts";
 
 type User = { id: number; username: string; role: "admin" | "developer"; disabled: boolean; password_change_required?: boolean; factory_password?: boolean; projects?: string[] };
 type AccountUser = User & Account;
 type Session = { user: User; csrf: string };
-type Project = { display_name: string; pickup_state: string; verification: { status: string; checked_at?: string | null; revision?: string | null; checks?: { forge_auth?: boolean } }; validation: { structural_valid: boolean }; verification_requirements: string[]; id: string; name: string; description: string; platform: string; repo: string; runtime: string; executor: string; readiness: string; last_activity: string | null; paused: boolean; archived: boolean; runs: number; invalid_runs: string[] };
+type Project = { display_name: string; pickup_state: string; verification: { status: string; checked_at?: string | null; revision?: string | null; checks?: Record<string, boolean | null> }; validation: { structural_valid: boolean }; verification_requirements: string[]; id: string; name: string; description: string; platform: string; repo: string; runtime: string; executor: string; readiness: string; last_activity: string | null; paused: boolean; archived: boolean; runs: number; invalid_runs: string[] };
 type Config = { executor_environment?: ExecutorEnvironmentInfo; local_execution?: { machine: string; account: string; system: string } | null; execution_plan?: ExecutionPlan | null; model_connection?: ModelEvidence | null; config: Record<string, unknown>; revision: string; issues: string[]; settings?: SettingMeta[] };
 type Operation = { id: number; status: string; result?: string; reason?: string; detail?: string; action?: string };
 /** Refuse malformed or mismatched operation evidence at the API boundary. */
@@ -105,7 +107,6 @@ const initialLocale = (): Locale => {
   return browser in messages ? browser : "en";
 };
 
-const SESSION_ENDED = "adore:session-ended";
 
 async function request<T>(path: string, method = "GET", body?: unknown, csrf?: string, signal?: AbortSignal): Promise<T> {
   let response: Response;
@@ -125,7 +126,7 @@ async function request<T>(path: string, method = "GET", body?: unknown, csrf?: s
     if (typeof detail?.code === "string") {
       const failure=new ApiError(detail.code,typeof detail.message === "string" ? detail.message : "");
       // Every poll and action reports an ended session through one signal.
-      if (detail.code === "authentication_required") window.dispatchEvent(new Event(SESSION_ENDED));
+      reportSessionEnd(detail.code);
       if (detail.code==="worker_unavailable" && Array.isArray(detail.components) && detail.components.length>0
         && detail.components.every((role:unknown)=>role==="supervisor"||role==="configuration")) failure.components=detail.components;
       throw failure;
@@ -341,6 +342,23 @@ export default function App() {
     return true;
   };
   const selectJobsView = (view: JobsView) => { setRequestedRun(""); setJobsView(view); };
+  /** Open Settings at the server's ChatGPT sign-in, wherever its group is collapsed. */
+  const openChatGptSignIn = () => {
+    if (!selectProjectTab("configuration")) return;
+    const started = performance.now();
+    const reveal = () => {
+      const panel = document.getElementById("chatgpt-sign-in");
+      if (!panel) {
+        if (performance.now() - started < 5000) requestAnimationFrame(reveal);
+        return;
+      }
+      for (let node = panel.parentElement; node; node = node.parentElement) {
+        if (node instanceof HTMLDetailsElement) node.open = true;
+      }
+      panel.focus(); panel.scrollIntoView({ block: "center" });
+    };
+    requestAnimationFrame(reveal);
+  };
   const onProjectTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, tab: ProjectTab) => {
     const current = projectTabs.indexOf(tab);
     const next = event.key === "ArrowRight" ? (current + 1) % projectTabs.length :
@@ -1089,7 +1107,7 @@ export default function App() {
         // Supersede it before publishing the newer evidence; later polls still apply.
         projectsRequest.current += 1;
         setProjectReadiness(result);
-        setProjects(items => items.map(item => item.id === selected ? { ...item, verification: { status: result.status, checked_at: result.checked_at, revision: result.revision } } : item));
+        setProjects(items => items.map(item => item.id === selected ? { ...item, verification: { status: result.status, checked_at: result.checked_at, revision: result.revision, checks: result.checks } } : item));
       }
     } catch (cause) {
       if (generation === viewGeneration.current && revision === readinessRequest.current) setReadinessError(cause);
@@ -1153,6 +1171,15 @@ export default function App() {
       {loginPreferences}
     </section>
   </main>;
+
+  /** The server's ChatGPT sign-in routes, shared by enrollment and Settings. */
+  const chatgptActions: ChatGptActions = {
+    read: () => request("/chatgpt-sign-in"),
+    start: method => request("/chatgpt-sign-in", "POST", {method}, session.csrf),
+    complete: redirect_url => request("/chatgpt-sign-in", "PUT", {redirect_url}, session.csrf),
+    cancel: () => request("/chatgpt-sign-in/pending", "DELETE", undefined, session.csrf),
+    disconnect: () => request("/chatgpt-sign-in", "DELETE", undefined, session.csrf),
+  };
 
   const openJob=(id:string,runId:string)=>{
     if(!requestedRun)jobOrigin.current={page,scope:jobScope,selected,tab:projectTab,jobsView};
@@ -1353,7 +1380,7 @@ export default function App() {
             {projects.length ? <PagedTable key={`${projectSortKey}-${projectSortDescending}`} t={t}><table className="projects-table"><thead><tr>
               <SortHeader label={t("project")} sortKey="name" activeKey={projectSortKey} descending={projectSortDescending} onSort={changeProjectSort} />
               <SortHeader label={t("repository")} sortKey="repo" activeKey={projectSortKey} descending={projectSortDescending} onSort={changeProjectSort} />
-              <th>Repo</th><th>{jc.pickup}</th>
+              <th>{t("forge")}</th><th>{jc.pickup}</th>
               <SortHeader label={t("jobs")} sortKey="runs" activeKey={projectSortKey} descending={projectSortDescending} onSort={changeProjectSort} />
               <SortHeader label={t("lastActivity")} sortKey="last_activity" activeKey={projectSortKey} descending={projectSortDescending} onSort={changeProjectSort} />
             </tr></thead><tbody>{sortedProjects.map(item => <tr key={item.id}>
@@ -1366,13 +1393,7 @@ export default function App() {
         </>}
 
         {page === "createProject" && isAdmin && <EnrollmentWizard locale={locale} csrf={session.csrf} t={t}
-          registerGuard={registerSettingsGuard} chatgpt={{
-            read: () => request("/chatgpt-sign-in"),
-            start: method => request("/chatgpt-sign-in", "POST", {method}, session.csrf),
-            complete: redirect_url => request("/chatgpt-sign-in", "PUT", {redirect_url}, session.csrf),
-            cancel: () => request("/chatgpt-sign-in/pending", "DELETE", undefined, session.csrf),
-            disconnect: () => request("/chatgpt-sign-in", "DELETE", undefined, session.csrf),
-          } satisfies ChatGptActions}
+          registerGuard={registerSettingsGuard} chatgpt={chatgptActions}
           onCancel={() => { setError(""); setPage("projects"); }}
           onCreated={() => { void refreshProjects(true); }} onOpen={id => openProject(id)} />}
 
@@ -1389,6 +1410,11 @@ export default function App() {
               <div className="summary-fact"><dt>{selectedProject.runtime === "local" ? enrollmentCopy[locale].runsIn : t("containerType")}</dt><dd>{selectedProject.runtime === "local" ? enrollmentCopy[locale].installed : ({ docker: "Docker", podman: "Podman" } as Record<string, string>)[selectedProject.runtime] || selectedProject.runtime}</dd></div>
               <div className="summary-fact"><dt>{jc.pickup}</dt><dd><StatusBadge code={selectedProject.archived ? "archived" : selectedProject.paused ? "paused" : "working"}>{selectedProject.archived ? t("archived") : selectedProject.paused ? jc.pickupStopped : jc.pickupActive}</StatusBadge></dd></div>
               <div className="summary-fact"><dt>{jc.verification}</dt><dd>{verificationLabel(selectedProject)}</dd></div>
+              {selectedProject.verification.status === "failed" && (() => {
+                const failed = Object.entries(selectedProject.verification.checks ?? {}).filter(([, result]) => result === false).map(([key]) => key);
+                return failed.length > 0 && <div className="summary-fact" data-failed-checks=""><dt>{jc.failedChecks}</dt><dd>{failed.map(key => readinessCheckLabel(locale, key)).join(", ")}
+                  {isAdmin && failed.includes("executor_sign_in") && <> <button type="button" className="text-button" onClick={openChatGptSignIn}>{chatgptCopy[locale].start}</button></>}</dd></div>;
+              })()}
               {[{ label: t("activeJobs"), value: evidence?.groups.active }, { label: jc.waiting, value: evidence?.groups.waiting }, { label: t("inReviewStatus"), value: evidence ? evidence.counts["in-review"] || 0 : undefined }, { label: t("failedJobs"), value: evidence ? evidence.counts.failed || 0 : undefined }].map(fact => <div className="summary-fact" key={fact.label}><dt>{fact.label}</dt><dd>{fact.value === undefined ? "—" : new Intl.NumberFormat(locale).format(fact.value)}</dd></div>)}
               <ProjectCapacity compact key={`${session.user.id}:${selected}`} project={selected} locale={locale} request={request} refresh={viewRefresh}/>
             </dl>
@@ -1425,7 +1451,7 @@ export default function App() {
           {projectTab === "configuration" && <>
           {configDataState !== "ready" && <DataFeedback state={configDataState} t={t} />}
           {projectConfig && <SettingsList key={selected} account={session.user.id} project={selected} revision={projectConfig.revision} csrf={session.csrf} branchCandidate={projectPendingConfig} config={projectConfig.config} localIdentity={projectConfig.local_execution} settings={projectConfig.settings || []} t={t} locale={locale} canEdit={isAdmin} disabled={configBusy || isAdmin && !pendingReady && !pendingReadFailed} readFailed={pendingReadFailed} stale={settingsStale} onSave={saveSettings} onDiscard={discardPendingConfig} registerGuard={registerSettingsGuard} setPollBlocked={blockSettingsEdits} executorBefore={selectedProject && <><ModelConnection heading={agentSettingsCopy[locale].connection} key={`${session.user.id}:${selected}:${projectConfig.revision}:${projectConfig.model_connection?.checked_at || "untested"}`} project={selectedProject.id} revision={projectConfig.revision} executor={selectedProject.executor} model={String(settingValue(projectConfig.config,"executor.model"))} locale={locale} saved={projectConfig.model_connection} readOnly={!isAdmin || selectedProject.archived} onResult={value=>{ invalidateSettingsPoll(); setConfig(current=>current?{...current,model_connection:value}:current); }} test={()=>request(`/projects/${encodeURIComponent(selected)}/model-connection-test`,"POST",{},session.csrf)} />
-                  <p className="muted">{executorCopy[locale].modelHelp}</p></>} executorAuthentication={selectedProject && <>{isAdmin && !selectedProject.archived && <>{String(settingValue(projectConfig.config, "executor.provider") ?? "") === CHATGPT && <ChatGptSignIn setPollBlocked={blockChatGpt} key={`${session.user.id}:chatgpt`} locale={locale} read={() => request("/chatgpt-sign-in")} start={(method: ChatGptMethod) => request("/chatgpt-sign-in", "POST", {method}, session.csrf)} complete={(redirect_url: string) => request("/chatgpt-sign-in", "PUT", {redirect_url}, session.csrf)} cancel={() => request("/chatgpt-sign-in/pending", "DELETE", undefined, session.csrf)} disconnect={() => request("/chatgpt-sign-in", "DELETE", undefined, session.csrf)} />}{(String(settingValue(projectConfig.config, "executor.provider") ?? "") !== CHATGPT || searchKeyNeeded(projectConfig.config)) && <ExecutorCredentials embedded setPollBlocked={blockCredentials} key={`${session.user.id}:${selected}:${projectConfig.revision}`} provider={String(settingValue(projectConfig.config, "executor.provider") ?? "")} project={selectedProject.id} revision={projectConfig.revision} locale={locale} disabled={!!projectPendingConfig || configBusy || pendingReadFailed || !pendingReady || !selectedProject.paused} read={() => request(`/projects/${encodeURIComponent(selected)}/executor-credentials`)} write={(method,body)=>request(`/projects/${encodeURIComponent(selected)}/executor-credentials`,method,body,session.csrf)} onChanged={()=>{ invalidateSettingsPoll(); setConfig(current=>current?{...current,model_connection:null}:current); }} />}</>}</>} executorAfter={selectedProject && <><ExecutorEnvironment environment={projectConfig.executor_environment} executor={selectedProject.executor} locale={locale} />
+                  <p className="muted">{executorCopy[locale].modelHelp}</p></>} executorAuthentication={selectedProject && <>{isAdmin && !selectedProject.archived && <>{String(settingValue(projectConfig.config, "executor.provider") ?? "") === CHATGPT && <ChatGptSignIn setPollBlocked={blockChatGpt} key={`${session.user.id}:chatgpt`} locale={locale} {...chatgptActions} />}{(String(settingValue(projectConfig.config, "executor.provider") ?? "") !== CHATGPT || searchKeyNeeded(projectConfig.config)) && <ExecutorCredentials embedded setPollBlocked={blockCredentials} key={`${session.user.id}:${selected}:${projectConfig.revision}`} provider={String(settingValue(projectConfig.config, "executor.provider") ?? "")} project={selectedProject.id} revision={projectConfig.revision} locale={locale} disabled={!!projectPendingConfig || configBusy || pendingReadFailed || !pendingReady || !selectedProject.paused} read={() => request(`/projects/${encodeURIComponent(selected)}/executor-credentials`)} write={(method,body)=>request(`/projects/${encodeURIComponent(selected)}/executor-credentials`,method,body,session.csrf)} onChanged={()=>{ invalidateSettingsPoll(); setConfig(current=>current?{...current,model_connection:null}:current); }} />}</>}</>} executorAfter={selectedProject && <><ExecutorEnvironment environment={projectConfig.executor_environment} executor={selectedProject.executor} locale={locale} />
                   {isAdmin && selected && <section className="executor-prices"><h3>{t("estimatedPrices")}</h3><p className="muted">{t("priceHelp")}</p>
                     {priceModel ? <form key={`${selected}:${priceModel}`} ref={priceFormRef} className="form-grid" onChange={event=>updatePriceDraft(event.currentTarget)} onSubmit={savePrice}><FormLegend t={t} /><input type="hidden" name="executor" value={priceExecutor} /><input type="hidden" name="model" value={priceModel} /><label><span>{t("effectiveFrom")}<RequiredMark /></span><input name="effective_from" type="date" defaultValue={new Date().toISOString().slice(0, 10)} required /></label><label><span>{t("inputRate")}<RequiredMark /></span><input name="input_usd_per_million" type="number" min="0" max="1000000" step="0.000001" required /></label><label><span>{t("outputRate")}<RequiredMark /></span><input name="output_usd_per_million" type="number" min="0" max="1000000" step="0.000001" required /></label><button className="primary form-submit" type="submit">{t("save")}</button></form> : <p className="muted">{t("priceNeedsModel")}</p>}
                     {projectPrices.length > 0 && <PagedTable t={t}><table><thead><tr><th>{t("executor")}</th><th>{t("model")}</th><th>{t("effectiveFrom")}</th><th>{t("inputRate")}</th><th>{t("outputRate")}</th></tr></thead><tbody>{projectPrices.map(price => <tr key={price.id}><td>{price.executor}</td><td>{price.model}</td><td>{price.effective_from}</td><td>{price.input_usd_per_million}</td><td>{price.output_usd_per_million}</td></tr>)}</tbody></table></PagedTable>}
@@ -1916,11 +1942,6 @@ function SettingsList({ executorOnly=false, account=0, project, revision, csrf, 
 /** Native modal owns focus containment; restore the initiating action after dismissal. */
 function ProjectDeleteDialog({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const node = dialog.current;
-    node?.showModal();
-    return () => { node?.close(); if (trigger?.isConnected) trigger.focus(); };
-  }, []);
+  useModalDialog(dialog);
   return <dialog ref={dialog} className="project-delete-dialog" aria-labelledby="delete-project-title" onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>{children}</dialog>;
 }

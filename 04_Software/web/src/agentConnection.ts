@@ -11,6 +11,21 @@ export function defaultThinking(provider: string, model: string): string {
 }
 
 export type Connection = { provider: string; model: string; thinking: string; base_url: string; api: string };
+
+/**
+ * Apply one edit to a connection with the shared change rules: an OpenAI or
+ * ChatGPT provider starts on the default model, a provider or model change
+ * resets the reasoning effort to its default, and only a custom endpoint keeps
+ * an address and API type (defaulting to the first API type).
+ */
+export function applyConnectionChange(current: Connection, change: Partial<Connection>): Connection {
+  const next = { ...current, ...change };
+  if (change.provider === CHATGPT || change.provider === "openai") next.model = DEFAULT_OPENAI_MODEL;
+  if (change.provider !== undefined || change.model !== undefined) next.thinking = defaultThinking(next.provider, next.model);
+  if (next.provider !== CUSTOM) { next.base_url = ""; next.api = ""; }
+  else if (!next.api) next.api = ENDPOINT_APIS[0];
+  return next;
+}
 export type CatalogProvider = { id: string; name: string; variable: string; models: string[]; thinking: Record<string, string[]> };
 /** Pi's API-key providers and models from the pinned Pi, plus the two ADORE choices. */
 export type ProviderCatalog = {

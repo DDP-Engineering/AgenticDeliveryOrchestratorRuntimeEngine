@@ -19,7 +19,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from adore.profiles import ProfileError
+from adore.profiles import AmbiguousProfileError, ProfileError
 from adore.state import StateStore
 from adore.util import strict_json_loads
 from adore.web.executor_settings import read_private_record, write_private_record
@@ -129,19 +129,10 @@ class ConfigurationTasks:
                     if not isinstance(name, str) or not name:
                         raise HTTPException(422, detail={"code": "configuration_scope_required"})
                     try:
-                        named = self.profiles.load(name) if self.profiles.exists(name) else None
-                        identified = (
-                            self.profiles.find_by_id(name)
-                            if re.fullmatch(r"[a-f0-9]{32}", name)
-                            else None
-                        )
-                        if (
-                            named is not None
-                            and identified is not None
-                            and named.project_id != identified.project_id
-                        ):
-                            raise HTTPException(503, detail={"code": "project_identity_ambiguous"})
-                        profile = identified or named
+                        profile = self.profiles.resolve(name)
+                    except AmbiguousProfileError as exc:
+                        raise HTTPException(
+                            503, detail={"code": "project_identity_ambiguous"}) from exc
                     except ProfileError as exc:
                         raise HTTPException(503, detail={"code": "project_corrupt"}) from exc
                     if profile is None:

@@ -1,5 +1,6 @@
 """Independent local process supervision contracts."""
 
+from contextlib import suppress
 from dataclasses import replace
 import json
 import os
@@ -169,6 +170,22 @@ def test_process_tree_reports_exit_and_contains_blocked_descendants(tmp_path):
             stop_trees([child], grace=0)
 
 
+def test_stop_request_racing_exit_still_confirms_shutdown():
+    """
+    A stop byte written as the child exits stays buffered when its flush hits the
+    closed pipe. Closing the confirmed-exited scope then must not report an
+    unconfirmed shutdown (seen on DCP as OwnershipError from BrokenPipeError).
+    """
+    done = ProcessTree([sys.executable, "-c", "raise SystemExit(0)"], dict(os.environ))
+    eventually(lambda: done.poll() is not None)
+    with suppress(OSError):  # request_stop's write, racing the exit
+        done.process.stdin.write(b"S")
+        done.process.stdin.flush()
+    assert done.process.stdin.closed is False
+    stop_trees([done])
+    assert done.closed and done.process.stdin.closed
+
+
 @pytest.mark.parametrize("raw", ['[]', '{}', '[{"pid":true,"birth":"x"}]',
                                  '[{"pid":1,"birth":"reused"}]', '{bad'])
 def test_unproven_ancestry_refuses_effects(monkeypatch, raw):
@@ -209,12 +226,12 @@ def test_duplicate_supervisor_refused_without_disturbing_owner(tmp_path):
         assert entered.wait(5)
         with pytest.raises(OwnershipError, match="another web supervisor"):
             Supervisor(profiles, web).run_forever(stop=Event())
-        assert web.worker_ready()
+        assert any(row["ready"] for row in web.worker_heartbeats(role="supervisor"))
     finally:
         stop.set()
         thread.join(5)
     assert not errors and not thread.is_alive()
-    assert not web.worker_ready()
+    assert not any(row["ready"] for row in web.worker_heartbeats(role="supervisor"))
 
 
 def test_supervisor_starts_distinct_project_and_configuration_processes(tmp_path):

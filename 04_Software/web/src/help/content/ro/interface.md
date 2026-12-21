@@ -22,12 +22,12 @@ Un Dev vede doar proiectele atribuite de un administrator și nu are intrarea Ad
 
 Bara de sus afișează titlul paginii și aceste comenzi.
 
-- **Proiect**: un selector doar în Prezentare generală. Restrânge **Necesită intervenție** și **Lucrări active** la un singur proiect; implicit sunt toate proiectele la care aveți acces. Lucrări are propriul selector **Domeniul joburilor**, iar Statistici are un selector **Proiect** în rândul perioadei de raportare.
+- **Proiect**: un selector doar în Prezentare generală. Restrânge **Necesită intervenție** și **Lucrări active** la un singur proiect; implicit sunt toate proiectele la care aveți acces. Lucrări are propriul selector **Domeniul lucrărilor**, iar Statistici are un selector **Proiect** în rândul perioadei de raportare.
 - **Reîmprospătează** și ora **Ultima actualizare reușită** apar în antet pe pagina Utilizatori.
 - **Despre**: versiunea ADORE, cu **Noutăți** (notele de versiune pe versiuni, cele mai noi primele, grupate în Nou, Îmbunătățit și Corectat), **Licență** și **Notificări despre componente terțe**.
 - **Cum funcționează ADORE**: deschide acest centru de ajutor.
 
-Lucrări și Tichete au fiecare selectorul **Domeniul joburilor** pentru toate proiectele autorizate sau unul singur.
+Lucrări și Tichete au fiecare selectorul **Domeniul lucrărilor** pentru toate proiectele autorizate sau unul singur.
 ## Pagina proiectului {#project-hub}
 
 Deschiderea unui proiect din Proiecte afișează numele și calea repository-ului deasupra acestor file.
@@ -62,7 +62,7 @@ Insignele au un simbol, nu doar culoare, iar listele de lucrări arată etapa cu
 | Anulată | Lucrarea a fost anulată. |
 | Învechit | Lucrarea este marcată ca învechită; consultați rezultatul ei salvat. |
 
-Pe pagina Lucrări, **Stare** restrânge lista la **Lucrări active**, **În așteptare**, **Revizie umană** sau **Joburi încheiate**. Insigna Monitorizare a unui proiect afișează **Activă** sau **În pauză**, iar un proiect arhivat afișează **Arhivat**. Verificarea mediului afișează **Verificat**, **Verificat parțial**, **Verificare eșuată**, **Verificare învechită** sau **Neverificat**; Neverificat înseamnă că nu există dovezi curente, nu că o verificare a eșuat.
+Pe pagina Lucrări, **Stare** restrânge lista la **Lucrări active**, **În așteptare**, **Revizie umană** sau **Lucrări încheiate**. Insigna Monitorizare a unui proiect afișează **Activă** sau **În pauză**, iar un proiect arhivat afișează **Arhivat**. Verificarea mediului afișează **Verificat**, **Verificat parțial**, **Verificare eșuată**, **Verificare învechită** sau **Neverificat**; Neverificat înseamnă că nu există dovezi curente, nu că o verificare a eșuat.
 
 După **Pornește**, **Reîncearcă** sau **Anulează**, o notificare raportează comanda ca fiind în coadă, în execuție, finalizată, eșuată sau incertă. Verificați o comandă incertă înainte de a o trimite din nou. O comandă eșuată sau incertă spune și motivul, când motorul îl numește, și arată ultimele linii ale motorului.
 

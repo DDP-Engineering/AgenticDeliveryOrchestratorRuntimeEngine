@@ -13,7 +13,7 @@ const copy = {
     ok: "✓ Passed", error: "! Action needed", unknown: "? Could not verify", skipped: "○ Not checked",
     testHint: "Use Test AI connection in Settings → Agent and model to explicitly check the configured model through Pi.",
     signIn: ["ChatGPT sign-in", "The ADORE server is signed in with ChatGPT, so each stage can get a short-lived access token.", "Use Sign in with ChatGPT in Settings → Agent and model."],
-    egressProxy: ["Network proxy image", "Internet access for the agent is off: each run reaches the model provider through a per-run proxy built from this image.", "Build the proxy image on the ADORE server (docker/Dockerfile.egress-proxy), then check again."],
+    egressProxy: ["Network proxy image", "Internet access for the agent is off: each run reaches the model provider through a per-run proxy built from this image.", "ADORE builds the proxy image when a project with internet access off is created or imported; then check again."],
     webSearchKey: ["Web search key", "Internet access for the agent is on and web search uses Brave or Tavily, which needs its key.", "Save the search key in Settings → Agent and model."],
     rows: [
       ["Git", "Creates isolated working copies and records code changes.", "Install Git on the ADORE server and check that the service can run it."],
@@ -27,11 +27,11 @@ const copy = {
   ro: {
     details: "Detaliile verificării", externalSignIn: repositoryConnectionHelp.ro,
     passed: "Verificările efectuate au reușit", failed: "Necesită intervenție", partial: "Verificare incompletă",
-    coverage: "Verifică cerințele pe serverul ADORE și în imaginea configurată. Nu testează un job complet și nu confirmă permisiunea Git de publicare.",
+    coverage: "Verifică cerințele pe serverul ADORE și în imaginea configurată. Nu testează o lucrare completă și nu confirmă permisiunea Git de publicare.",
     ok: "✓ Reușit", error: "! Necesită intervenție", unknown: "? Nu s-a putut verifica", skipped: "○ Neverificat",
     testHint: "Folosește Testează conexiunea AI din Setări → Agent și model pentru a verifica explicit modelul configurat.",
     signIn: ["Autentificare ChatGPT", "Serverul ADORE este autentificat cu ChatGPT, deci fiecare etapă poate primi un token de acces de scurtă durată.", "Folosește Autentificare cu ChatGPT din Setări → Agent și model."],
-    egressProxy: ["Imaginea proxyului de rețea", "Accesul la internet al agentului este dezactivat: fiecare rulare ajunge la furnizorul modelului printr-un proxy per rulare construit din această imagine.", "Construiește imaginea proxyului pe serverul ADORE (docker/Dockerfile.egress-proxy), apoi verifică din nou."],
+    egressProxy: ["Imaginea proxyului de rețea", "Accesul la internet al agentului este dezactivat: fiecare rulare ajunge la furnizorul modelului printr-un proxy per rulare construit din această imagine.", "ADORE construiește imaginea proxyului la crearea sau importul unui proiect fără acces la internet; apoi verifică din nou."],
     webSearchKey: ["Cheia de căutare web", "Accesul la internet al agentului este activat, iar căutarea web folosește Brave sau Tavily, care are nevoie de cheia sa.", "Salvează cheia de căutare în Setări → Agent și model."],
     rows: [
       ["Git", "Creează copii de lucru izolate și înregistrează modificările de cod.", "Instalează Git pe serverul ADORE și verifică dacă serviciul îl poate executa."],
@@ -39,7 +39,7 @@ const copy = {
       ["Autentificare la repository", "Confirmă că acel cont configurat se poate autentifica prin instrumentul serviciului repository.", "Autentifică-te pe serverul ADORE cu acel cont configurat și verifică accesul la repository."],
       ["Motorul de containere", "Pornește mediul izolat în care lucrează agentul de programare.", "Verifică motorul de containere configurat și permisiunile contului serviciului ADORE."],
       ["Agentul din imagine", "Verifică dacă Pi există în imaginea locală de container.", "Verifică dacă imaginea configurată este instalată local și conține Pi."],
-      ["Conexiunea la modelul AI", "Ultimul test explicit de acces la model prin Pi; Pi instalat pe server trebuie să ruleze și o comandă shell. Un job complet necesită acceptare separată.", "Verifică modelul, credențialele și conectivitatea containerului în Setări → Agent și model."],
+      ["Conexiunea la modelul AI", "Ultimul test explicit de acces la model prin Pi; Pi instalat pe server trebuie să ruleze și o comandă shell. O lucrare completă necesită acceptare separată.", "Verifică modelul, credențialele și conectivitatea containerului în Setări → Agent și model."],
     ],
   },
   fr: {
@@ -49,7 +49,7 @@ const copy = {
     ok: "✓ Réussi", error: "! Intervention nécessaire", unknown: "? Impossible à vérifier", skipped: "○ Non vérifié",
     testHint: "Utilisez Tester la connexion IA dans Paramètres → Agent et modèle pour vérifier explicitement le modèle configuré.",
     signIn: ["Connexion ChatGPT", "Le serveur ADORE est connecté à ChatGPT : chaque étape peut recevoir un jeton d’accès de courte durée.", "Utilisez Se connecter avec ChatGPT dans Paramètres → Agent et modèle."],
-    egressProxy: ["Image du proxy réseau", "L’accès Internet de l’agent est désactivé : chaque exécution atteint le fournisseur du modèle par un proxy propre construit à partir de cette image.", "Construisez l’image du proxy sur le serveur ADORE (docker/Dockerfile.egress-proxy), puis vérifiez à nouveau."],
+    egressProxy: ["Image du proxy réseau", "L’accès Internet de l’agent est désactivé : chaque exécution atteint le fournisseur du modèle par un proxy propre construit à partir de cette image.", "ADORE construit l’image du proxy à la création ou à l’import d’un projet sans accès Internet ; puis vérifiez à nouveau."],
     webSearchKey: ["Clé de recherche web", "L’accès Internet de l’agent est activé et la recherche web utilise Brave ou Tavily, qui demande sa clé.", "Enregistrez la clé de recherche dans Paramètres → Agent et modèle."],
     rows: [
       ["Git", "Crée des copies de travail isolées et enregistre les modifications du code.", "Installez Git sur le serveur ADORE et vérifiez son accès par le service."],
@@ -67,7 +67,7 @@ const copy = {
     ok: "✓ Bestanden", error: "! Handlung erforderlich", unknown: "? Nicht feststellbar", skipped: "○ Nicht geprüft",
     testHint: "Nutzen Sie KI-Verbindung testen in Einstellungen → Agent und Modell, um das konfigurierte Modell explizit zu prüfen.",
     signIn: ["ChatGPT-Anmeldung", "Der ADORE-Server ist mit ChatGPT angemeldet, sodass jede Phase ein kurzlebiges Zugriffstoken erhält.", "Nutzen Sie Mit ChatGPT anmelden unter Einstellungen → Agent und Modell."],
-    egressProxy: ["Netzwerk-Proxy-Image", "Der Internetzugang des Agenten ist aus: Jeder Lauf erreicht den Modellanbieter über einen eigenen Proxy aus diesem Image.", "Bauen Sie das Proxy-Image auf dem ADORE-Server (docker/Dockerfile.egress-proxy) und prüfen Sie erneut."],
+    egressProxy: ["Netzwerk-Proxy-Image", "Der Internetzugang des Agenten ist aus: Jeder Lauf erreicht den Modellanbieter über einen eigenen Proxy aus diesem Image.", "ADORE baut das Proxy-Image beim Anlegen oder Import eines Projekts ohne Internetzugang; danach erneut prüfen."],
     webSearchKey: ["Websuche-Schlüssel", "Der Internetzugang des Agenten ist an und die Websuche nutzt Brave oder Tavily, das seinen Schlüssel braucht.", "Speichern Sie den Suchschlüssel unter Einstellungen → Agent und Modell."],
     rows: [
       ["Git", "Erstellt isolierte Arbeitskopien und speichert Codeänderungen.", "Installieren Sie Git auf dem ADORE-Server und prüfen Sie den Zugriff des Dienstes."],

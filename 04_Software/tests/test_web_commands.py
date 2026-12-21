@@ -47,6 +47,17 @@ def admit_start(profiles, web, env, run_id="run-42"):
                           generation=context["generation"], run_id=run_id, run_owner=run_owner)
 
 
+
+def _supervisor_ready(web) -> bool:
+    """A recent ready supervisor heartbeat, as `/api/v1/ready` reads it."""
+    return any(row["ready"] for row in web.worker_heartbeats(role="supervisor"))
+
+
+def _supervisor_activity(web) -> str:
+    """The recorded activity of the ready supervisors."""
+    rows = [row for row in web.worker_heartbeats(role="supervisor") if row["ready"]]
+    return "busy" if any(row["activity"] == "busy" for row in rows) else "idle"
+
 def test_authorized_start_uses_explicit_ticket_and_deduplicates(tmp_path):
     """One authorized command executes once with a fixed CLI argv."""
     profiles = ProfileStore(tmp_path / "home")
@@ -95,16 +106,16 @@ def test_worker_heartbeats_while_idle_and_clears_on_graceful_stop(tmp_path):
     thread.start()
     try:
         for _ in range(100):
-            if web.worker_ready():
+            if _supervisor_ready(web):
                 break
             time.sleep(0.02)
-        assert web.worker_ready()
-        assert web.worker_activity() == "idle"
+        assert _supervisor_ready(web)
+        assert _supervisor_activity(web) == "idle"
     finally:
         stop.set()
         thread.join(timeout=3)
     assert not thread.is_alive()
-    assert not web.worker_ready()
+    assert not _supervisor_ready(web)
 
 
 def test_worker_heartbeats_during_blocking_engine_command(tmp_path, monkeypatch):
@@ -141,14 +152,14 @@ def test_worker_heartbeats_during_blocking_engine_command(tmp_path, monkeypatch)
     try:
         assert entered.wait(timeout=10)
         assert heartbeat_seen.wait(timeout=10)
-        assert web.worker_ready()
-        assert web.worker_activity() == "busy"
+        assert _supervisor_ready(web)
+        assert _supervisor_activity(web) == "busy"
     finally:
         stop.set()
         release.set()
         thread.join(timeout=10)
     assert not thread.is_alive()
-    assert not web.worker_ready()
+    assert not _supervisor_ready(web)
 
 
 def test_revoked_membership_fails_closed_before_execution(tmp_path):
@@ -194,7 +205,8 @@ def test_replaced_profile_rejects_queued_developer_command(tmp_path):
     user = web.create_user("dev", "longer-password", "developer")
     web.set_memberships(user["id"], ["alpha"])
     queued = web.enqueue(user["id"], "alpha", "start", "42", "one-request")
-    replacement = profiles.create("alpha", overwrite=True)
+    profiles.delete("alpha")  # a different project reuses the name
+    replacement = profiles.create("alpha")
     replacement.created_at = "2026-02-01T00:00:00+00:00"
     profiles.save(replacement)
     calls = []
@@ -230,7 +242,8 @@ def test_admin_command_does_not_follow_recycled_name(tmp_path):
     web = WebStore(profiles.home / "web.db")
     admin = web.authenticate("admin", "admin")
     queued = web.enqueue(admin["id"], "alpha", "start", "42", "replace-test")
-    profiles.create("alpha", overwrite=True)
+    profiles.delete("alpha")  # a different project reuses the name
+    profiles.create("alpha")
     calls = []
     worker = CommandWorker(profiles, web, runner=lambda argv, env: calls.append(argv) or 0)
     assert worker.run_pending() == 1
@@ -566,7 +579,7 @@ def test_automatic_polling_uses_loop_wait_after_completion(
     CommandWorker(profiles, web, runner=runner).run_forever(interval=1, stop=stop)
     waits = [later - earlier - 7 for earlier, later in zip(starts, starts[1:], strict=False)]
     assert waits == expected
-    assert not web.worker_ready()
+    assert not _supervisor_ready(web)
 
 
 @pytest.mark.parametrize("source", [
@@ -663,7 +676,7 @@ def test_project_polling_is_independent_and_quiet_hours_keep_queue_available(
         assert alpha[1] - alpha[0] == pytest.approx(20, abs=0.11)
         assert alpha[2] - alpha[1] == pytest.approx(40, abs=0.11)
     assert web.operation(queued["id"])["status"] == "succeeded"
-    assert not web.worker_ready()
+    assert not _supervisor_ready(web)
 
 
 @pytest.mark.parametrize("sample", [0, 3])

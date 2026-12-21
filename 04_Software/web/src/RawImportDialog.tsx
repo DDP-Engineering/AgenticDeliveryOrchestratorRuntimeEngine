@@ -1,4 +1,4 @@
-import { completedConfiguration } from "./configurationTasks";
+import { postProjectRoute } from "./projectRoutes";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, describeError } from "./errors";
 import type { Locale } from "./i18n";
@@ -78,18 +78,9 @@ export function RawImportDialog({ locale, csrf, onClose, onImported, registerGua
   }, [registerGuard]);
 
   async function call(path: "import" | "import-preview" | "import-environment" | "import/bundle-environment" | "import/bundle" | "import/bundle-preview", body: unknown, signal?: AbortSignal) {
-    let response: Response;
-    try {
-      response = await fetch("/api/v1/projects/" + path, { method: "POST", credentials: "same-origin", cache: "no-store", signal,
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify(body) });
-    } catch { throw new ApiError("network_error"); }
-    response = await completedConfiguration(response, signal);
-    const value = await response.json().catch(() => { throw new ApiError("unexpected_response"); });
-    if (!response.ok) {
-      if (typeof value?.detail?.code !== "string") throw new ApiError("unexpected_response");
-      throw new ImportError(value.detail.code, findingsValid(value.detail.issues) ? value.detail.issues : []);
-    }
-    return value;
+    // Untrusted JSON: each caller checks every field it reads before use.
+    return postProjectRoute<any>(path, body, csrf,
+      (code, issues) => new ImportError(code, findingsValid(issues) ? issues : []), signal);
   }
 
   const reject = (cause: unknown) => setFailure({

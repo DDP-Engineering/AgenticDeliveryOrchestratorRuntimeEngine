@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-import math
 from pathlib import Path
 import re
 import tempfile
@@ -212,17 +211,6 @@ def _positive_int(value: str) -> str | None:
             return "must be a positive whole number"
     except ValueError:
         return "must be a whole number"
-    return None
-
-
-def _nonnegative_number(value: str) -> str | None:
-    """A finite nonnegative number; zero explicitly disables the cost cap."""
-    try:
-        number = float(value)
-        if not math.isfinite(number) or number < 0:
-            return "must be a finite nonnegative number (0 disables the cost cap)"
-    except ValueError:
-        return "must be a number"
     return None
 
 
@@ -722,7 +710,7 @@ def run_wizard(
             "config_path": str(store.config_path(name)), "store_root": store_root,
         })
 
-    _report_aegis(out, runner, repo_path, key, config.workflow.aegis_python, config.workflow.mode)
+    _report_aegis(out, runner, repo_path, key, config.workflow.mode)
 
     config_path = store.config_path(name)
     config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -761,7 +749,6 @@ def _report_aegis(
     runner: CommandRunner,
     repo_path: str,
     os_key: str,
-    aegis_python: str,
     workflow_mode: str = "auto",
 ) -> None:
     """
@@ -769,18 +756,19 @@ def _report_aegis(
     An absent payload is direct-workflow information. Present but
                 unusable AEGIS prints CHECK with its diagnostic and supported
                 contract, without preventing a valid profile from being saved.
-                The report never installs a payload or changes web readiness.
+                The report never installs a payload or changes web readiness,
+                and it reads `.agentic/aegis.py` without running it
+                (REQ-SEC-3a92db66).
     out: Output sink.
-    runner: Command runner for the probe.
+    runner: Command runner for the host Git push probe.
     repo_path: Local clone to probe.
     os_key: Host OS key (selects guidance wording).
-    aegis_python: Interpreter from the validated candidate configuration.
     workflow_mode: Validated new-job default; Direct skips the AEGIS probe.
     """
     if workflow_mode == "direct":
         out("  [INFO] Direct selected: AEGIS is not probed or invoked")
     else:
-        status = doctor.detect_aegis(repo_path, runner, aegis_python=aegis_python)
+        status = doctor.detect_aegis(repo_path)
         if not status.wrapper_present:
             out(f"  [INFO] {status.detail}")
         else:
@@ -848,9 +836,10 @@ def _report_environment(
 def _assemble_sections(**a: object) -> list[tuple[str, dict[str, object]]]:
     """
     Build the ordered, MINIMAL config sections from answers.
-    Writes the fields validation requires plus any that differ from
-                the dataclass defaults; true defaults are omitted so the file
-                stays small (decision D4).
+    Writes the fields validation requires, the recovery and budget
+                tables in full, and any other field that differs from its
+                dataclass default; the remaining defaults are omitted so the
+                file stays small (decision D4).
     a: Collected answers (see run_wizard).
     Returns: Ordered (table-header, key->value) pairs.
     """
@@ -900,10 +889,7 @@ def _assemble_sections(**a: object) -> list[tuple[str, dict[str, object]]]:
         "retry_backoff_seconds": a["retry_backoff_seconds"],
     }))
 
-    if a["budgets_choice"] == "custom" or a["budgets"] != _RECOMMENDED_BUDGETS:
-        sections.append(("budgets", dict(a["budgets"])))  # type: ignore[arg-type]
-    else:
-        sections.append(("budgets", dict(_RECOMMENDED_BUDGETS)))
+    sections.append(("budgets", dict(a["budgets"])))  # type: ignore[arg-type]
 
     if a["ready_label"] != "agent-ready":
         sections.append(("labels.lifecycle", {"ready": a["ready_label"]}))

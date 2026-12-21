@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from adore import __version__ as RELEASE_VERSION
 from adore.release_notes import ReleaseNotesError, parse_release_notes
 from adore.web.app import create_app
@@ -43,3 +45,26 @@ def test_about_returns_release_notes_with_every_locale(tmp_path) -> None:
     assert entries
     assert all(set(entry["topic"]) == set(LOCALES) == set(entry["text"]) for entry in entries)
     assert {entry["category"] for entry in entries} <= {"new", "improved", "fixed"}
+
+
+def test_romanian_text_calls_a_job_lucrare() -> None:
+    """Romanian help and release notes use one term, lucrare, like the Jobs menu (Lucrări)."""
+    import re
+    import tomllib
+
+    word = re.compile(r"(?i)\bjob(?:ul|uri|urile|urilor|ului|-uri|-urilor)?\b")
+    # Routes, anchors and code spans keep their English spelling.
+    technical = re.compile(r"`[^`]*`|\{#[^}]*\}|\]\([^)]*\)|/jobs\b")
+    root = Path(__file__).resolve().parents[1]
+    found = []
+    for page in sorted((root / "web/src/help/content/ro").glob("*.md")):
+        for number, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):
+            if word.search(technical.sub("", line)):
+                found.append(f"{page.name}:{number}")
+    notes = tomllib.loads((root / "adore/release_notes.toml").read_text(encoding="utf-8"))
+    for release in notes["release"]:
+        for entry in release.get("entry", []):
+            for field in ("topic", "text"):
+                if word.search(entry[field]["ro"]):
+                    found.append(f"{release['version']}: {entry[field]['ro']}")
+    assert found == []

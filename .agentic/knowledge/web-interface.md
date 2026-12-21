@@ -358,7 +358,13 @@ See project-images.md, test_web_executor_recipes.py and portable.spec.ts.
   snake_case code; store sentences map to fixed codes, unknown text becomes
   `request_rejected`, validation is 422 `invalid_request`, and unknown
   `/api/...` paths return 404 `not_found`. `web/src/errors.ts` holds an
-  EN/FR/DE/RO sentence for every code `app.py` can emit.
+  EN/FR/DE/RO sentence for every code `app.py` can emit. Validation failures on
+  setup, transfer, import (including `import/bundle*`) and `/identity` routes
+  add field-level `issues`. A profile write failure in rename, archive or
+  restore is 503 `project_save_failed` (`_save_profile`). Every client request
+  path, including `postProjectRoute` in `web/src/projectRoutes.ts` used by the
+  enrollment wizard and raw import, raises `SESSION_ENDED` on
+  `authentication_required`; App confirms with `/me` and shows sign-in.
 - Config reads omit
   credential-looking fields; journal views use a role-aware field allowlist.
   The same name rule (`_is_secret_key` in `adore/cli.py`) also refuses web edits
@@ -367,7 +373,10 @@ See project-images.md, test_web_executor_recipes.py and portable.spec.ts.
 - Web config edits use a SHA-256 revision and the same per-directory process
   lock as CLI `config set`; direct host file changes do not use that lock.
   Staged, applied and direct edits write bytes and keep the
-  file's CR LF or LF line endings (`REQ-PLAT-722173c8`).
+  file's CR LF or LF line endings (`REQ-PLAT-722173c8`). Staged and direct
+  edits share `_checked_candidate_text`: the same type, embedded-secret and
+  size checks. A scalar edit must change only its key once parsed; a spelling
+  the line editor cannot handle is refused as `invalid_config`.
 - The administrator UI edits multiple settings and uses one dirty-aware Save. Important effects receive a no-write canonical preview and native modal; cancellation retains inputs without a new stored draft. Confirmed preparation/apply binds exact hashes and plans. Ordinary changes save directly. Drafts survive errors and stale revisions. Navigation and browser reload guard abandonment. Apply retains atomic idle/lock/pause authority and interrupted-apply reconciliation.
 - Explicit administrator readiness checks use bounded doctor probes from the
   API host and persist typed revision/time-bound evidence. Required `workflow` information
@@ -423,7 +432,10 @@ See project-images.md, test_web_executor_recipes.py and portable.spec.ts.
   409 `chatgpt_credential_unreadable`, 502 `chatgpt_not_eligible`, 502
   `chatgpt_access_denied`, 502 `chatgpt_code_rejected`, 502
   `chatgpt_sign_in_refused`, 503 `chatgpt_sign_in_unavailable`, 503
-  `chatgpt_helper_failed`. Audit actions are `chatgpt-sign-in-started`,
+  `chatgpt_helper_failed`. A `chatgpt_helper_failed` that comes from managed Pi
+  carries `message`, the closed English reason from `chatgpt.HELPER_REASONS`
+  keyed by `PiInstallationError.reason` (never its path-bearing text); the UI
+  shows it after the localized sentence. Audit actions are `chatgpt-sign-in-started`,
   `chatgpt-sign-in-completed`, `chatgpt-sign-in-failed`,
   `chatgpt-sign-in-cancelled` and `chatgpt-disconnected`; `WebStore._safe_detail`
   keeps a `chatgpt-sign-in-failed` detail only when it matches
@@ -480,7 +492,9 @@ See project-images.md, test_web_executor_recipes.py and portable.spec.ts.
   decisive. Scope changes discard ticket drafts and superseded command results.
 - Projects show display labels, independent pickup and explicit revision/time-bound
   verification, counts/activity and scoped actions. Summary includes the same
-  evidence; Jobs and Statistics are hub tabs; Settings stays read-only for Dev, Access is
+  evidence, and a failed verification adds a "Failed checks" row naming each
+  false check; when `executor_sign_in` failed, administrators get a button that
+  opens Settings at the ChatGPT sign-in panel (`openChatGptSignIn`); Jobs and Statistics are hub tabs; Settings stays read-only for Dev, Access is
   Admin-only, and History selects terminal jobs. Legacy configuration, executor
   and prices routes open Settings. Every save stamps a run's created_at and
   updated_at; a project summary over a run whose updated_at is empty or corrupt
@@ -955,8 +969,11 @@ also shown beside the ChatGPT sign-in when `searchKeyNeeded`. `_probe_setup`
 adds `_internet_checks`: `egress_proxy` (container + internet off: `image
 inspect` of the proxy image) and `web_search_key`; `readinessChecksShape`
 accepts them as optional booleans and `ReadinessEvidence` labels them in four
-locales. Requirements: `REQ-UX-e340fc1e`, `REQ-FUNC-aaa37a72`,
-`REQ-SEC-b6a4a434`.
+locales. In enrollment, a failed `executor_cli` for ADORE's default executor
+image or a failed `egress_proxy`, whose image the server's image list lacks, is
+shown as "Prepared when the project is created" without a correction button,
+because setup-environment builds both images before creation. Requirements:
+`REQ-UX-e340fc1e`, `REQ-FUNC-aaa37a72`, `REQ-SEC-b6a4a434`.
 
 ## Explicit AI connection test
 

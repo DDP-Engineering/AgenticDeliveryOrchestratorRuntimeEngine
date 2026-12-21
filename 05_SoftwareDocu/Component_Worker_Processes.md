@@ -65,7 +65,9 @@ unknown process evidence retains ownership even after a stop request.
 `stop_trees(children, grace=2, timeout=5)`. Stop requests all children before
 waiting under shared deadlines; every scope receives kill/wait/close attempts
 even if another scope fails, then a typed error reports unconfirmed cleanup; scope drain failure is explicit and retains
-records. Windows Job verification is bounded at five seconds per scope.
+records. Closing a scope whose exit is confirmed ignores the closed control pipe, so a stop
+request that raced the exit is not reported as unconfirmed shutdown. Windows Job verification
+is bounded at five seconds per scope.
 
 ## 9. Validation And Tests
 

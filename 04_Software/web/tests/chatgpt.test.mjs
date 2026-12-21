@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatgptCopy, deviceOf, readChatGptStart, readChatGptView } from "../src/chatgptCopy.ts";
+import { chatgptCopy, codeExpiry, deviceOf, readChatGptStart, readChatGptView } from "../src/chatgptCopy.ts";
 import { enrollmentCopy } from "../src/enrollmentCopy.ts";
 import { errorMessages } from "../src/errors.ts";
 
@@ -67,4 +67,17 @@ test("enrollment names six steps and the sign-in correction in every locale", ()
     assert.match(enrollmentCopy[locale].keyLater, /\{variable\}/, locale);
     assert.match(chatgptCopy[locale].codeExpires, /\{minutes\}/, locale);
   }
+});
+
+test("the device code expiry uses the singular in its last minute", () => {
+  assert.equal(codeExpiry("en", 1), "The code is valid for 1 more minute.");
+  assert.equal(codeExpiry("en", 14), "The code is valid for 14 more minutes.");
+  for (const locale of ["en", "fr", "de", "ro"]) {
+    assert.ok(!codeExpiry(locale, 1).includes("{minutes}"));
+    assert.notEqual(codeExpiry(locale, 1), codeExpiry(locale, 2).replace("2", "1"), locale);
+  }
+});
+
+test("the device page field has its own accessible name", () => {
+  for (const copy of Object.values(chatgptCopy)) assert.notEqual(copy.pageField, copy.copyPage);
 });

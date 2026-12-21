@@ -183,6 +183,8 @@ test("enrollment reads a repository URL, derives the ID and clones at creation",
   await expect(defaults.getByRole("textbox")).toHaveCount(0);
   // Creating the ADORE labels in the repository is on by default.
   await expect(page.getByRole("checkbox", { name: /Create the ADORE labels in the repository/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Create the ADORE labels in the repository/ }))
+    .toHaveAccessibleDescription(/writes to the remote repository.*Settings → Repository/);
   await page.getByRole("button", { name: "Create project with pickup stopped", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Enrollment complete", exact: true })).toBeFocused();
   const labels = page.getByRole("region", { name: "Labels in the repository" });
@@ -392,12 +394,14 @@ test("native enrollment reports the Node failure under Pi on the server", async 
     status: "failed", workflow: "not-inspected", auth_bound: false, draft_revision: preview.revision,
     revision: preview.config_revision, evidence_token: "e".repeat(64),
     checked_at: "2026-01-01T00:00:00Z", required_checks: Object.keys(checks), checks,
-    local_probe: { ready: false, reason: "node-incompatible", exit_code: 0 },
+    local_probe: { ready: false, reason: "node-incompatible", exit_code: 0, node_version: "v24.18.0" },
   } }));
   await page.getByRole("button", { name: "Recheck environment", exact: true }).click();
   const piCheck = page.getByRole("listitem").filter({ has: page.getByText("Pi on the server", { exact: true }) });
   await expect(piCheck).toContainText("Failed");
   await expect(piCheck).toContainText("Managed Pi requires Node 22.23.4 or later in the 22.x line.");
+  await expect(piCheck).toContainText("Found Node v24.18.0.");
+  await expect(piCheck).not.toContainText("exit code");
   await expect(page.getByText(/disposable executor container|Coding agent in image|Use a local image/)).toHaveCount(0);
 });
 
@@ -664,7 +668,6 @@ test("subscription enrollment needs no API key and automatically selects the det
   await enter(page); await repository(page, "subscription-wsl");
   await page.getByRole("button", {name:"Continue",exact:true}).click();
   await page.getByLabel(/^Provider/).selectOption("chatgpt");
-  await expect(page.getByText(enrollmentFlowCopy.en.subscription,{exact:true})).not.toBeVisible();
   await expect(page.getByLabel(/Model authentication/)).toHaveCount(0);
   await expect(page.locator("#enrollment-credential-note")).toHaveCount(0);
   await page.getByLabel(/^Model \*/).fill("gpt-6.1-sol");
@@ -673,7 +676,6 @@ test("subscription enrollment needs no API key and automatically selects the det
   await expect(page.getByLabel("Container runtime",{exact:true})).toHaveValue(runtime);
   await page.getByRole("button",{name:"Continue",exact:true}).click();
   await page.getByRole("button",{name:"Continue",exact:true}).click();
-  await expect(page.getByText(enrollmentFlowCopy.en.verify,{exact:true})).not.toBeVisible();
   await expect(page.getByText(enrollmentCopy.en.effects,{exact:true})).not.toBeVisible();
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -692,8 +694,7 @@ test("clean enrollment validates once on entry and keeps a single manual recheck
   const summary=await credentials.locator("summary").boundingBox();
   const label=await credentials.locator("label").boundingBox();
   expect(label!.y - (summary!.y + summary!.height)).toBeGreaterThanOrEqual(14);
-  for (const text of [enrollmentFlowCopy.en.subscription, enrollmentFlowCopy.en.environment, enrollmentCopy.en.credentials])
-    await expect(page.getByText(text,{exact:true})).not.toBeVisible();
+  await expect(page.getByText(enrollmentCopy.en.credentials,{exact:true})).not.toBeVisible();
   await page.screenshot({path:info.outputPath("clean-agent-and-model.png"),fullPage:true});
   await page.getByRole("button",{name:"Continue",exact:true}).click();
   for (const text of [enrollmentCopy.en.rules, enrollmentCopy.en.limits])
@@ -707,7 +708,6 @@ test("clean enrollment validates once on entry and keeps a single manual recheck
   await validate(page);
   expect(previews).toBe(1); expect(checks).toBe(1);
   await expect(page.locator(".verify-action button")).toHaveCount(1);
-  await expect(page.getByText(enrollmentFlowCopy.en.details,{exact:true})).toHaveCount(0);
   await page.getByRole("button",{name:"Recheck environment",exact:true}).click();
   await validate(page); expect(previews).toBe(2); expect(checks).toBe(2);
   await page.getByRole("button",{name:"Continue",exact:true}).click();
@@ -823,4 +823,50 @@ test("a failed sign-in check corrects in AI access with the sign-in panel focuse
     await git.getByRole("button", { name: "Correct this step", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Repository and identity", exact: true })).toBeVisible();
   } finally { await chatgptFixture(page, 4); }
+});
+
+test("an ended session during enrollment returns to the sign-in form", async ({ page }) => {
+  await enter(page);
+  await page.getByLabel("Repository URL", { exact: false }).fill("https://gitlab.example/group/project.git");
+  // Only the wizard's own request learns the session ended; App confirms it with /me.
+  const ended = { status: 401, json: { detail: { code: "authentication_required" } } };
+  await page.route("**/api/v1/projects/repository-source", route => route.fulfill(ended));
+  await page.route("**/api/v1/me", route => route.fulfill(ended));
+  await page.getByRole("button", { name: "Read repository", exact: true }).click();
+  await expect(page.getByLabel("Username", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+});
+
+test("a missing ADORE-managed image is reported as prepared at creation, not as a failed check", async ({ page }) => {
+  await page.route("**/api/v1/executor-images?*", route => route.fulfill({ json: {
+    runtime: new URL(route.request().url()).searchParams.get("runtime"), available: true, images: ["other:1"] } }));
+  await enter(page);
+  const previewResponse = page.waitForResponse(response => response.url().endsWith("/setup-preview"));
+  await verification(page, "e2e-managed-image");
+  await validate(page);
+  const preview = await (await configurationResponse(await previewResponse, page.request)).json();
+  const checks = { git: true, forge_cli: true, forge_auth: true, container_runtime: true, executor_cli: false,
+    egress_proxy: true };
+  await page.route("**/setup-check", route => route.fulfill({ json: {
+    status: "failed", workflow: "not-inspected", auth_bound: false, draft_revision: preview.revision,
+    revision: preview.config_revision, evidence_token: "e".repeat(64),
+    checked_at: "2026-01-01T00:00:00Z", required_checks: Object.keys(checks), checks,
+  } }));
+  await page.getByRole("button", { name: "Recheck environment", exact: true }).click();
+  const imageCheck = page.getByRole("listitem").filter({ has: page.getByText("Coding agent in image", { exact: true }) });
+  await expect(imageCheck).toContainText("Prepared when the project is created");
+  await expect(imageCheck).not.toContainText("Failed");
+  await expect(imageCheck.getByRole("button")).toHaveCount(0);
+  await expect(page.locator(".verify-action [role=status]")).not.toContainText("Failed");
+  // The network proxy image is built at creation too.
+  await page.unroute("**/setup-check");
+  await page.route("**/setup-check", route => route.fulfill({ json: {
+    status: "failed", workflow: "not-inspected", auth_bound: false, draft_revision: preview.revision,
+    revision: preview.config_revision, evidence_token: "e".repeat(64), checked_at: "2026-01-01T00:00:00Z",
+    required_checks: Object.keys(checks), checks: { ...checks, executor_cli: true, egress_proxy: false },
+  } }));
+  await page.getByRole("button", { name: "Recheck environment", exact: true }).click();
+  const proxyCheck = page.getByRole("listitem").filter({ has: page.getByText("Network proxy image", { exact: true }) });
+  await expect(proxyCheck).toContainText("Prepared when the project is created");
+  await expect(page.getByText(/Dockerfile/)).toHaveCount(0);
 });

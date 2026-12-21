@@ -214,7 +214,7 @@ See [Project executor images](Project_Executor_Images.md).
 | --- | --- | --- |
 | `allowlist` | Extra hosts an internet-off run may reach besides the model provider: exact names or `*.` wildcards. Refused for a local project unless empty. | `[]` |
 | `no_proxy` | Hosts proxy-aware tools reach without the proxy. | `["localhost", "127.0.0.1", "::1"]` |
-| `proxy_image` | Squid image of the proxy, built from `docker/Dockerfile.egress-proxy`; never pulled. | `adore-egress-proxy:1.0.0` |
+| `proxy_image` | Squid image of the proxy, built by ADORE when a project is created or imported (from `docker/Dockerfile.egress-proxy`, packaged in `adore/container_assets/`); never pulled. | `adore-egress-proxy:1.0.0` |
 | `proxy_port` | Proxy port. | `3128` |
 | `network_prefix` | Prefix of each run's internal network. | `adore-egress` |
 

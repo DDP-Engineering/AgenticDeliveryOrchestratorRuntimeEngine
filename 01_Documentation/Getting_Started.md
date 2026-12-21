@@ -103,19 +103,21 @@ draft = true
 ## Verify the Environment and Optional AEGIS
 
 When using AEGIS or automatic detection and the target clone contains
-`.agentic/aegis.py`, check it with:
+`.agentic/aegis.py`, `adore init` reads that file without running it: its
+literal `VERSION` must be AEGIS 0.16.0 or newer within major 0, the range the
+client declares, and its `SCHEMA` must be `1`. A present malformed or
+incompatible payload is reported as CHECK and refused in those modes. If you
+trust the repository, you can also run the companion yourself:
 
 ```text
 python .agentic/aegis.py --version
 python .agentic/aegis.py status --all --json
 ```
 
-The version must be AEGIS 0.16.0 or newer within major 0, the range the client
-declares, and JSON schema must be `1`. A present malformed or incompatible payload is refused in those
-modes. Explicit Direct bypasses the payload and does not require this check.
+Explicit Direct bypasses the payload and does not require this check.
 Without that file, `adore init` and doctor report the information:
-"No AEGIS found: tickets run in the direct workflow". No AEGIS probe is run
-for absence, and ADORE does not install the payload for you.
+"No AEGIS found: tickets run in the direct workflow". ADORE does not install
+the payload for you.
 
 Build the executor image and verify the configured container runtime. For
 rootless Podman, the typical setting is:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-import json
 from pathlib import Path
 
 from adore import doctor
@@ -175,28 +174,6 @@ def test_detect_executor_reports_missing_node_without_global_pi(tmp_path, monkey
     assert "Node" in status.detail and not runner.calls
 
 
-def test_detect_all_aggregate(tmp_path, monkeypatch) -> None:
-    """detect_all runs one probe of each and returns a full report."""
-    from adore import pi_installation as managed
-
-    from tests.test_pi_installation import fake_node, write_fake_packages
-
-    node = fake_node(tmp_path, monkeypatch)
-    pi = managed.ManagedPi(node, managed.adore_home() / "tools/pi" / managed.PI_VERSION)
-    write_fake_packages(pi)
-    runner = FakeRunner({
-        "git --version": _ok("git version 2.43.0"),
-        "glab --version": _ok("glab 1.105.0"),
-        "glab auth status": _ok("Logged in"),
-        f"{node} --version": _ok("v22.23.4"),
-        f"{node} {pi.cli} --version": _ok(managed.PI_VERSION),
-    })
-    report = doctor.detect_all("gitlab", runner)
-    assert report.git.present and report.platform_cli.present
-    assert report.auth.authenticated and report.executor.present
-    assert report.os_key in ("windows", "linux", "macos", "other")
-
-
 def test_detect_push_access_reports_a_reachable_remote(tmp_path: Path) -> None:
     """
     `git ls-remote` proves the HOST credentials ADORE pushes with,
@@ -299,218 +276,106 @@ def test_guidance_covers_tea_install_and_auth() -> None:
     assert "tea login add" in token and "[platform] login" in token
 
 
-def _aegis_repo(tmp_path: Path) -> Path:
+def _aegis_repo(tmp_path: Path, source: str = 'VERSION = "0.16.2"\nSCHEMA = 1\n') -> Path:
     """
-    A directory carrying the AEGIS Python companion CLI.
+    A directory carrying an AEGIS companion with the given source.
     tmp_path: pytest tmp dir.
+    source: Text written to `.agentic/aegis.py`.
     Returns: The repository root.
     """
     root = tmp_path / "target-repo"
     wrapper = root / ".agentic" / "aegis.py"
     wrapper.parent.mkdir(parents=True, exist_ok=True)
-    wrapper.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+    wrapper.write_text(source, encoding="utf-8")
     return root
 
 
-@pytest.mark.parametrize("interpreter", ["python", "python3"])
-def test_aegis_probe_accepts_a_valid_016_schema_1_payload(
-    tmp_path: Path, interpreter: str,
-) -> None:
-    """Version 0.16.x plus schema-1 status proves target readiness."""
-    root = _aegis_repo(tmp_path)
-    runner = FakeRunner({
-        f"{interpreter} .agentic/aegis.py --version": CommandResult(
-            exit_code=0, stdout="aegis 0.16.2\n",
-        ),
-        f"{interpreter} .agentic/aegis.py status --all --json": CommandResult(
-            exit_code=0,
-            stdout=json.dumps({
-                "schema": 1, "command": "status", "tasks": [],
-                "hidden_done": 0, "unreadable": [],
-            }),
-        ),
-    })
-
-    seen_cwds: list[str] = []
-
-    def probe(argv, **kwargs):
-        """Record the command working directory without executing a CLI."""
-        seen_cwds.append(kwargs["cwd"])
-        return runner(argv, **kwargs)
-
-    status = doctor.detect_aegis(root, probe, aegis_python=interpreter)
-
+def test_aegis_probe_accepts_a_valid_016_schema_1_payload(tmp_path: Path) -> None:
+    """Literal VERSION 0.16.x and SCHEMA 1 prove a usable payload, read as text only."""
+    root = _aegis_repo(tmp_path, 'import sys\nVERSION = "0.16.2"\nSCHEMA = 1\nsys.exit(9)\n')
+    status = doctor.detect_aegis(root)
     assert status.ok
     assert status.wrapper_present and status.config_valid
     assert status.schema_version == 1 and status.version == "aegis 0.16.2"
-    assert runner.calls == [
-        [interpreter, ".agentic/aegis.py", "--version"],
-        [interpreter, ".agentic/aegis.py", "status", "--all", "--json"],
-    ]
-    assert seen_cwds == [str(root), str(root)]
+    assert status.detail == ""
 
 
-@pytest.mark.parametrize("interpreter", ["python", "python3"])
-def test_aegis_probe_names_unavailable_interpreter(tmp_path: Path, interpreter: str) -> None:
-    """Exit 127 names the selected executable and skips the status probe."""
-    root = _aegis_repo(tmp_path)
-    runner = FakeRunner({})
-    status = doctor.detect_aegis(root, runner, aegis_python=interpreter)
-    assert not status.ok and status.wrapper_present and not status.config_valid
-    assert status.detail == f"{interpreter} is not available to run the AEGIS companion CLI"
-    assert runner.calls == [[interpreter, ".agentic/aegis.py", "--version"]]
-
-
-@pytest.mark.parametrize(("version", "stderr", "detail"), [
-    ("aegis 0.15.9", "", "aegis 0.15.9"),
-    ("aegis 1.0.0", "", "aegis 1.0.0"),
-    ("aegis 0.15.9", " error ", "error"),
-    ("aegis 1.0.0", "x" * 401, "x" * 400),
-    ("", "", "AEGIS returned no version"),
-])
-def test_aegis_probe_preserves_version_diagnostic(
-    tmp_path: Path, version: str, stderr: str, detail: str,
+def test_aegis_probe_never_executes_the_target_payload(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Unsupported/empty versions retain bounded diagnostics and skip status."""
-    root = _aegis_repo(tmp_path)
-    runner = FakeRunner({
-        "python3 .agentic/aegis.py --version": CommandResult(
-            exit_code=0, stdout=version, stderr=stderr,
-        ),
-    })
-    status = doctor.detect_aegis(root, runner, aegis_python="python3")
-    assert not status.ok and status.detail == detail and status.version == version
-    assert runner.calls == [["python3", ".agentic/aegis.py", "--version"]]
+    """REQ-SEC-3a92db66: enrollment identifies AEGIS without running repository code."""
+    marker = tmp_path / "executed"
+    root = _aegis_repo(
+        tmp_path,
+        f'open({str(marker)!r}, "w").close()\nVERSION = "0.16.2"\nSCHEMA = 1\n',
+    )
+
+    def refuse(*args, **kwargs):
+        """Any process start during workflow detection is a violation."""
+        raise AssertionError(f"workflow detection started a process: {args!r}")
+
+    import subprocess
+    monkeypatch.setattr(subprocess, "Popen", refuse)
+    monkeypatch.setattr(subprocess, "run", refuse)
+    before = {path: path.read_bytes() for path in root.rglob("*") if path.is_file()}
+    assert doctor.detect_aegis(root).ok
+    assert not marker.exists()
+    assert {path: path.read_bytes() for path in root.rglob("*") if path.is_file()} == before
 
 
-@pytest.mark.parametrize(("stdout", "stderr", "detail"), [
-    (" not JSON ", "", "not JSON"),
-    ("not JSON", " error ", "error"),
-    ("x" * 401, "", "x" * 400),
-    ("not JSON", "x" * 401, "x" * 400),
-    ("", "", "the AEGIS companion CLI produced no JSON"),
+@pytest.mark.parametrize(("source", "detail"), [
+    ('VERSION = "0.15.9"\nSCHEMA = 1\n', "requires at least"),
+    ('VERSION = "1.0.0"\nSCHEMA = 1\n', "is unsupported"),
+    ('VERSION = "0.16.2"\nSCHEMA = 2\n', "SCHEMA = 1"),
+    ('VERSION = "0.16.2"\n', "SCHEMA = 1"),
+    ('SCHEMA = 1\n', "one literal VERSION"),
+    ('VERSION = ".".join(["0", "16", "2"])\nSCHEMA = 1\n', "one literal VERSION"),
+    ("def broken(:\n", "invalid Python syntax"),
 ])
-def test_aegis_probe_preserves_malformed_status_diagnostic(
-    tmp_path: Path, stdout: str, stderr: str, detail: str,
+def test_aegis_probe_reports_unsupported_payload_metadata(
+    tmp_path: Path, source: str, detail: str,
 ) -> None:
-    """Malformed exit-zero JSON remains not-ready with bounded evidence."""
-    root = _aegis_repo(tmp_path)
-    runner = FakeRunner({
-        "python3 .agentic/aegis.py --version": _ok("aegis 0.16.2"),
-        "python3 .agentic/aegis.py status --all --json": CommandResult(
-            exit_code=0, stdout=stdout, stderr=stderr,
-        ),
-    })
-    status = doctor.detect_aegis(root, runner, aegis_python="python3")
-    assert not status.ok and status.detail == detail
-    assert status.wrapper_present and not status.config_valid
-    assert runner.calls == [
-        ["python3", ".agentic/aegis.py", "--version"],
-        ["python3", ".agentic/aegis.py", "status", "--all", "--json"],
-    ]
+    """Unsupported or unreadable metadata is a CHECK with the client's diagnostic."""
+    status = doctor.detect_aegis(_aegis_repo(tmp_path, source))
+    assert status.wrapper_present and not status.config_valid and not status.ok
+    assert detail in status.detail and len(status.detail) <= 400
 
 
 def test_aegis_probe_reports_a_missing_payload(tmp_path: Path) -> None:
-    """
-    No companion CLI means no AEGIS payload; no command runs.
-             command it knows will fail.
-    """
-    runner = FakeRunner({})
-    status = doctor.detect_aegis(tmp_path / "bare", runner)
+    """No companion CLI means no AEGIS payload: direct-workflow information."""
+    status = doctor.detect_aegis(tmp_path / "bare")
     assert not status.ok and not status.wrapper_present
     assert status.detail == "No AEGIS found: tickets run in the direct workflow"
-    assert runner.calls == []
 
 
-@pytest.mark.parametrize("entry", ["directory", "dangling-link"])
-def test_present_unusable_payload_is_not_announced_as_direct(tmp_path: Path, entry: str,
-                                                           request) -> None:
-    """An unusable payload entry is not permission to bypass AEGIS probes."""
+@pytest.mark.parametrize(("entry", "detail"), [
+    ("directory", "regular file"),
+    ("dangling-link", "regular file"),
+    ("link", "regular file"),
+    ("oversized", "at most 1 MiB"),
+    ("binary", "UTF-8"),
+])
+def test_present_unusable_payload_is_not_announced_as_direct(
+    tmp_path: Path, entry: str, detail: str, request,
+) -> None:
+    """An unusable payload entry is a CHECK, never permission to bypass AEGIS."""
     wrapper = tmp_path / ".agentic" / "aegis.py"
     wrapper.parent.mkdir()
     if entry == "directory":
         wrapper.mkdir()
-    else:
+    elif entry in {"dangling-link", "link"}:
         request.getfixturevalue("symlink_support")
-        wrapper.symlink_to(tmp_path / "missing-payload")
-    runner = FakeRunner({"python .agentic/aegis.py": _fail("unusable payload")})
-    status = doctor.detect_aegis(tmp_path, runner)
+        target = tmp_path / "payload.py"
+        if entry == "link":
+            target.write_text('VERSION = "0.16.2"\nSCHEMA = 1\n', encoding="utf-8")
+        wrapper.symlink_to(target)
+    elif entry == "oversized":
+        wrapper.write_bytes(b'VERSION = "0.16.2"\nSCHEMA = 1\n' + b"#" * (1024 * 1024))
+    else:
+        wrapper.write_bytes(b'VERSION = "0.16.2"\nSCHEMA = 1\n# \xff\n')
+    status = doctor.detect_aegis(tmp_path)
     assert status.wrapper_present and not status.ok
-    assert status.detail == "unusable payload"
-    assert runner.calls == [["python", ".agentic/aegis.py", "--version"]]
-
-
-def test_aegis_probe_fails_closed_on_a_blocked_or_unparseable_answer(
-    tmp_path: Path,
-) -> None:
-    """
-    A nonconforming status and non-JSON output both read as
-             not-ready with the detail preserved; neither is mistaken for a
-             healthy repository.
-    """
-    root = _aegis_repo(tmp_path)
-    blocked = doctor.detect_aegis(root, FakeRunner({
-        "python .agentic/aegis.py --version": CommandResult(
-            exit_code=0, stdout="aegis 0.16.0",
-        ),
-        "python .agentic/aegis.py status --all --json": CommandResult(
-            exit_code=1,
-            stdout=json.dumps({
-                "schema": 1, "command": "status", "tasks": [],
-                "unreadable": [{"file": "bad.md"}],
-            }),
-        ),
-    }))
-    assert not blocked.ok and blocked.wrapper_present
-    assert "unreadable" in blocked.detail
-
-    garbage = doctor.detect_aegis(root, FakeRunner({
-        "python .agentic/aegis.py --version": CommandResult(
-            exit_code=0, stdout="aegis 0.16.0",
-        ),
-        "python .agentic/aegis.py status --all --json": CommandResult(
-            exit_code=2,
-            stderr="No AEGIS Python runtime is available.",
-        ),
-    }))
-    assert not garbage.ok
-    assert "No AEGIS Python runtime" in garbage.detail
-
-
-def test_aegis_probe_rejects_wrong_schema_or_version(tmp_path: Path) -> None:
-    """ADORE speaks only AEGIS schema 1."""
-    root = _aegis_repo(tmp_path)
-    status = doctor.detect_aegis(root, FakeRunner({
-        "python .agentic/aegis.py --version": CommandResult(
-            exit_code=0, stdout="aegis 0.16.0",
-        ),
-        "python .agentic/aegis.py status --all --json": CommandResult(
-            exit_code=0,
-            stdout=json.dumps({
-                "schema": 2, "command": "status", "tasks": [],
-                "hidden_done": 0, "unreadable": [],
-            }),
-        ),
-    }))
-    assert not status.ok and status.config_valid
-    assert status.schema_version == 2
-    assert "requires schema 1" in status.detail
-
-    # below the floor: AEGIS before 0.16.0 records a quick path
-    too_old = doctor.detect_aegis(root, FakeRunner({
-        "python .agentic/aegis.py --version": CommandResult(
-            exit_code=0, stdout="aegis 0.15.9",
-        ),
-    }))
-    assert not too_old.ok and "0.15.9" in too_old.detail
-
-    # a different major means the companion contract itself changed
-    other_major = doctor.detect_aegis(root, FakeRunner({
-        "python .agentic/aegis.py --version": CommandResult(
-            exit_code=0, stdout="aegis 1.0.0",
-        ),
-    }))
-    assert not other_major.ok and "1.0.0" in other_major.detail
+    assert detail in status.detail
 
 
 def test_aegis_doctor_shares_one_gate_with_the_client() -> None:

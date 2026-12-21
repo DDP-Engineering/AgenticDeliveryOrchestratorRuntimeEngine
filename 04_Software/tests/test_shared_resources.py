@@ -29,6 +29,8 @@ def isolated_server_home(tmp_path, monkeypatch):
 
 def test_shared_git_mutations_wait_but_another_repository_proceeds(tmp_path):
     """Same-clone mutations serialize; independent repositories progress."""
+    for name in ("repo", "other"):
+        (tmp_path / name / ".git").mkdir(parents=True)
     entered, release, second_started, second_entered = (Event() for _ in range(4))
     def runner(argv, **kwargs):
         if "worktree" in argv and "add" in argv:
@@ -169,6 +171,7 @@ def test_concurrent_metrics_updates_publish_atomic_complete_snapshot(tmp_path, m
 def test_two_runs_provision_checkpoint_and_finish_without_resource_overlap(tmp_path):
     """Concurrent same-clone lifecycles preserve peer worktrees and metrics."""
     repo, root = tmp_path / "repo", tmp_path / "work"
+    (repo / ".git").mkdir(parents=True)
     common = repo / ".git"
     branches, dirty = {}, {}
     agent_boundary = Barrier(2)
@@ -570,11 +573,27 @@ def test_delete_api_and_restore_require_safe_project_boundary(tmp_path):
 def test_repository_locks_stay_inside_git_metadata(tmp_path):
     """Normal provisioning does not dirty the clone or prevent clone deletion."""
     repo, root = tmp_path / "repo", tmp_path / "worktrees"
+    (repo / ".git").mkdir(parents=True)
     manager = WorktreeManager(repo, root, lambda *args, **kwargs: CommandResult())
     manager.create("owned", "adore/owned", "HEAD", new_branch=True)
     manager.fetch()
     assert [path.name for path in repo.iterdir()] == [".git"]
     assert len(list((repo / ".git" / "adore-resource-locks").glob("*.lock"))) == 2
+
+
+@pytest.mark.parametrize("exists", [False, True])
+def test_a_repository_lock_needs_a_cloned_repository(tmp_path, exists):
+    """A missing or uncloned path is refused without creating Git metadata in it."""
+    repo = tmp_path / "repo"
+    if exists:
+        repo.mkdir()
+    manager = WorktreeManager(repo, tmp_path / "worktrees",
+                              lambda *args, **kwargs: CommandResult())
+    with pytest.raises(IsolationError, match="not a cloned repository"), \
+            manager.repository_lock():
+        pass
+    assert not (repo / ".git").exists()
+    assert list(repo.iterdir()) == [] if exists else not repo.exists()
 
 
 def test_cancel_one_run_preserves_peer_worktree_and_runtime(tmp_path):
@@ -730,3 +749,17 @@ def test_nested_profile_barrier_survives_profile_directory_deletion(tmp_path):
         with pytest.raises(LockHeldError), StateStore(root).run_lock("finished"):
             pytest.fail("profile removal replaced a still-owned kernel inode")
     assert not root.exists()
+
+
+def test_config_scrub_reads_without_locking_while_git_holds_config_lock(tmp_path):
+    """C14: with nothing to scrub, a held Git config.lock never makes reads busy."""
+    from tests.test_isolation import FakeRunner
+    manager = WorktreeManager(tmp_path / "repo", tmp_path / "work", FakeRunner())
+    config = tmp_path / "repo" / ".git" / "config"
+    config.parent.mkdir(parents=True)
+    config.write_text("[core]\n    worktree = D:/repo\n", encoding="utf-8")
+    lock = config.with_name("config.lock")
+    lock.write_text("external Git owner", encoding="utf-8")
+    before = config.read_bytes()
+    manager.scrub_container_worktree_config()
+    assert lock.read_text() == "external Git owner" and config.read_bytes() == before

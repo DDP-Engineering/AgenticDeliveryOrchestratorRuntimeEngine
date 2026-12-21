@@ -16,7 +16,9 @@ the scheduler-facing record when Task Scheduler, systemd, or a short
 ## Public interface
 
 `process_log_path(store_root)` fixes the location at `<store_root>/adore.log`.
-`ProcessLogger.emit()` prints then appends a UTC timestamped UTF-8 record;
+`ProcessLogger.emit()` appends a UTC timestamped UTF-8 record, then prints the
+line even when the append failed; a console encoding that cannot show a
+character (cp1252 redirected stdout) gets a replacement, never an exception;
 `append()` rotates before exceeding the current-file limit. Rotation keeps the
 current log plus five numbered backups and has no separate configuration
 surface. Each write opens/closes the file, which makes short commands durable

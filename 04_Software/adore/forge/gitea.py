@@ -8,12 +8,18 @@ import re
 from typing import Any
 import urllib.parse
 
-from adore.forge.base import Comment, Forge, ForgeError, MergeRequest, Ticket
-from adore.util import CommandResult, CommandRunner, run_command
+from adore.forge.base import (
+    Comment,
+    Forge,
+    ForgeError,
+    MergeRequest,
+    Ticket,
+    record_mapper,
+)
+from adore.util import HTTP_STATUS_RE, CommandResult, CommandRunner, run_command
 
 # `tea api -i` writes "HTTP/1.1 200 OK" plus headers to stderr; take the LAST
 # status line so a proxy/redirect preamble can never shadow the final verdict.
-_HTTP_STATUS_RE = re.compile(r"^HTTP/[\d.]+\s+(\d{3})", re.MULTILINE)
 _TOTAL_COUNT_RE = re.compile(r"^X-Total-Count:\s*(\d+)\s*$", re.MULTILINE | re.IGNORECASE)
 # Gitea treats WIP-prefixed titles as draft PRs (default WORK_IN_PROGRESS_PREFIXES).
 _WIP_RE = re.compile(r"(?i)^\s*(?:wip:|\[wip\])")
@@ -322,10 +328,8 @@ class GiteaForge(Forge):
         Raises ForgeError: When the CLI fails, times out or returns a non-2xx final status.
         """
         result = self._api("PATCH", f"repos/{self.repo}/pulls/{mr_iid}", fields=[("body", body)])
-        if result.timed_out:
-            raise ForgeError("PR description update timed out", result.argv, result.stderr)
         # _api already requires a status; only final 2xx confirms this write.
-        status = int(_HTTP_STATUS_RE.findall(result.stderr)[-1])
+        status = int(HTTP_STATUS_RE.findall(result.stderr)[-1])
         if not 200 <= status < 300:
             raise ForgeError(f"PR description update returned HTTP {status}",
                              result.argv, result.stderr)
@@ -456,9 +460,9 @@ class GiteaForge(Forge):
             argv += ["--data", data]
         argv.append(endpoint.lstrip("/"))
         result = self.runner(argv)
-        if not result.ok:
+        if not result.ok or result.timed_out:
             raise ForgeError("tea api failed", result.argv, result.stderr)
-        statuses = _HTTP_STATUS_RE.findall(result.stderr)
+        statuses = HTTP_STATUS_RE.findall(result.stderr)
         if not statuses:
             raise ForgeError("tea api printed no HTTP status (need tea >= 0.15)",
                              result.argv, result.stderr)
@@ -536,6 +540,7 @@ class GiteaForge(Forge):
         return user.get("login") or user.get("username") or ""
 
     @classmethod
+    @record_mapper
     def _to_comment(cls, item: dict[str, Any]) -> Comment:
         """
         Map one Gitea comment or review record to a Comment.
@@ -556,6 +561,7 @@ class GiteaForge(Forge):
         )
 
     @classmethod
+    @record_mapper
     def _to_ticket(cls, item: dict[str, Any]) -> Ticket:
         """
         Map one Gitea issue JSON record to a Ticket.
@@ -580,6 +586,7 @@ class GiteaForge(Forge):
         )
 
     @staticmethod
+    @record_mapper
     def _to_merge_request(data: dict[str, Any]) -> MergeRequest:
         """
         Map one Gitea pull JSON record to a MergeRequest.

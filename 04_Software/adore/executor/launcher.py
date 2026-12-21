@@ -28,7 +28,13 @@ from adore.pi_installation import GUARD, ManagedPi
 from adore.pi_providers import pi_provider
 from adore.prompts import PromptCatalog
 from adore.state import StateStore
-from adore.util import CommandResult, read_agent_file, utc_now_iso, write_agent_file
+from adore.util import (
+    CommandResult,
+    is_linked,
+    read_agent_file,
+    utc_now_iso,
+    write_agent_file,
+)
 
 _MAX_RESULT_BYTES = 1024 * 1024
 
@@ -72,8 +78,7 @@ def _archive_directories(path: Path) -> None:
             info = parent.lstat()
         except FileNotFoundError:
             continue
-        if (not stat.S_ISDIR(info.st_mode) or parent.is_symlink()
-                or getattr(info, "st_file_attributes", 0) & 0x400):
+        if not stat.S_ISDIR(info.st_mode) or is_linked(info):
             raise IsolationError("archive destination is linked or not a directory")
 
 
@@ -88,11 +93,10 @@ def _archive_recording(source: Path, destination: Path) -> None:
         """Refuse linked/reparse files and parents before inspecting bytes."""
         info = path.lstat()
         if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                or getattr(info, "st_file_attributes", 0) & 0x400):
+                or is_linked(info)):
             raise IsolationError("RPC recording is linked or not a regular file")
         for parent in path.parents:
-            if (parent.is_symlink()
-                    or getattr(parent.lstat(), "st_file_attributes", 0) & 0x400):
+            if is_linked(parent.lstat()):
                 raise IsolationError("RPC recording parent is linked")
         return info
 
@@ -135,10 +139,11 @@ class PiExecutor(Executor):
 
              `--provider` names the Pi provider (`openai-codex` for a ChatGPT
              subscription, `adore-endpoint` for an OpenAI-compatible
-             endpoint) and `--model` the model id. For an endpoint the
-             generated models.json is written to the io dir and copied into
-             the ADORE-owned agent directory through the exec seam before Pi
-             starts; a failed copy fails the gate without starting Pi.
+             endpoint) and `--model` the model id. For an endpoint or a
+             ChatGPT run the generated models.json is written to the io dir
+             and copied into the ADORE-owned agent directory through the exec
+             seam before Pi starts; a failed copy fails the gate without
+             starting Pi.
 
              With internet access on and a web search chosen, the pinned
              pi-web-access extension is loaded with `-e` and its
@@ -375,9 +380,10 @@ class PiExecutor(Executor):
                     document: dict, reason: str) -> GateRun | None:
         """
         Put a generated Pi configuration file into Pi's agent directory.
-        The endpoint models.json and pi-web-access's web-search.json
-                    hold no key (only `$ADORE_ENDPOINT_API_KEY`, a placeholder or
-                    a provider name); each is written host-side into the io dir
+        The models.json and pi-web-access's web-search.json hold no key
+                    (only a `$VARIABLE` reference such as `$ADORE_ENDPOINT_API_KEY`
+                    or `$OPENAI_API_KEY`, a placeholder or a provider name); each
+                    is written host-side into the io dir
                     and copied inside the container, so a kept-warm container
                     gets the current file for every gate.
         execute: Exec seam bound to the run's target.
@@ -605,7 +611,7 @@ def build_executor(
     model: Model id within the provider.
     questions_file: Clarification questions filename.
     provider: `[executor] provider`.
-    models: Endpoint models.json for `provider = "custom"`, else None.
+    models: Pi models.json for `provider = "custom"` or `"chatgpt"`, else None.
     internet: `[executor] internet`.
     web_search: `[executor.web] search`.
     thinking: Optional validated Pi thinking level.

@@ -525,3 +525,15 @@ def test_bundle_environment_preparation_binds_review_and_does_not_publish(tmp_pa
         assert calls
         assert ProfileStore(home).list_profiles() == []
         assert not (home / "executor-recipes").exists()
+
+
+@pytest.mark.parametrize("route", ["bundle-preview", "bundle", "bundle-environment"])
+def test_a_malformed_bundle_request_names_its_fields(tmp_path, route):
+    """Bundle import reports field-level issues like the other import routes."""
+    with TestClient(create_app(tmp_path / "home")) as client:
+        result = client.post(f"/api/v1/projects/import/{route}", json={}, headers=headers(client))
+        assert result.status_code == 422, result.text
+        detail = result.json()["detail"]
+        assert detail["code"] == "invalid_request"
+        assert detail["issues"] and all(
+            issue["code"] == "invalid_request_field" for issue in detail["issues"])

@@ -267,6 +267,8 @@ def test_a_helper_that_cannot_start_is_unavailable(tmp_path, monkeypatch, failur
         result = client.post(START, headers=sign_in(client), json={})
         assert result.status_code == 503
         assert result.json()["detail"]["code"] == "chatgpt_helper_failed"
+        if failure == "no-managed-pi":
+            assert result.json()["detail"]["message"] == "Managed Pi is not installed."
         assert client.get(START).json()["pending"] is False
 
 

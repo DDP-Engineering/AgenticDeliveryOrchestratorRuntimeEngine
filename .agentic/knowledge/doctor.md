@@ -29,15 +29,17 @@ No workstation mutation. Gitea authentication requires successful HTTP and
 strict bounded duplicate-free JSON with a valid account login; invalid output
 never authenticates or echoes raw diagnostics. Caller-owned credential authority
 is retained with external_auth=False. GitHub/GitLab use active/default CLI auth.
-Present-payload AEGIS readiness requires the supported client range, schema 1
-and readable journals. Absent payload runs no command and reports
+`detect_aegis(repo_path)` never runs repository code (REQ-SEC-3a92db66): it
+reads `.agentic/aegis.py` as a regular, unlinked UTF-8 file of at most 1 MiB and
+passes it to `aegis.validate_payload_source`, the same literal VERSION/SCHEMA
+gate the orchestrator applies before admission. Absent payload reports
 `No AEGIS found: tickets run in the direct workflow`. AegisStatus.ok remains
 false for absence (usable AEGIS, not overall readiness); unusable present
-entries, including dangling links/directories, are probed rather than bypassed.
+entries (links, directories, oversized or non-UTF-8 files, invalid syntax,
+non-literal or unsupported metadata) are CHECK rather than bypassed.
 `detect_aegis`, `aegis_version_supported` and `guidance_for` share the client
-version floor; malformed version/schema/status and nonzero commands fail readiness.
-Both AEGIS probes use the keyword-only `aegis_python` executable, default `python`,
-in the target cwd. Version exit 127 names that executable and skips status.
+version floor. Whether `workflow.aegis_python` runs the companion is proven in
+the executor at the first AEGIS job, not during enrollment.
 
 ## Change map
 
@@ -45,7 +47,7 @@ in the target cwd. Version exit 127 names that executable and skips status.
 | --- | --- | --- |
 | Authentication | auth_status | test_doctor.py and test_gitea_auth.py |
 | AEGIS compatibility | detect_aegis | test_doctor.py |
-| Tool guidance | detect_all and guidance_for | test_doctor.py |
+| Tool guidance | guidance_for | test_doctor.py |
 | Web runtime discovery | discover_container_commands and inventory_runtime_argv | test_executor_environment_choice.py |
 
 ## Key behaviors

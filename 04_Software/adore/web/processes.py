@@ -190,7 +190,14 @@ class ProcessTree:
             self.jobs.remove(self.job)
             self.job = ""
         if self.process is not None and self.process.stdin is not None:
-            self.process.stdin.close()
+            if self.process.returncode is None:
+                self.process.stdin.close()
+            else:
+                # A stop request that raced the exit stays buffered, so closing
+                # flushes it into the closed pipe (EPIPE; EINVAL on Windows).
+                # The pipe is released anyway and the exit is already confirmed.
+                with suppress(OSError):
+                    self.process.stdin.close()
         self.closed = True
 
 

@@ -6,6 +6,8 @@ from pathlib import Path
 import platform
 import stat
 
+from adore.util import is_linked
+
 MAX_FOLDERS = 200
 MAX_SCANNED = 2000
 MAX_PATH = 4096
@@ -47,7 +49,7 @@ def _directory(value: str) -> Path:
     try:
         for item in (*reversed(path.parents), path):
             info = item.lstat()
-            if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+            if not stat.S_ISDIR(info.st_mode) or is_linked(info):
                 raise HostFolderError("host_folder_unavailable")
         return path.resolve(strict=True)
     except (OSError, ValueError) as exc:
@@ -75,7 +77,7 @@ def list_host_folders(path: str | None = None) -> dict:
                     if (not entry.is_dir(follow_symlinks=False) or not _safe_text(entry.name)
                             or "\\" in entry.name or not _safe_text(str(directory / entry.name))):
                         continue
-                    if getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0) & 0x400:
+                    if is_linked(entry.stat(follow_symlinks=False)):
                         continue
                 except OSError:
                     continue

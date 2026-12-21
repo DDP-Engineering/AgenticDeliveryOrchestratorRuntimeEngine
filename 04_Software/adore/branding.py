@@ -10,10 +10,8 @@ PROFILE_HOME_ENV = "ADORE_HOME"
 
 DEFAULT_STATE_ROOT = ".adore"
 DEFAULT_QUESTIONS_FILE = "ADORE_QUESTIONS.md"
-DEFAULT_BOT_EMAIL = "adore-bot@local"
 PROCESS_LOG_FILE = "adore.log"
 
-CONTAINER_USER = "adore"
 CONTAINER_HOME = "/home/adore"
 CONTAINER_REPO_MOUNT = "/adore/repo"
 # Only the clone's Git metadata is mounted. Its checkout stays on the host, where
@@ -49,6 +47,5 @@ EGRESS_NETWORK_PREFIX = "adore-egress"
 UV_CACHE_VOLUME = "adore-uv-cache"
 NPM_CACHE_VOLUME = "adore-npm-cache"
 
-SYSTEMD_SERVICE_NAME = "adore.service"
 WINDOWS_TASK_NAME = "ADORE Orchestrator & Runtime Engine"
 RUNTIME_PACKAGE_PREFIX = "adore-runtime"

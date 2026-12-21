@@ -32,7 +32,14 @@ def _drain(stream, path: Path, secrets: list[str], *,
     with path.open("wb") as output:
         while True:
             chunk = stream.read(4096)
-            buffer += decoder.decode(chunk, final=not chunk)
+            try:
+                buffer += decoder.decode(chunk, final=not chunk)
+            except UnicodeDecodeError:
+                # Keep reading to EOF: a stopped drain would block the child on
+                # a full pipe until its timeout. The capture still fails.
+                while stream.read(65536):
+                    pass
+                raise
             for value in secrets:
                 buffer = buffer.replace(value, "[REDACTED]")
             buffer = re.sub(r"(?i)(Bearer\s+)\S+", r"\1[REDACTED]", buffer)

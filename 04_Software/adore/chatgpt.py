@@ -17,6 +17,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
 from adore.branding import CHATGPT_CREDENTIAL_DIR
+from adore.pi_providers import CHATGPT_PI_PROVIDER, CHATGPT_TOKEN_VARIABLE
 from adore.resource_lock import ResourceLockError, resource_lock
 from adore.setting_rules import numeric_domain
 from adore.util import background_process_options, run_command, strict_json_loads
@@ -24,7 +25,7 @@ from adore.util import background_process_options, run_command, strict_json_load
 AUTH_FILE = "auth.json"
 MARK_FILE = "sign-in-again"
 #: Pi provider whose OAuth credential the server stores (ChatGPT Plus/Pro).
-PI_CREDENTIAL = "openai-codex"
+PI_CREDENTIAL = CHATGPT_PI_PROVIDER
 #: Sign-in methods: OpenAI's device code (default) or the browser link.
 METHODS = ("device_code", "browser")
 #: The redirect address of Pi's browser sign-in; a browser without Pi beside it
@@ -40,7 +41,7 @@ DEVICE_GRACE_SECONDS = 60
 MAX_STAGE_SECONDS = numeric_domain("budgets.per_gate_timeout_seconds", "chatgpt")["maximum"]
 TOKEN_MARGIN_SECONDS = 300
 #: The only variable a ChatGPT stage receives (Pi provider `openai-codex`).
-TOKEN_VARIABLE = "OPENAI_API_KEY"
+TOKEN_VARIABLE = CHATGPT_TOKEN_VARIABLE
 #: How long a started sign-in waits for the redirect address.
 SIGN_IN_SECONDS = 900
 TOKEN_TIMEOUT_SECONDS = 90.0
@@ -80,6 +81,20 @@ SENTENCES = {
                      "service account, run 'adore pi install', then 'adore pi verify'.",
     "failed": "The ChatGPT sign-in failed.",
 }
+#: Why the server's helper cannot run, by closed cause: never a path or host detail.
+HELPER_REASONS = {
+    "node-missing": "Node is not installed for the ADORE service account.",
+    "node-invalid": "Node did not report a readable version.",
+    "node-incompatible": "Managed Pi needs Node 22.23.4 or later in the 22.x line.",
+    "npm-missing": "npm is not installed for the selected Node.",
+    "npm-failed": "Installing managed Pi with npm failed.",
+    "pi-missing": "Managed Pi is not installed.",
+    "version-invalid": "Managed Pi reports an unexpected version.",
+    "permission-denied": "The ADORE service account cannot use the managed Pi files.",
+    "timeout": "Checking managed Pi timed out.",
+    "executor-exit": "Managed Pi did not start.",
+    "helper-missing": "The ChatGPT helper is missing from this ADORE installation.",
+}
 _TOKEN_RE = re.compile(r"[A-Za-z0-9._~+/=-]{16,16384}")
 _STATE_RE = re.compile(r"[A-Za-z0-9._~-]{8,512}")
 _USER_CODE_RE = re.compile(r"[A-Za-z0-9]{2,16}(?:-[A-Za-z0-9]{2,16}){0,3}")
@@ -95,14 +110,22 @@ class ChatGptError(RuntimeError):
     `code` is one of `SENTENCES`; the interface localizes it.
     """
 
-    def __init__(self, code: str) -> None:
-        """Carry one cause code."""
+    def __init__(self, code: str, reason: str = "") -> None:
+        """
+        Carry one cause code and, for a helper that cannot run, why.
+        reason: A `HELPER_REASONS` key; anything else is dropped.
+        """
         super().__init__(code)
         self.code = code if isinstance(code, str) and code in SENTENCES else "failed"
+        self.reason = reason if reason in HELPER_REASONS else ""
+
+    def diagnostic(self) -> str:
+        """The closed English reason, or "" when there is none."""
+        return HELPER_REASONS.get(self.reason, "")
 
     def sentence(self) -> str:
         """The English sentence for evidence and logs."""
-        return SENTENCES[self.code]
+        return " ".join(part for part in (SENTENCES[self.code], self.diagnostic()) if part)
 
 
 
@@ -126,21 +149,26 @@ class NativeHelper:
         Returns: Native argv and explicit cwd/environment options.
         Raises ChatGptError: Missing managed prerequisites or packaged helper.
         """
-        from adore.pi_installation import PI_PACKAGE, PiInstallationError, verify_pi
+        from adore.pi_installation import (
+            PI_PACKAGE,
+            PiInstallationError,
+            host_environment,
+            verify_pi,
+        )
 
         script = Path(__file__).with_name("executor") / "adore-chatgpt.mjs"
         try:
             pi = verify_pi(runner=self.runner)
             if not script.is_file() or script.is_symlink():
-                raise ChatGptError("helper-failed")
+                raise ChatGptError("helper-failed", "helper-missing")
         except TimeoutError as exc:
             raise ChatGptError("unavailable") from exc
-        except (PiInstallationError, OSError) as exc:
+        except PiInstallationError as exc:
+            raise ChatGptError("helper-failed", exc.reason) from exc
+        except OSError as exc:
             raise ChatGptError("helper-failed") from exc
         directory = directory.resolve()
-        keep = {"SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "TMPDIR",
-                "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"}
-        env = {key: value for key, value in os.environ.items() if key.upper() in keep}
+        env = host_environment(path=False)
         env.update(PI_CODING_AGENT_DIR=str(directory), PI_TELEMETRY="0",
                    PI_SKIP_VERSION_CHECK="1", HOME=str(directory), USERPROFILE=str(directory),
                    APPDATA=str(directory), LOCALAPPDATA=str(directory),

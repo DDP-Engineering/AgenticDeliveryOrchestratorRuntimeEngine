@@ -130,13 +130,3 @@ class AgentIdentity:
         )
         marker = self.make_marker(run_id, "status", state=state, stage=stage)
         return f"{visible}\n{marker}"
-
-
-def identity_from_config(name: str, slug: str) -> AgentIdentity:
-    """
-    Build the AgentIdentity from the [agent] config values.
-    name: Display/brand name.
-    slug: Lowercase token (already derived by config loading).
-    Returns: A frozen AgentIdentity.
-    """
-    return AgentIdentity(name=name, slug=slug)

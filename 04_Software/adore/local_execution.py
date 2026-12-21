@@ -26,7 +26,12 @@ from adore.local_process import (
     read_record,
 )
 from adore.pi_installation import PI_ENV, PiInstallationError, managed_pi, verify_pi
-from adore.pi_providers import credential_required, credential_variable, secret_names
+from adore.pi_providers import (
+    CHATGPT_TOKEN_VARIABLE,
+    credential_required,
+    credential_variable,
+    secret_names,
+)
 from adore.util import CommandResult, automatic_environment
 
 SYSTEM_ENV_KEYS = frozenset(
@@ -563,10 +568,10 @@ class LocalTarget:
         if backend.config.executor.provider == "chatgpt":
             # Only the conductor's explicit ephemeral binding can inject this token.
             # Ambient keys and the normal native environment remain ineligible.
-            self.env.pop("OPENAI_API_KEY", None)
-            token = env.get("OPENAI_API_KEY")
+            self.env.pop(CHATGPT_TOKEN_VARIABLE, None)
+            token = env.get(CHATGPT_TOKEN_VARIABLE)
             if token and token in self.launch_secrets:
-                self.env["OPENAI_API_KEY"] = token
+                self.env[CHATGPT_TOKEN_VARIABLE] = token
         self.paths = ExecutionPaths(worktree=resource["worktree"], io=resource["io"], shell="")
         # Bound for non-AEGIS native output; Test AI connection raises it on its probe target.
         self.output_limit = 65536
@@ -575,7 +580,7 @@ class LocalTarget:
         """Check only the selected provider's injected project credential."""
         provider = self.backend.config.executor.provider
         if provider == "chatgpt":
-            return bool(self.env.get("OPENAI_API_KEY"))
+            return bool(self.env.get(CHATGPT_TOKEN_VARIABLE))
         return (not credential_required(provider)
                 or bool(self.env.get(credential_variable(provider) or "")))
 
@@ -738,10 +743,16 @@ def validate_local_probe(value: object, ready: bool) -> dict:
     Refuse corrupt or contradictory optional prerequisite evidence.
     value: Untrusted persisted diagnostic object.
     ready: Authoritative executor_cli check.
-    Returns: Closed diagnostic with no external text.
+    Returns: Closed diagnostic; its only text is an incompatible Node's bare version.
     Raises ValueError: Unknown keys, types, reasons or inconsistent status.
     """
-    if (not isinstance(value, dict) or set(value) != {"ready", "reason", "exit_code"}
+    keys = {"ready", "reason", "exit_code"}
+    if isinstance(value, dict) and "node_version" in value and (
+            value.get("reason") != "node-incompatible"
+            or not isinstance(value["node_version"], str)
+            or not re.fullmatch(r"v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}", value["node_version"])):
+        raise ValueError("invalid local prerequisite evidence")
+    if (not isinstance(value, dict) or set(value) - {"node_version"} != keys
             or type(value["ready"]) is not bool or value["ready"] is not ready
             or not isinstance(value["reason"], str) or value["reason"] not in LOCAL_PROBE_REASONS
             or value["ready"] != (value["reason"] == "ready")
@@ -822,4 +833,6 @@ def probe_local_executor(config, env_file: Path | None = None, *,
         value.update(ready=False, reason=local_probe_failure(exc, phase))
         if isinstance(exc, (LocalPrerequisiteError, PiInstallationError)):
             value["exit_code"] = exc.exit_code
+        if isinstance(exc, PiInstallationError) and exc.reason == "node-incompatible" and exc.found:
+            value["node_version"] = exc.found
     return validate_local_probe(value, value["ready"])

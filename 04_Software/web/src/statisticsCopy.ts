@@ -22,9 +22,9 @@ const de: Copy = {
   table: "Trenddaten", empty: "Keine datierten Ereignisse in diesem Bereich.",
 };
 const ro: Copy = {
-  allTime: "Tot istoricul", started: "Joburi începute", completed: "Joburi terminate", failed: "Joburi eșuate",
+  allTime: "Tot istoricul", started: "Lucrări începute", completed: "Lucrări terminate", failed: "Lucrări eșuate",
   total: "Total tokeni cunoscuți", unavailable: "Indisponibil", zero: "Zero măsurat", partial: "Parțial · subtotal cunoscut", measured: "Măsurătoare cunoscută",
-  jobs: "Consumul jobului", events: "Observații de consum", 
+  jobs: "Consumul lucrării", events: "Observații de consum", 
   reported: "Cost raportat", estimated: "Cost estimat",
   table: "Date de tendință", empty: "Nu există evenimente datate în selecție.",
 };

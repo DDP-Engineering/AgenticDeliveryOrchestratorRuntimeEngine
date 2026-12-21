@@ -29,7 +29,11 @@ implementation raises ForgeError for unsupported adapters.
 
 All CLI output, URLs, status lines, and JSON are parsed as untrusted input and
 malformed responses raise `ForgeError`; well-formed CLI exits with malformed
-output raise its subclass `ForgeResponseError`. Adapters expose no merge action and
+output raise its subclass `ForgeResponseError`. Every record mapper (`_to_ticket`,
+`_to_comment`, Gitea `_to_merge_request`, GitLab `_to_note`) is wrapped in
+`base.record_mapper`, which turns a non-mapping record or a `KeyError`,
+`ValueError`, `TypeError` or `AttributeError` into `ForgeResponseError`.
+Adapters expose no merge action and
 cannot use a human comment without a valid ADORE marker as mutable state.
 
 ## Change map
@@ -43,7 +47,8 @@ cannot use a human comment without a valid ADORE marker as mutable state.
 
 - `REQ-UX-38ee0625`: direct adoption/revision sends only literal body (GitHub/
   Gitea PATCH) or description (GitLab PUT), retaining all review settings.
-  Failed exits/typed timeouts raise ForgeError; Gitea also requires 2xx HTTP.
+  Failed exits/typed timeouts raise ForgeError for every call (the shared `_run`
+  and Gitea's `_api`); Gitea also requires 2xx HTTP.
   Candidate approval/retry and review transition remain conductor-owned;
   repeating the same description is idempotent. AEGIS publication does not call it.
 

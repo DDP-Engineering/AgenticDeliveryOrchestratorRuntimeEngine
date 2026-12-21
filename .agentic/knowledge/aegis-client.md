@@ -23,7 +23,7 @@ decides what to do with the decoded task and check data.
 ## Public interface
 
 `AegisClient` probes a target (`probe`), creates a task (`create_task`), lists
-and reads task journals (`list_tasks`, `task_status`) and runs the advisory or
+and reads a task journal (`task_status`) and runs the advisory or
 strict check (`check`); the executor runs `anchor`, `test`, `evolution` and
 `report` itself. `allowed_transition`, `evidenced_transition` and
 `logged_stages` rule on executor-authored stage moves. `AegisTask.deviations`

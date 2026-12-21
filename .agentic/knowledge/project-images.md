@@ -52,7 +52,7 @@ the catalog lock while calling the guarded profile publisher.
   are preserved. No migration or automatic repair.
 - Source files are bounded and validated without extraction/execution. Links,
   traversal, duplicate paths, private keys and unsupported Dockerfile semantics
-  are refused before retention. COPY/ADD and context-backed RUN bind sources must
+  are refused before retention; a leading UTF-8 byte order mark is ignored. COPY/ADD and context-backed RUN bind sources must
   exist under actual stage ARG/ENV scope; unknown source variables are refused.
   Local cycles/missing definitions reject export.
 - Embedded sources are pinned. Supplemental image bindings never implicitly

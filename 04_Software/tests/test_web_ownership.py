@@ -484,7 +484,7 @@ def test_heartbeats_and_shutdown_are_scoped_by_role_project_and_run(tmp_path):
     run = web.register_worker("run", project_id=alpha.project_id, run_id="job-42")
     web.touch_worker(run)
     web.clear_worker(supervisor)
-    assert web.worker_ready() is False
+    assert not any(row["ready"] for row in web.worker_heartbeats(role="supervisor"))
     rows = web.worker_heartbeats(role="run", project_id=alpha.project_id, run_id="job-42")
     assert len(rows) == 1 and rows[0]["ready"]
     assert web.worker_heartbeats(role="run", run_id="other") == []

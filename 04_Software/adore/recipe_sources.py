@@ -229,7 +229,7 @@ def _expand(value, arguments):
 def _instructions(raw):
     """Read the supported newline/backslash Dockerfile instruction syntax."""
     pending = ""
-    for line in raw.decode("utf-8").splitlines():
+    for line in raw.decode("utf-8-sig").splitlines():  # a BOM is not syntax
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             if re.match(r"#\s*escape\s*=\s*`", stripped, re.I):

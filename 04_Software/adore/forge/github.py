@@ -5,7 +5,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from adore.forge.base import Comment, Forge, ForgeError, MergeRequest, Ticket
+from adore.forge.base import (
+    Comment,
+    Forge,
+    ForgeError,
+    ForgeResponseError,
+    MergeRequest,
+    Ticket,
+    record_mapper,
+)
 from adore.util import CommandRunner, run_command
 
 _ISSUE_JSON_FIELDS = "number,title,body,labels,author,state,url,createdAt,updatedAt"
@@ -331,6 +339,8 @@ class GitHubForge(Forge):
         found: list[Comment] = []
         for surface in ("reviews", "comments"):
             for item in self._paged(f"repos/{self.repo}/pulls/{mr_iid}/{surface}"):
+                if not isinstance(item, dict):
+                    raise ForgeResponseError("malformed platform record")
                 if not str(item.get("body") or "").strip():
                     continue
                 found.append(self._to_comment(item))
@@ -364,12 +374,10 @@ class GitHubForge(Forge):
         mr_iid: PR number.
         body: Literal current candidate description.
         """
-        result = self._run([
+        self._run([
             "gh", "api", "--method", "PATCH", f"repos/{self.repo}/pulls/{mr_iid}",
             "-f", f"body={body}",
         ])
-        if result.timed_out:
-            raise ForgeError("PR description update timed out", result.argv, result.stderr)
 
     def open_merge_request(
         self,
@@ -454,6 +462,7 @@ class GitHubForge(Forge):
             page += 1
 
     @staticmethod
+    @record_mapper
     def _to_comment(item: dict[str, Any]) -> Comment:
         """
         Map one gh comment, review, or inline-comment record.
@@ -474,6 +483,7 @@ class GitHubForge(Forge):
         )
 
     @staticmethod
+    @record_mapper
     def _to_ticket(item: dict[str, Any]) -> Ticket:
         """
         Map one gh issue JSON record to a Ticket.

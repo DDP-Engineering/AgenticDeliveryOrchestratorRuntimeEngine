@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from adore.prompts import PromptCatalog
 from adore.state import LockHeldError, StateError, StateStore
-from adore.util import utc_now_iso
+from adore.util import is_linked, utc_now_iso
 
 MAX_INSTRUCTIONS = 256
 MAX_RECORD_BYTES = 32 * 1024
@@ -46,8 +46,7 @@ def _physical(path: Path, *, directory: bool) -> os.stat_result:
     """Inspect one physical directory or single-link regular file."""
     info = path.lstat()
     if (
-        stat.S_ISLNK(info.st_mode)
-        or getattr(info, "st_file_attributes", 0) & 0x400
+        is_linked(info)
         or (
             not stat.S_ISDIR(info.st_mode)
             if directory

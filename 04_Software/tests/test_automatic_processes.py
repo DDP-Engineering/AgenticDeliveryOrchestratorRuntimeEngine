@@ -9,6 +9,8 @@ from adore.config import branch_naming_preview
 from adore.util import run_command
 import pytest
 
+from tests.popen_fakes import popen_from_run
+
 # PUBLIC API / TESTS
 
 
@@ -28,7 +30,7 @@ def test_automatic_runner_background_environment(monkeypatch, system, source):
         calls.append((argv, kwargs))
         return SimpleNamespace(returncode=7, stdout=b"diff\r\n", stderr=b"failure")
 
-    monkeypatch.setattr("adore.util.subprocess.run", launch)
+    monkeypatch.setattr("adore.util.subprocess.Popen", popen_from_run(launch))
     result = run_command(["git", "diff", "--", "path with spaces"], env=source, timeout=9)
     argv, options = calls[0]
     assert argv == ["git", "diff", "--", "path with spaces"]
@@ -49,22 +51,58 @@ def test_automatic_runner_background_environment(monkeypatch, system, source):
     assert result.stdout == "diff\r\n" and result.stderr == "failure"
 
 
-@pytest.mark.parametrize("failure,code,timed_out", [
-    (FileNotFoundError("missing"), 127, False),
-    (PermissionError("denied"), 126, False),
-    (subprocess.TimeoutExpired("git", 1, output=b"partial"), 124, True),
+@pytest.mark.parametrize("failure,code", [
+    (FileNotFoundError("missing"), 127),
+    (PermissionError("denied"), 126),
 ])
-def test_automatic_runner_keeps_failed_spawn_outcomes(monkeypatch, failure, code, timed_out):
-    """Background launch options retain typed OS/timeout failures."""
+def test_automatic_runner_keeps_failed_spawn_outcomes(monkeypatch, failure, code):
+    """Background launch options retain typed OS spawn failures."""
     def launch(*args, **kwargs):
         assert kwargs["env"]["GIT_PAGER"] == "cat"
         raise failure
 
-    monkeypatch.setattr("adore.util.subprocess.run", launch)
+    monkeypatch.setattr("adore.util.subprocess.Popen", popen_from_run(launch))
     result = run_command(["git", "diff"], timeout=1)
-    assert result.exit_code == code and result.timed_out is timed_out
-    if timed_out:
-        assert result.stdout == "partial"
+    assert result.exit_code == code and result.timed_out is False
+
+
+@pytest.mark.parametrize("system", ["win32", "linux"])
+def test_a_timeout_stops_the_command_tree_and_keeps_partial_output(monkeypatch, system):
+    """A timeout kills the tree (taskkill /T on Windows) and reports 124 with output."""
+    monkeypatch.setattr("adore.util.sys.platform", system)
+    stopped = []
+
+    class Process:
+        pid = 4321
+
+        def __init__(self, argv, **kwargs):
+            self.returncode = None
+            self.waits = 0
+
+        def communicate(self, timeout=None):
+            self.waits += 1
+            if self.waits == 1:
+                raise subprocess.TimeoutExpired("git", timeout)
+            self.returncode = -9
+            return b"partial", b""
+
+        def kill(self):
+            stopped.append("kill")
+
+        def wait(self, timeout=None):
+            return self.returncode
+
+    def tree_kill(argv, **kwargs):
+        stopped.append(argv[1:])
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("adore.util.subprocess.Popen", Process)
+    monkeypatch.setattr("adore.util.subprocess.run", tree_kill)
+    result = run_command(["git", "fetch"], timeout=1)
+    assert result.exit_code == 124 and result.timed_out
+    assert result.stdout == "partial" and result.raw_stdout == b"partial"
+    expected = [["/F", "/T", "/PID", "4321"], "kill"] if system == "win32" else ["kill"]
+    assert stopped == expected
 
 
 @pytest.mark.parametrize("system", ["win32", "linux"])

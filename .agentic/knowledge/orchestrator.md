@@ -123,8 +123,14 @@ within cumulative budgets, clearing obsolete stage remediation context while
 retaining failure history. The conductor persists the observed stage and a
 stage-bearing transition event before Git checkpoint work; Jobs reads this saved
 state. Typed checkpoint Git failure becomes CHECKPOINT_FAILED at that stage,
-preserving the worktree. Active conduction retains its ownership marker; genuine
-orphaned runs still fail as STALE_WORKING.
+preserving the worktree; this includes the task-creation and revision-start
+checkpoints, so no checkpoint error leaves a job working or reaches the
+reconcile loop. A job's saved plan backend, not the project's current
+backend, selects its backend while scoped, at cancel teardown and in profile
+cleanup. `cleanup` considers only runs with readable state in the project's
+store and releases what each record names; a worktree directory or container
+without a record is never removed. Active conduction retains its ownership
+marker; genuine orphaned runs still fail as STALE_WORKING.
 
 - REQ-FUNC-ffb9ed29 / REQ-UX-b75e1df8: The conductor selects the shared native backend and pins plan/resource, retaining the same AEGIS/executor/approval loop. Native provisioning skips images/setup/auth copies. Retry/parking preserve identity; local cleanup removes worktrees only after verified control. Container cleanup protects persisted native runs after backend drift.
 
@@ -179,7 +185,9 @@ public retry persistence, plus preparation/native/conductor regressions.
 
 ## Owned abandonment and restart
 
-delete verifies derived names (including configured branch templates), dedicated paths, Git worktree ownership and saved native receipts or actual container bind mounts. Remote deletion requires the recorded checkpoint commit and exact lease; unpublished refs must already be absent. State deletion follows verified cleanup; partial failures prevent fresh admission and retain remaining evidence. restart accepts only a failed state at the confirmed SHA-256 revision and an open ticket, then restores ready eligibility and invokes ordinary locked manual admission with monitoring pause preserved. Human ownership is refused. Proof: tests/test_drift_recovery.py.
+delete verifies derived names (including configured branch templates), dedicated paths, Git worktree ownership and saved native receipts or actual container bind mounts. Remote deletion requires the recorded checkpoint commit and exact lease; unpublished refs must already be absent. State deletion follows verified cleanup; partial failures prevent fresh admission and retain remaining evidence. restart accepts only a failed state at the confirmed SHA-256 revision and an open ticket, then restores ready eligibility (the ready label is added and failed/working
+removed before the old job is deleted; a refused cleanup restores the original
+labels, best effort) and invokes ordinary locked manual admission with monitoring pause preserved. Human ownership is refused. Proof: tests/test_drift_recovery.py.
 
 Deletion removes the old terminal metrics summary and invokes the optional registered-profile deletion callback, which holds projection serialization across source removal and cursor reset. No persisted schema changes. Offline proof includes a real poll/admission after prior projected usage, plus stale-reader and summary-rebuild writer boundaries.
 

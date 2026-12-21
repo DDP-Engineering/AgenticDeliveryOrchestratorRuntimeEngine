@@ -17,27 +17,27 @@ export function validLabelReport(value: unknown): value is LabelReport {
 
 export const forgeLabelsCopy: Record<Locale, {
   title: string; help: string; button: string; working: string; created: string; existing: string; failed: string;
-  none: string; option: string; result: string;
+  none: string; option: string; optionNote: string; result: string;
 }> = {
   en: {
     title: "Repository labels", help: "Create in the repository the ADORE labels this project uses. Labels that already exist are kept unchanged.",
     button: "Create missing labels", working: "Creating labels…", created: "Created", existing: "Already in the repository", failed: "Not created",
-    none: "none", option: "Create the ADORE labels in the repository (missing ones only)", result: "Labels in the repository",
+    none: "none", option: "Create the ADORE labels in the repository (missing ones only)", optionNote: "This writes to the remote repository with the server's forge command-line account. You can also do it later in Settings → Repository.", result: "Labels in the repository",
   },
   fr: {
     title: "Étiquettes du dépôt", help: "Crée dans le dépôt les étiquettes ADORE utilisées par ce projet. Les étiquettes existantes restent inchangées.",
     button: "Créer les étiquettes manquantes", working: "Création des étiquettes…", created: "Créées", existing: "Déjà dans le dépôt", failed: "Non créées",
-    none: "aucune", option: "Créer les étiquettes ADORE dans le dépôt (seulement les manquantes)", result: "Étiquettes du dépôt",
+    none: "aucune", option: "Créer les étiquettes ADORE dans le dépôt (seulement les manquantes)", optionNote: "Cela écrit dans le dépôt distant avec le compte de l’outil en ligne de commande du serveur. Vous pouvez aussi le faire plus tard dans Paramètres → Dépôt.", result: "Étiquettes du dépôt",
   },
   de: {
     title: "Repository-Labels", help: "Legt im Repository die ADORE-Labels dieses Projekts an. Vorhandene Labels bleiben unverändert.",
     button: "Fehlende Labels anlegen", working: "Labels werden angelegt…", created: "Angelegt", existing: "Bereits im Repository", failed: "Nicht angelegt",
-    none: "keine", option: "ADORE-Labels im Repository anlegen (nur fehlende)", result: "Labels im Repository",
+    none: "keine", option: "ADORE-Labels im Repository anlegen (nur fehlende)", optionNote: "Dies schreibt mit dem Konto des Forge-Kommandozeilenwerkzeugs des Servers in das entfernte Repository. Sie können es auch später unter Einstellungen → Repository tun.", result: "Labels im Repository",
   },
   ro: {
     title: "Etichetele repository-ului", help: "Creează în repository etichetele ADORE folosite de acest proiect. Etichetele existente rămân neschimbate.",
     button: "Creează etichetele lipsă", working: "Se creează etichetele…", created: "Create", existing: "Deja în repository", failed: "Necreate",
-    none: "niciuna", option: "Creează etichetele ADORE în repository (doar cele lipsă)", result: "Etichetele din repository",
+    none: "niciuna", option: "Creează etichetele ADORE în repository (doar cele lipsă)", optionNote: "Aceasta scrie în repository-ul remote cu contul instrumentului de linie de comandă al serverului. Poți face asta și mai târziu în Setări → Repository.", result: "Etichetele din repository",
   },
 };
 

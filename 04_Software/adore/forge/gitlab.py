@@ -6,7 +6,14 @@ import re
 from typing import Any
 import urllib.parse
 
-from adore.forge.base import Comment, Forge, ForgeError, MergeRequest, Ticket
+from adore.forge.base import (
+    Comment,
+    Forge,
+    ForgeError,
+    MergeRequest,
+    Ticket,
+    record_mapper,
+)
 from adore.util import CommandRunner, run_command
 
 _NOTE_ID_RE = re.compile(r"#note_(\d+)")
@@ -336,10 +343,8 @@ class GitLabForge(Forge):
         body: Literal current candidate description.
         """
         endpoint = f"projects/{self._project_enc}/merge_requests/{mr_iid}"
-        result = self._run(["glab", "api", "--method", "PUT", endpoint,
-                            "--raw-field", f"description={body}"])
-        if result.timed_out:
-            raise ForgeError("MR description update timed out", result.argv, result.stderr)
+        self._run(["glab", "api", "--method", "PUT", endpoint,
+                   "--raw-field", f"description={body}"])
 
     def open_merge_request(
         self,
@@ -410,16 +415,7 @@ class GitLabForge(Forge):
                 f"?order_by=created_at&sort=asc&per_page={_PAGE_SIZE}&page={page}"
             )
             batch = self._parse_json(self._run(["glab", "api", endpoint]), list)
-            notes.extend(
-                Comment(
-                    id=int(note["id"]),
-                    body=note.get("body", ""),
-                    author=(note.get("author") or {}).get("username", ""),
-                    created_at=note.get("created_at", ""),
-                    system=bool(note.get("system", False)),
-                )
-                for note in batch
-            )
+            notes.extend(self._to_note(note) for note in batch)
             if len(batch) < _PAGE_SIZE or page >= _MAX_LIST_PAGES:
                 return notes
             page += 1
@@ -452,6 +448,23 @@ class GitLabForge(Forge):
         return urllib.parse.quote(self.repo, safe="")
 
     @staticmethod
+    @record_mapper
+    def _to_note(note: dict[str, Any]) -> Comment:
+        """
+        Map one GitLab note JSON record to a Comment.
+        note: Raw note mapping.
+        Returns: The normalized Comment.
+        """
+        return Comment(
+            id=int(note["id"]),
+            body=note.get("body", ""),
+            author=(note.get("author") or {}).get("username", ""),
+            created_at=note.get("created_at", ""),
+            system=bool(note.get("system", False)),
+        )
+
+    @staticmethod
+    @record_mapper
     def _to_ticket(item: dict[str, Any]) -> Ticket:
         """
         Map one glab issue JSON record to a Ticket.

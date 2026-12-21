@@ -136,18 +136,9 @@ test("unavailable current limits preserve trustworthy saved job consumption", ()
 });
 
 
-test("normal lifecycle guidance and failure labels exist in all four locales", async () => {
-  const { jobGuidance, jobCopy } = await import("../src/jobCopy.ts");
-  for (const locale of ["en", "fr", "de", "ro"]) {
-    for (const lifecycle of ["working", "parked-clarification", "failed"]) {
-      const guidance = jobGuidance(locale, lifecycle);
-      assert.ok(guidance.reason && guidance.where && guidance.follows);
-      assert.notEqual(guidance.reason, jobCopy[locale].reasonUnknown);
-      assert.notEqual(guidance.where, jobCopy[locale].evidenceMissing);
-      assert.notEqual(guidance.follows, jobCopy[locale].unknown);
-    }
-    assert.ok(jobCopy[locale].stageFailures.includes("{count}"));
-  }
+test("stage failure labels exist in all four locales", async () => {
+  const { jobCopy } = await import("../src/jobCopy.ts");
+  for (const locale of ["en", "fr", "de", "ro"]) assert.ok(jobCopy[locale].stageFailures.includes("{count}"));
 });
 
 const directJob = () => ({...job(), workflow:"direct", timeline:[], direct:{attempt:2}});

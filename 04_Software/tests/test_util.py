@@ -148,7 +148,9 @@ def test_command_preserves_crlf_bytes(monkeypatch, payload):
         assert not kwargs.get("text")
         return SimpleNamespace(returncode=0, stdout=payload, stderr=b"")
 
-    monkeypatch.setattr("adore.util.subprocess.run", execute)
+    from tests.popen_fakes import popen_from_run
+
+    monkeypatch.setattr("adore.util.subprocess.Popen", popen_from_run(execute))
     result = run_command(["git", "cat-file"])
     assert result.stdout == payload.decode("utf-8", "replace")
     assert result.stdout_bytes == payload
