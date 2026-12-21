@@ -8,7 +8,7 @@ status = "active"
 
 requirement = """When Test AI connection runs for a ChatGPT project, ADORE shall answer the challenge with a fresh access token and report `sign-in-required` when the server is not signed in or must sign in again, `subscription-refused` when OpenAI refuses the subscription, and `usage-limit` when the subscription's usage limit is reached."""
 
-verification = "Model-connection tests with a fake helper and fake Pi: signed in gives ready with OPENAI_API_KEY in the spawn env; not-signed-in and sign-in-again give sign-in-required without a run container; a not-eligible failure gives subscription-refused; a 429 from a ChatGPT run gives usage-limit."
+verification = "Model-connection tests with a fake helper and fake Pi: signed in gives ready with the access token delivered to the openai-codex provider; not-signed-in and sign-in-again give sign-in-required without a run container; a not-eligible failure gives subscription-refused; a 429 from a ChatGPT run gives usage-limit."
 
 affected_paths = ["04_Software/adore/web/model_connection.py", "04_Software/adore/executor/pi_rpc.py", "04_Software/adore/web/app.py", "04_Software/web/src/modelEvidence.ts"]
 
@@ -21,4 +21,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-11-03
-updated = 2026-11-04
+updated = 2026-12-21

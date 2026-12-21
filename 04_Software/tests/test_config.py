@@ -499,7 +499,7 @@ allowlist = ["pypi.org"]
         tmp_path, _with_provider("anthropic", "claude-sonnet-4-5")))
     assert egress_policy(anthropic).allowlist == ["api.anthropic.com"]
     chatgpt = load_config(_write_config(tmp_path, _with_provider("chatgpt", "gpt-5.6-luna")))
-    assert egress_policy(chatgpt).allowlist == ["api.openai.com"]
+    assert egress_policy(chatgpt).allowlist == ["chatgpt.com"]
     custom = load_config(_write_config(tmp_path, _with_provider(
         "custom", "qwen3-coder",
         '\n[executor.endpoint]\nbase_url = "http://192.168.1.20:1234/v1"\n')))

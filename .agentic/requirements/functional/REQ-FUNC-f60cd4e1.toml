@@ -11,9 +11,9 @@ title = "Select the Pi provider and model on every launch"
 
 status = "active"
 
-requirement = """When ADORE starts Pi through its native or container backend, it shall pass `--provider` with the Pi provider (openai for chatgpt, adore-endpoint for custom, otherwise the configured id) and `--model` with the configured model id."""
+requirement = "When ADORE starts Pi through its native or container backend, it shall pass `--provider` with the Pi provider (openai-codex for chatgpt, adore-endpoint for custom, otherwise the configured id) and `--model` with the configured model id."
 
-verification = "Fake-process launch tests check the argv for an API-key provider, chatgpt and custom, and a native RPC test checks fixed launch arguments."
+verification = "Fake-process launch tests check the argv for an API-key provider, chatgpt (openai-codex) and custom, and a native RPC test checks fixed launch arguments."
 
 affected_paths = ["04_Software/adore/executor/launcher.py", "04_Software/adore/orchestrator.py"]
 
@@ -26,4 +26,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-11-02
-updated = 2026-11-03
+updated = 2026-12-21

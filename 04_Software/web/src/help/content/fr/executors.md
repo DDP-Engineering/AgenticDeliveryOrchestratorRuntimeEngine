@@ -47,14 +47,15 @@ Les valeurs d’identifiants n’apparaissent jamais dans le fichier de configur
 
 ## Se connecter avec ChatGPT {#chatgpt}
 
-Un seul compte ChatGPT Plus ou Pro sert tous les projets de ce serveur ADORE dont le fournisseur est **Abonnement ChatGPT**. Les administrateurs se connectent dans **Authentification** d’un tel projet ; ADORE exécute la connexion OpenAI de Pi, le serveur n’a donc besoin d’aucun navigateur.
+Un seul compte ChatGPT Plus ou Pro sert tous les projets de ce serveur ADORE dont le fournisseur est **Abonnement ChatGPT**.
 
-Sur le serveur natif, Pi peut recevoir directement le retour du navigateur et ADORE affiche automatiquement la connexion. Sinon, suivez les étapes manuelles ci-dessous.
+Les administrateurs se connectent à l’étape **Accès IA** de l’inscription ou sous **Authentification** d’un tel projet. ADORE exécute sur le serveur la connexion OpenAI de Pi ; vous l’autorisez dans n’importe quel navigateur, sur n’importe quel appareil.
 
-1. Choisissez **Se connecter avec ChatGPT**.
-2. Ouvrez **Ouvrir la page de connexion ChatGPT** sur votre ordinateur et connectez-vous avec le compte ChatGPT. Le lien est valable 15 minutes.
-3. Le navigateur affiche ensuite une page d’erreur sur `127.0.0.1:1455`. C’est normal : copiez l’adresse complète de sa barre d’adresse.
-4. Collez-la dans **Adresse de redirection** et choisissez **Terminer la connexion**.
+1. Choisissez **Se connecter avec ChatGPT**. Le panneau affiche un code à usage unique et la page OpenAI `https://auth.openai.com/codex/device` ; **Copier le code** et **Copier l’adresse** les copient.
+2. Ouvrez cette page sur n’importe quel appareil, connectez-vous avec le compte ChatGPT Plus ou Pro, saisissez le code et autorisez l’accès. Le code est valable 15 minutes.
+3. Laissez le panneau ouvert : il passe tout seul à **Connecté**. Pendant l’inscription, vous pouvez **Continuer** entre-temps, ou sans vous connecter, puis vous connecter plus tard dans Paramètres.
+
+Si OpenAI ne propose pas de code d’appareil pour ce compte, ou si vous le préférez, choisissez **Utiliser plutôt le lien dans le navigateur** : ouvrez **Ouvrir la page de connexion ChatGPT**, connectez-vous ; le navigateur ouvre ensuite une adresse `localhost:1455` qui peut ne pas se charger. Copiez cette adresse complète depuis la barre d’adresse, collez-la dans **Adresse de redirection** et choisissez **Terminer la connexion**. Le lien est valable 15 minutes.
 
 L’état est **Connecté**, **Non connecté** ou **Reconnectez-vous**. **Reconnectez-vous** signifie qu’OpenAI n’accepte plus la connexion enregistrée ; les tâches échouent jusqu’à ce qu’un administrateur se reconnecte. Une adresse issue d’un lien plus ancien est refusée et la connexion reste en attente ; **Annuler** y met fin. Quand OpenAI refuse le compte, par exemple parce que son abonnement ne peut pas être partagé, la connexion se termine avec ce motif. **Déconnecter ChatGPT** supprime la connexion enregistrée.
 
@@ -90,7 +91,7 @@ Utilisez **Enregistrer** pour les deux paramètres et confirmez les effets impor
 | Connexion | La clé API du fournisseur ou, pour un abonnement ChatGPT, un jeton d’accès de courte durée issu de la connexion ChatGPT du serveur | La clé du fournisseur ou un jeton temporaire de la connexion ChatGPT du serveur |
 | Réglages de l’agent | Le Pi intégré à l’image, avec des réglages fixés par ADORE ; les réglages et compétences Pi personnels ne sont pas lus | Pi géré par ADORE, avec ses propres réglages et extensions |
 | Isolation | Conteneur ; avec l’accès Internet désactivé, il n’atteint que le fournisseur du modèle | Uniquement le worktree ; les commandes peuvent atteindre tout ce que le compte peut atteindre, utilisez donc un compte dédié aux privilèges minimaux |
-| Choisi | **Exécution** → **Conteneur**, par défaut, à l’étape 2 de l’inscription ou dans Paramètres → Agent et modèle | **Exécution** → **Installé sur le serveur**, ou le profil du serveur ou l’inscription TOML |
+| Choisi | **Exécution** → **Conteneur**, par défaut, à l’étape 3 (Environnement) de l’inscription ou dans Paramètres → Agent et modèle | **Exécution** → **Installé sur le serveur**, ou le profil du serveur ou l’inscription TOML |
 
 **Installé sur le serveur** lance Pi sous le compte système du service ADORE. Le **PATH des outils du projet** indique où Pi trouve les outils. Laissez-le vide pour utiliser le PATH du compte de service. La commande de lancement est fixe.
 
@@ -119,7 +120,7 @@ USER root
 USER adore
 ```
 
-Pour utiliser l’image, choisissez le **Moteur de conteneur** (Docker ou Podman) et l’**Image de l'exécuteur** à l’étape 2 de l’inscription, ou modifiez ces mêmes lignes dans Paramètres. L’image est un champ libre avec des suggestions tirées des images du serveur ADORE pour ce moteur (administrateurs uniquement) ; un avis s’affiche quand l’image saisie n’est pas sur le serveur, un autre quand la liste ne peut pas être lue.
+Pour utiliser l’image, choisissez le **Moteur de conteneur** (Docker ou Podman) et l’**Image de l'exécuteur** à l’étape 3 (Environnement) de l’inscription, ou modifiez ces mêmes lignes dans Paramètres. L’image est un champ libre avec des suggestions tirées des images du serveur ADORE pour ce moteur (administrateurs uniquement) ; un avis s’affiche quand l’image saisie n’est pas sur le serveur, un autre quand la liste ne peut pas être lue.
 
 Dans Paramètres, modifiez **Moteur de conteneur** pour choisir Docker ou Podman détecté sur le serveur, y compris dans WSL sous Windows. Choisissez **Commande de conteneur manuelle** pour saisir la vôtre, puis utilisez **Enregistrer**. La vérification des prérequis recherche Pi dans l’image choisie.
 

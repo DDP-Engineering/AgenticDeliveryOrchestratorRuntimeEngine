@@ -60,7 +60,7 @@ class Engine:
                 context = Path(argv[-1])
                 assert sorted(p.relative_to(context).as_posix() for p in context.rglob("*")
                               if p.is_file()) == ["Dockerfile.egress-proxy",
-                    "Dockerfile.executor-base", "pi/adore-chatgpt.mjs", "pi/adore-guard.ts"]
+                    "Dockerfile.executor-base", "pi/adore-guard.ts"]
             self.images.add(argv[argv.index("--tag") + 1])
         return CommandResult()
 

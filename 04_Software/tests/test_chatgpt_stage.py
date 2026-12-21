@@ -81,3 +81,16 @@ def test_an_api_key_project_gets_no_token(tmp_path):
     engine.config.executor.provider = "openai"
     engine._launch_stage(run, engine.forge.ticket, task("build"))
     assert "OPENAI_API_KEY" not in executor.targets[0].env
+
+
+def test_a_container_project_takes_its_token_from_the_server_helper(tmp_path, monkeypatch):
+    """No helper container: the server's managed Pi answers for every backend."""
+    from adore import chatgpt
+
+    engine, *_ = make_engine(tmp_path)
+    assert engine.config.execution.backend == "container"
+    seen = []
+    monkeypatch.setattr(chatgpt, "bearer_token",
+                        lambda helper, directory, seconds: seen.append(helper) or TOKEN)
+    assert engine.chatgpt_token(600) == TOKEN
+    assert len(seen) == 1 and isinstance(seen[0], chatgpt.NativeHelper)

@@ -146,7 +146,7 @@ def test_built_in_base_is_available_without_commands_or_registration(tmp_path):
     result = resolve_recipe(config, home=tmp_path)
     definition = result.definitions[config.container.image]
     assert "pi/adore-guard.ts" in definition.files
-    assert "pi/adore-chatgpt.mjs" in definition.files
+    assert "pi/adore-chatgpt.mjs" not in definition.files
     assert "LICENSE.txt" in definition.files
     assert b"PI_PACKAGE=" in definition.files[definition.dockerfile][0]
     store = RecipeStore(tmp_path)

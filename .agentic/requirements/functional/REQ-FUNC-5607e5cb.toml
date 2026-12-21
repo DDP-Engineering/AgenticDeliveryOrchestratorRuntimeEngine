@@ -8,17 +8,17 @@ schema = 1
 
 id = "REQ-FUNC-5607e5cb"
 
-title = "Observe native ChatGPT callback completion without manual submission"
+title = "Observe ChatGPT sign-in completion without a pasted address"
 
 status = "active"
 
-requirement = """When a pending Pi ChatGPT login completes through its native loopback callback, ADORE shall observe and finalize the helper result on the authenticated status read and show the resulting sign-in state without a manual redirect submission, retaining the state-checked manual fallback."""
+requirement = "While a ChatGPT sign-in is pending, when the helper reports that OpenAI issued the credential (the device code was approved, or the browser callback reached the server), ADORE shall store the credential and report signed-in on the next authenticated status read without any redirect submission."
 
-verification = "Native API tests cover automatic success and provider refusal without PUT and with one sanitized audit result; helper tests retain clean-exit/store validation and manual state checks. A Chromium test observes Signed in and removal of temporary URL/address without a PUT request."
+verification = "API tests with a fake helper that signs in after a device-code start: the next GET returns signed-in with no pending sign-in, auth.json holds an openai-codex oauth credential, one completed audit row exists and no PUT was made; a Chromium test sees Signed in and the code disappear."
 
-affected_paths = ["04_Software/adore/chatgpt.py", "04_Software/adore/web/app.py", "04_Software/web/src/ChatGptSignIn.tsx", "04_Software/web/src/chatgptCopy.ts", "04_Software/web/e2e/executor-config.spec.ts"]
+affected_paths = ["04_Software/adore/chatgpt.py", "04_Software/adore/web/app.py", "04_Software/web/src/ChatGptSignIn.tsx", "04_Software/web/src/chatgptCopy.ts", "04_Software/web/e2e/executor-config.spec.ts", "04_Software/web/e2e/enrollment.spec.ts"]
 
-linked_tests = ["04_Software/tests/test_web_chatgpt.py::test_native_callback_completion_is_observed_without_manual_submit", "04_Software/web/e2e/executor-config.spec.ts"]
+linked_tests = ["04_Software/tests/test_web_chatgpt.py::test_device_code_sign_in_needs_no_project_container_or_paste", "04_Software/tests/test_chatgpt.py::test_device_code_sign_in_needs_no_paste", "04_Software/web/e2e/executor-config.spec.ts"]
 
 
 spec = ""
@@ -27,4 +27,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-11-04
-updated = 2026-11-04
+updated = 2026-12-21

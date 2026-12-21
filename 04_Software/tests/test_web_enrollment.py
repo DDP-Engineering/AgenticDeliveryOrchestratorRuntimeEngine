@@ -196,6 +196,47 @@ def test_checked_enrollment_transfers_only_server_evidence(tmp_path):
         assert created.json()["verification"]["checks"] == checked["checks"]
 
 
+@pytest.mark.parametrize("provider", ["chatgpt", "openai"])
+@pytest.mark.parametrize("thinking", ["high", "medium"])
+def test_reasoning_for_the_default_model_replaces_the_wizard_default(tmp_path, provider, thinking):
+    """The default model's reasoning line is replaced, never duplicated (invalid TOML)."""
+    app = create_app(tmp_path / "home", probe_runner=_no_probe)
+    body = _body(tmp_path, provider=provider, model="gpt-6.2-sol", thinking=thinking)
+    with TestClient(app) as client:
+        preview = client.post("/api/v1/projects/setup-preview", json=body, headers=_login(client))
+        assert preview.status_code == 200, preview.text
+        assert preview.json()["structural_valid"] is True, preview.json()["issues"]
+        assert preview.json()["review"]["thinking"] == thinking
+
+
+def test_a_chatgpt_project_is_created_before_the_server_signs_in(tmp_path):
+    """No sign-in blocks creation: stopped, with the sign-in check not passed until later."""
+
+    def fake(argv, **kwargs):
+        return CommandResult(argv=argv, exit_code=127)
+
+    app = create_app(tmp_path / "home", probe_runner=fake)
+    body = _body(tmp_path, provider="chatgpt", model="gpt-6.2-sol")
+    with TestClient(app) as client:
+        headers = _login(client)
+        preview = client.post("/api/v1/projects/setup-preview", json=body, headers=headers).json()
+        assert preview["structural_valid"] is True, preview
+        reviewed = {**body, "revision": preview["revision"]}
+        checked = client.post("/api/v1/projects/setup-check", json=reviewed, headers=headers).json()
+        assert checked["checks"]["executor_sign_in"] is False
+        created = client.post("/api/v1/projects/setup-create", headers=headers,
+                              json={**reviewed, "evidence_token": checked["evidence_token"]})
+        assert created.status_code == 200, created.text
+        assert created.json()["paused"] is True and created.json()["pickup_state"] == "stopped"
+        assert created.json()["verification"]["checks"]["executor_sign_in"] is False
+        directory = app.state.profiles.home / "chatgpt"
+        directory.mkdir()
+        (directory / "auth.json").write_text(json.dumps({"openai-codex": {
+            "type": "oauth", "access": "a", "refresh": "r", "expires": 1}}), encoding="utf-8")
+        later = client.post("/api/v1/projects/alpha/readiness-check", headers=headers).json()
+        assert later["checks"]["executor_sign_in"] is True
+
+
 def test_partial_enrollment_evidence_remains_partial_and_goes_stale(tmp_path, monkeypatch):
     """Unchecked repository evidence is neither promoted nor retained after edits."""
     import adore.web.app as web_app

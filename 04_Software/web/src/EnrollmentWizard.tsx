@@ -17,11 +17,13 @@ import { settingDisplayLabel } from "./settingLabels";
 import { settingPurpose, settingVisible, PURPOSE_GROUPS } from "./settings";
 import { pipelineFailureValue, publicationValue, settingsCopy } from "./settingsCopy";
 import { HelpLink } from "./HelpCenter";
-import { CUSTOM, CHATGPT, DEFAULT_OPENAI_MODEL, DEFAULT_OPENAI_THINKING, defaultThinking, ENDPOINT_APIS, connectionCopy, providerModels, providerThinking, thinkingCopy, providerName, readProviderCatalog, validEndpointUrl, type ProviderCatalog } from "./agentConnection";
+import { CUSTOM, CHATGPT, DEFAULT_OPENAI_MODEL, DEFAULT_OPENAI_THINKING, defaultThinking, ENDPOINT_APIS, connectionCopy, providerModels, providerThinking, thinkingCopy, providerName, providerVariable, readProviderCatalog, validEndpointUrl, type ProviderCatalog } from "./agentConnection";
 import { CONTEXT_TOPICS } from "./help/topics.ts";
 import { readinessKeys, validReadinessMeasurement, validWorkflow, type RepositoryWorkflow } from "./readiness";
 import { readinessCheckLabel, WorkflowInformation } from "./ReadinessEvidence";
 import { EnvironmentProgress } from "./EnvironmentProgress";
+import { ChatGptSignIn } from "./ChatGptSignIn";
+import { chatgptCopy, type ChatGptActions } from "./chatgptCopy";
 import { environmentCopy, environmentFailure, prepareEnvironment, type EnvironmentProgress as Progress } from "./environmentPreparation";
 
 type Draft = {
@@ -103,9 +105,14 @@ const initial: Draft = { organization: "", project: "", area_path: "", clone_url
   runtime: "docker", image: "adore-executor-base:1.0.0",
   auth_mode: "api-key", env_keys: "", reviewers: "", ready_label: "agent-ready", approval_label: "agent-approved",
   max_iterations: settingDefault("budgets.max_iterations"), max_wall_clock_seconds: settingDefault("budgets.max_wall_clock_seconds"), max_cost_usd: settingDefault("budgets.max_cost_usd"), max_files_touched: settingDefault("budgets.max_files_touched") };
+/** Fields per step: 1 repository and identity, 2 AI access, 3 environment, 4 rules and limits, 5 check, 6 review. */
 const fields: FieldName[][] = [[], ["clone_url", "display_name", "name", "description", "kind", "repo", "organization", "project", "area_path", "login", "repo_path", "target_branch"],
-  ["provider", "model", "thinking", "endpoint_base_url", "endpoint_api", "execution_backend", "runtime", "image", "local_path", "auth_mode", "env_keys"],
+  ["provider", "model", "thinking", "endpoint_base_url", "endpoint_api"],
+  ["execution_backend", "runtime", "image", "local_path", "auth_mode", "env_keys"],
   ["ready_label", "approval_label", "reviewers", "max_iterations", "max_wall_clock_seconds", "max_cost_usd", "max_files_touched"], []];
+const CHECK = 5, REVIEW = 6;
+/** The wizard has no status poll of its own for the sign-in panel to hold. */
+const holdNothing = () => undefined;
 const numeric = ["max_iterations", "max_wall_clock_seconds", "max_cost_usd", "max_files_touched"] as const;
 const digest = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 const isFindings = (value: unknown): value is Finding[] => Array.isArray(value) && value.every(item =>
@@ -149,10 +156,12 @@ function validVerification(value: Verification, draft: Pick<Draft, "provider" | 
 }
 
 /** Mounted memory-only enrollment; server owns canonical setup and stopped publication. */
-export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated, registerGuard }: {
+export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated, registerGuard, chatgpt }: {
   locale: Locale; csrf: string; t: (key: MessageKey) => string; onCancel: () => void;
   onOpen: (id: string) => void; onCreated: () => void;
   registerGuard: (guard: (() => boolean) | null) => void;
+  /** The server's ChatGPT sign-in routes, shown in AI access while ChatGPT is the provider. */
+  chatgpt?: ChatGptActions;
 }) {
   const c = enrollmentCopy[locale], flow = enrollmentFlowCopy[locale];
   const [draft, setDraft] = useState<Draft>(initial);
@@ -201,7 +210,8 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
     // Capture links from project context as well as the shared shell.
     const click = (event: MouseEvent) => {
       const link = (event.target as Element).closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+      // A link opening a new tab (such as the ChatGPT sign-in page) leaves the draft in place.
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target === "_blank" ||
         link.getAttribute("href")?.startsWith("#")) return;
       if (!guard()) { event.preventDefault(); event.stopPropagation(); }
     };
@@ -234,10 +244,19 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
     }
   };
   const correct = (finding: Finding) => {
-    if (finding.field === "references_confirmed") { move(2); return; }
+    if (finding.field === "references_confirmed") { move(3); return; }
     const field = fieldFor(finding.field);
-    const target = field ? fields.findIndex(group => group.includes(field)) : 4;
+    const target = field ? fields.findIndex(group => group.includes(field)) : CHECK;
     move(Math.max(1, target), field);
+  };
+  /** A failed check opens the step that fixes it; the sign-in check focuses the sign-in panel. */
+  const correctCheck = (key: string) => {
+    if (["git", "forge_cli", "forge_auth"].includes(key)) { move(1); return; }
+    if (!["executor_sign_in", "web_search_key"].includes(key)) { move(3); return; }
+    move(2);
+    if (key !== "executor_sign_in") return;
+    if (step === 2) document.getElementById("chatgpt-sign-in")?.focus();
+    else focusTarget.current = "chatgpt-sign-in";
   };
   const change = (field: FieldName, value: string) => {
     setEnvironment(null);
@@ -315,7 +334,7 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
     setFindings(cause instanceof SetupError ? cause.findings : []);
   };
   useEffect(() => {
-    if (step !== 2 || draft.execution_backend !== "container") return;
+    if (step !== 3 || draft.execution_backend !== "container") return;
     let active = true;
     setImages(null);
     void readServerImages(draft.runtime).then(value => { if (active) setImages(value); });
@@ -359,7 +378,7 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
     finally { if (alive.current) setDetecting(false); }
   };
   const runValidation = async () => {
-    if (operation.current || !validateLocal([1, 2, 3, 4])) return;
+    if (operation.current || !validateLocal([1, 2, 3, 4, CHECK])) return;
     const token = generation.current;
     operation.current = "probe"; setBusy("probe"); setFailure(null); setReviewed(null);
     setPreview(null); setVerification(null);
@@ -377,7 +396,7 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
     finally { if (alive.current && token === generation.current) { operation.current = null; setBusy(null); } }
   };
   // Each visit checks this exact draft once; retries are an explicit user action.
-  useEffect(() => { if (step === 4) void runValidation(); }, [step]);
+  useEffect(() => { if (step === CHECK) void runValidation(); }, [step]);
   const confirm = async () => {
     if (operation.current || !reviewed?.preview.revision) return;
     operation.current = "create"; setBusy("create"); setFailure(null); setFindings([]);
@@ -429,7 +448,7 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
   const helpId = (key: FieldName) => ["clone_url", "kind", "target_branch", "repo", "repo_path"].includes(key) ? "url" :
     ["name", "display_name", "description"].includes(key) ? "identity" : key === "login" ? "login" :
     ["env_keys", "auth_mode"].includes(key) ? "credentials" : ["provider", "model", "thinking", "endpoint_base_url", "endpoint_api"].includes(key) ? "agent"
-    : fields[2].includes(key) ? "environment" :
+    : fields[3].includes(key) ? "environment" :
     numeric.includes(key as typeof numeric[number]) ? "limits" : "rules";
   const modelOptions = providerModels(draft.provider, catalog);
   const control = (key: FieldName) => {
@@ -491,7 +510,7 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
     verification.status === "partial" ? c.partial : c.verified;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (step >= 4 || step === 1 && (detecting || !detected) || !validateLocal([step])) return;
+    if (step >= CHECK || step === 1 && (detecting || !detected) || !validateLocal([step])) return;
     move(step + 1);
   };
   if (created) return <section className="panel enrollment enrollment-complete" role="status">
@@ -515,7 +534,7 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
       <h3>{c.errorTitle}</h3>{!!failure && <p>{describeError(locale, failure)} {c.failed}</p>}
       <ul>{findings.map((item, index) => <li key={index}>
         <button className="text-button" onClick={() => correct(item)}>{fieldFor(item.field) ?
-          labels[fieldFor(item.field)!] : c.steps[3]} — {c.correction}</button>
+          labels[fieldFor(item.field)!] : c.steps[CHECK - 1]} — {c.correction}</button>
         <p>{item.code === "project_exists" ? c.idExists :
           item.code === "reserved_project_name" ? c.idReserved :
           item.code === "invalid_input" ? c.invalid : fieldFor(item.field) ?
@@ -523,11 +542,11 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
               "environment" | "credentials" | "rules" | "limits"] ?? connectionCopy[locale].invalid) : c.failed}</p>
         <span> · {item.code}</span>
       </li>)}</ul>
-      {!findings.length && step !== 4 && <button className="text-button" onClick={() => move(4)}>{c.validate}</button>}
+      {!findings.length && step !== CHECK && <button className="text-button" onClick={() => move(CHECK)}>{c.validate}</button>}
     </div>}
     <form onSubmit={submit} noValidate>
       <fieldset disabled={busy === "create"} className="enrollment-fields">
-        {step < 4 && <>
+        {step < CHECK && <>
           {step === 1 ? <>
             <div className="enrollment-field enrollment-url">
               <label htmlFor="enroll-clone_url">{c.url}<span aria-hidden="true"> *</span></label>
@@ -554,18 +573,23 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
             {detected && <>{detected.kind === null && <p role="note">{c.forgeUnknown}</p>}
               <div className="enrollment-grid">{(["display_name", "description", "kind", "organization", "project", "area_path", "login", "repo_path", "target_branch"] as FieldName[]).map(control)}</div>
               </>}
-          </> : step === 2 ? <div className="enrollment-agent-columns">
-            <div className="enrollment-agent-column">{(["provider", "model", "thinking", "endpoint_base_url", "endpoint_api"] satisfies FieldName[]).map(control)}</div>
-            <div className="enrollment-agent-column">{(["execution_backend", "runtime", "image", "local_path"] satisfies FieldName[]).map(control)}
-              {draft.execution_backend === "local" && <p className="field-hint">{localCopy[locale].account}. {localCopy[locale].agentFix}</p>}
-            </div>
-          </div> : <div className="enrollment-grid">{fields[step].filter(key=>!key.startsWith("local_")).map(control)}</div>}
-          {step === 2 && <details className="enrollment-credentials"><summary>{flow.extras}</summary>
+          </> : step === 2 ? <>
+            <p className="field-hint">{c.aiAccessHint}</p>
+            <div className="enrollment-grid">{fields[2].map(control)}</div>
+            {![CHATGPT, CUSTOM].includes(draft.provider) && providerVariable(draft.provider, catalog) &&
+              <p className="field-hint" id="enrollment-credential-note">{c.keyLater.replace("{variable}", providerVariable(draft.provider, catalog)!)}</p>}
+            {draft.provider === CHATGPT && chatgpt && <ChatGptSignIn {...chatgpt} locale={locale}
+              setPollBlocked={holdNothing} hint={chatgptCopy[locale].enrollmentHint} />}
+          </> : step === 3 ? <>
+            <div className="enrollment-grid">{(["execution_backend", "runtime", "image", "local_path"] satisfies FieldName[]).map(control)}</div>
+            {draft.execution_backend === "local" && <p className="field-hint">{localCopy[locale].account}. {localCopy[locale].agentFix}</p>}
+          </> : <div className="enrollment-grid">{fields[step].filter(key=>!key.startsWith("local_")).map(control)}</div>}
+          {step === 3 && <details className="enrollment-credentials"><summary>{flow.extras}</summary>
             {control("env_keys")}
           </details>}
 
         </>}
-        {step === 4 && <>
+        {step === CHECK && <>
           {!failure && <WorkflowInformation workflow={workflow} locale={locale} />}
           <div className="verify-action">
             <button type="button" className="ghost" disabled={!!busy} onClick={() => void runValidation()}>{c.recheck}</button>
@@ -581,19 +605,19 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
               return <li key={key}>
                 <strong>{nativeExecutor ? c.localExecutor : readinessCheckLabel(locale, key)}</strong>: {result === true ? "✓" : result === false ? "✕" : "?"} {result === true ? c.checkPassed : result === false ? c.checkFailed : c.notChecked}
                 {result !== true && guidance && <p>{guidance}</p>}
-                {result !== true && <button type="button" className="text-button" onClick={() => move(["git", "forge_cli", "forge_auth"].includes(key) ? 1 : 2)}>{c.correction}</button>}
+                {result !== true && <button type="button" className="text-button" onClick={() => correctCheck(key)}>{c.correction}</button>}
               </li>;
             })}</ul></>}
         </>}
-        {step === 5 && reviewed && <>
+        {step === REVIEW && reviewed && <>
           {!failure && <WorkflowInformation workflow={workflow} locale={locale} />}
           {reviewed.draft.execution_backend === "local" && <section className="enrollment-review"><h3>{localCopy[locale].title}</h3><p>{localCopy[locale].notice}</p><p>{localCopy[locale].machine}: {String((reviewed.preview.review?.local_execution as Record<string, unknown>)?.machine ?? "—")} · {localCopy[locale].account}: {String((reviewed.preview.review?.local_execution as Record<string, unknown>)?.account ?? "—")}</p></section>}
-          {fields.slice(1, 4).map((group, index) => <section className="enrollment-review" key={index}>
+          {fields.slice(1, CHECK).map((group, index) => <section className="enrollment-review" key={index}>
             <h3>{c.steps[index]}</h3><button type="button" className="text-button" onClick={() => move(index + 1)}>{c.change} — {c.steps[index]}</button>
             <dl>{group.filter(key => (key !== "auth_mode" && (key !== "env_keys" || reviewed.draft.env_keys.length > 0) && (key !== "clone_url" || !!reviewed.draft.clone_url)) && (!key.startsWith("endpoint_") || reviewed.draft.provider === CUSTOM) && (reviewed.draft.execution_backend === "local" ? !["runtime", "image"].includes(key) : !key.startsWith("local_"))).map(key => <div key={key}><dt>{labels[key]}</dt><dd>{key === "provider" ? providerName(String(reviewed.preview.review?.provider ?? ""), catalog, locale) : key === "execution_backend" ? (reviewed.draft.execution_backend === "local" ? c.installed : c.container) : key === "thinking" && !reviewed.draft.thinking ? thinkingCopy[locale].default : key === "auth_mode" ? ({ en: "API key", fr: "Clé API", de: "API-Schlüssel", ro: "Cheie API" }[locale]) : (Array.isArray(reviewed.preview.review?.[key]) ?
               (reviewed.preview.review?.[key] as string[]).join(", ") : String(reviewed.preview.review?.[key] ?? "")) || "—"}</dd></div>)}
               {(index === 0 ? [["branch_template", c.branches]] : index === 1 ? (reviewed.preview.review?.credential_variable ? [["credential_variable", c.credentialVariable]] : []) :
-                index === 2 ? [["hold_label", c.hold], ["exclude_label", c.exclude]] : []).map(([key, label]) =>
+                index === 3 ? [["hold_label", c.hold], ["exclude_label", c.exclude]] : []).map(([key, label]) =>
                   <div key={key}><dt>{label}</dt><dd>{String(reviewed.preview.review?.[key] ?? "—")}</dd></div>)}
             </dl>
           </section>)}
@@ -614,14 +638,14 @@ export function EnrollmentWizard({ locale, csrf, t, onCancel, onOpen, onCreated,
         {draft.kind === "azure_devops" && <aside className="muted"><p>{azureCopy[locale].help}</p><p>{azureCopy[locale].auth}</p></aside>}
         {/* From a URL, the wizard cannot continue until the repository has been read. */}
         {/* Until the repository is read, Read repository is the primary action. */}
-        {step < 4 && <button className={step === 1 && !detected ? "ghost" : "primary"} type="submit"
+        {step < CHECK && <button className={step === 1 && !detected ? "ghost" : "primary"} type="submit"
           disabled={step === 1 && (detecting || !detected?.branches.length || !draft.target_branch)}>{c.continue}</button>}
         {/* Every step reads Back, Continue (Create on the last step), Cancel in one row. */}
-        {step === 4 && <button type="button" className="primary" disabled={!!busy || !preview?.structural_valid} onClick={() => {
-          if (!preview?.structural_valid || !preview.revision || !validateLocal([4])) return;
-          setReviewed({ draft: payload(draft), preview: structuredClone(preview) }); move(5);
+        {step === CHECK && <button type="button" className="primary" disabled={!!busy || !preview?.structural_valid} onClick={() => {
+          if (!preview?.structural_valid || !preview.revision || !validateLocal([CHECK])) return;
+          setReviewed({ draft: payload(draft), preview: structuredClone(preview) }); move(REVIEW);
         }}>{c.continue}</button>}
-        {step === 5 && reviewed && <button type="button" className="primary" onClick={() => void confirm()} disabled={!!busy}>{c.create}</button>}
+        {step === REVIEW && reviewed && <button type="button" className="primary" onClick={() => void confirm()} disabled={!!busy}>{c.create}</button>}
         <button type="button" className="ghost" disabled={busy === "create"} onClick={() => { if (guard()) onCancel(); }}>{c.cancel}</button>
       </div>
     </form>

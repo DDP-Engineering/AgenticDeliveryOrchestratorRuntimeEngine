@@ -8,16 +8,13 @@ execution uses managed Pi and host tools; see
   the generic executor tools: Python 3.11 via uv, Node 22.23.4/npm, git,
   `glab`, `gh`, Pi 1.10.0 (ADORE's only coding agent) with pi-web-access 0.46.0
   under `/opt/pi`, ADORE's Pi guard extension (`pi/adore-guard.ts`, copied to
-  `/opt/adore/pi/`), ADORE's ChatGPT helper (`pi/adore-chatgpt.mjs`, copied to
-  `/opt/adore/pi/adore-chatgpt.mjs`), the ADORE-owned Pi agent directory
+  `/opt/adore/pi/`), the ADORE-owned Pi agent directory
   `/home/adore/.adore-pi-agent`, the non-root `adore` user, fixed mount points,
-  caches, HOME pinning, and Git safe-directory setup. ADORE runs the ChatGPT
-  helper for container execution in a one-off helper container that mounts the server's ChatGPT
-  credential directory (`<ADORE home>/chatgpt`), to sign in with ChatGPT and to
-  get each stage's short-lived access token; a run container never mounts that
-  directory. The manual verifier at
-  `02_Tools/build/verify_container_runtime.sh` checks the pinned tools and loads
-  the ChatGPT helper with an empty credential directory. Rebuild
+  caches, HOME pinning, and Git safe-directory setup. The image carries no
+  ChatGPT helper: the server signs in with ChatGPT and gets each stage's
+  short-lived access token through its own managed Pi, and no container mounts
+  the credential directory (`<ADORE home>/chatgpt`). The manual verifier at
+  `02_Tools/build/verify_container_runtime.sh` checks the pinned tools. Rebuild
   the image after pulling a change to these pins.
 - A runtime project may optionally supply a Dockerfile that extends the base with
   its build and test tools. Tag the resulting image as

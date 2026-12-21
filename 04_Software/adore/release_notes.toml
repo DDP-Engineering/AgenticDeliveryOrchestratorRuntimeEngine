@@ -11,6 +11,26 @@ schema = 1
 [[release]]
 version = "Unreleased"
 
+[[release.entry]]
+category = "new"
+topic = { en = "AI access", fr = "Accès IA", de = "KI-Zugang", ro = "Acces AI" }
+text = { en = "Enrollment has an AI access step. ChatGPT sign-in can also follow later.", fr = "L’inscription a une étape Accès IA. La connexion ChatGPT peut aussi venir plus tard.", de = "Die Aufnahme hat einen Schritt KI-Zugang. Die ChatGPT-Anmeldung geht auch später.", ro = "Înrolarea are pasul Acces AI. Autentificarea ChatGPT se poate face și mai târziu." }
+
+[[release.entry]]
+category = "new"
+topic = { en = "ChatGPT sign-in", fr = "Connexion ChatGPT", de = "ChatGPT-Anmeldung", ro = "Autentificare ChatGPT" }
+text = { en = "Sign in with a code on any device, or use the browser link instead.", fr = "Connectez-vous avec un code sur n’importe quel appareil, ou via le lien du navigateur.", de = "Mit einem Code auf beliebigem Gerät anmelden oder stattdessen den Browserlink nutzen.", ro = "Autentifică-te cu un cod pe orice dispozitiv sau folosește linkul din browser." }
+
+[[release.entry]]
+category = "improved"
+topic = { en = "ChatGPT sign-in", fr = "Connexion ChatGPT", de = "ChatGPT-Anmeldung", ro = "Autentificare ChatGPT" }
+text = { en = "One sign-in serves the whole server. Sign in again once after updating.", fr = "Une connexion sert tout le serveur. Reconnectez-vous une fois après la mise à jour.", de = "Eine Anmeldung gilt für den ganzen Server. Nach dem Update einmal neu anmelden.", ro = "O autentificare servește tot serverul. Autentifică-te din nou o dată după actualizare." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "Enrollment", fr = "Inscription", de = "Aufnahme", ro = "Înrolare" }
+text = { en = "Choosing a reasoning effort no longer stops project creation.", fr = "Le choix de l’effort de raisonnement n’empêche plus la création du projet.", de = "Die Wahl des Denkaufwands verhindert das Anlegen des Projekts nicht mehr.", ro = "Alegerea efortului de raționament nu mai blochează crearea proiectului." }
+
 [[release]]
 version = "0.22.1"
 date = "2026-12-12"

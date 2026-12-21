@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-7065caae"
+
+title = "End a sign-in when OpenAI offers no device-code login"
+
+status = "active"
+
+requirement = "If OpenAI answers that device-code login is not available, then ADORE shall end the pending sign-in, keep the stored credential unchanged and answer chatgpt_device_code_unavailable, which the interface shows in English, French, German and Romanian together with the browser-method action."
+
+verification = "API test with a fake helper reporting device-code-unavailable: start answers chatgpt_device_code_unavailable, status shows no pending sign-in and an existing auth.json is unchanged; web unit test: the code has a sentence in four locales and the panel offers the browser method."
+
+affected_paths = ["04_Software/adore/chatgpt.py", "04_Software/adore/web/app.py", "04_Software/adore/executor/adore-chatgpt.mjs", "04_Software/web/src/errors.ts"]
+
+linked_tests = ["04_Software/tests/test_web_chatgpt.py::test_device_code_login_that_openai_does_not_offer_fails_the_start", "04_Software/tests/test_chatgpt.py::test_device_code_login_that_openai_does_not_offer_fails_at_start", "04_Software/tests/test_chatgpt_helper_script.py::test_a_failed_login_is_reduced_to_one_cause", "04_Software/web/tests/chatgpt.test.mjs"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-21
+updated = 2026-12-21

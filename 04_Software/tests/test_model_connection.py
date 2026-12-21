@@ -7,8 +7,9 @@ import subprocess
 import sys
 
 from adore import chatgpt
-from adore.chatgpt import CONTAINER_SCRIPT, TOKEN_MARGIN_SECONDS
+from adore.chatgpt import TOKEN_MARGIN_SECONDS
 from adore.config import load_config
+from adore.pi_installation import ManagedPi
 from adore.profiles import ProfileStore
 from adore.util import CommandResult
 from adore.web.model_connection import probe_model_connection
@@ -148,7 +149,7 @@ class Runtime:
         self.calls.append((argv, kwargs))
         if "image" in argv and "inspect" in argv:
             return CommandResult(argv, 1 if self.image_missing else 0)
-        if CONTAINER_SCRIPT in argv:
+        if is_server_helper(argv):
             return CommandResult(argv, 0 if self.token_answer.get("status") == "ok" else 1,
                                  stdout=json.dumps(self.token_answer) + "\n")
         if "inspect" in argv:
@@ -174,6 +175,18 @@ class Runtime:
         return subprocess.Popen(  # noqa: S603 - fixed test argv
             [sys.executable, "-I", str(FAKE), str(self.fixture), "--record", str(self.record),
              *self.options], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def is_server_helper(argv) -> bool:
+    """Whether a command is the server's native ChatGPT helper, not a container."""
+    return len(argv) > 1 and Path(str(argv[1])).name == "adore-chatgpt.mjs"
+
+
+@pytest.fixture(autouse=True)
+def managed_pi(tmp_path, monkeypatch):
+    """The server's managed Pi, which answers every ChatGPT token request."""
+    monkeypatch.setattr("adore.pi_installation.verify_pi",
+                        lambda **_: ManagedPi(tmp_path / "node", tmp_path / "pi"))
 
 
 def probe(profiles, runtime: Runtime, **kwargs) -> dict:
@@ -375,7 +388,7 @@ def chatgpt_project(tmp_path, *, state: str = "signed-in"):
     directory = profiles.home / "chatgpt"
     chatgpt.prepare(directory)
     if state != "not-signed-in":
-        (directory / "auth.json").write_text(json.dumps({"openai": {
+        (directory / "auth.json").write_text(json.dumps({"openai-codex": {
             "type": "oauth", "access": "a", "refresh": "r", "expires": 1}}), encoding="utf-8")
     if state == "sign-in-again":
         (directory / "sign-in-again").write_text("", encoding="utf-8")
@@ -389,19 +402,21 @@ def test_chatgpt_probe_answers_with_a_fresh_access_token(tmp_path, monkeypatch):
     runtime = Runtime(tmp_path, "run_connection_test_endpoint")
     result = probe(profiles, runtime)
     assert result == {"executor": "pi", "model": "gpt-5.6-luna", "ready": True, "reason": "ready"}
-    helper = next(argv for argv, _ in runtime.calls if CONTAINER_SCRIPT in argv)
-    assert [helper[i + 1] for i, part in enumerate(helper) if part == "--volume"] == [
-        f"{(profiles.home / 'chatgpt').resolve().as_posix()}:/adore/chatgpt"]
+    helper, options = next((argv, kwargs) for argv, kwargs in runtime.calls
+                           if is_server_helper(argv))
+    # The server's managed helper answers; no helper container and no mount.
+    assert helper[0] == str(tmp_path / "node") and "run" not in helper
+    assert options["env"]["PI_CODING_AGENT_DIR"] == str((profiles.home / "chatgpt").resolve())
     assert int(helper[-1]) >= 90 + TOKEN_MARGIN_SECONDS
     argv, env = runtime.spawned[0]
     assert env["OPENAI_API_KEY"] == CHATGPT_TOKEN
-    assert argv[argv.index("--provider") + 1] == "openai"
+    assert argv[argv.index("--provider") + 1] == "openai-codex"
     run = next(kwargs for argv, kwargs in runtime.calls if "run" in argv and "/adore/io" in
                " ".join(argv))
     assert "OPENAI_API_KEY" not in (run.get("env") or {})
     assert all(CHATGPT_TOKEN not in " ".join(argv) for argv, _ in runtime.calls + runtime.spawned)
-    assert all("/adore/chatgpt" not in " ".join(argv) for argv, _ in runtime.calls
-               if CONTAINER_SCRIPT not in argv)
+    assert all("chatgpt" not in " ".join(argv) for argv, _ in runtime.calls
+               if not is_server_helper(argv))
 
 
 @pytest.mark.parametrize(("state", "answer", "reason"), [

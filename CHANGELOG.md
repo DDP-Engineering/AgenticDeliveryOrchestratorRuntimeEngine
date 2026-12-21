@@ -5,6 +5,20 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Add an AI access step to enrollment; it never blocks Continue, and ChatGPT sign-in may follow later.
+- Sign in with ChatGPT by device code, with the browser link as the fallback.
+
+### Changed
+
+- Sign in with ChatGPT once per server, without a project, container or executor image.
+- Get every ChatGPT stage and model-check token from the server's managed Pi; executor images no longer carry the ChatGPT helper. Sign in with ChatGPT again after updating.
+
+### Fixed
+
+- Keep one reasoning setting when the chosen model's default is replaced, so enrollment can create the project.
+
 ## [0.22.1] - 2026-12-12
 
 ### Changed

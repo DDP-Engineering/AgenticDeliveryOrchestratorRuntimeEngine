@@ -193,7 +193,7 @@ def probe_model_connection(config, runner, env_file: Path, *,
                 if executor.provider == CHATGPT:
                     try:
                         token = chatgpt.bearer_token(
-                            chatgpt.helper_for(config, None, runner=bounded),
+                            chatgpt.NativeHelper(runner=bounded),
                             chatgpt_dir or chatgpt.credential_dir(),
                             LOCAL_TIMEOUT_SECONDS + chatgpt.TOKEN_MARGIN_SECONDS,
                             timeout=max(1.0, deadline - monotonic() - 10))
@@ -266,7 +266,7 @@ def probe_model_connection(config, runner, env_file: Path, *,
     if subscription:
         try:
             token = chatgpt.bearer_token(
-                runtime, chatgpt_dir or chatgpt.credential_dir(),
+                chatgpt.NativeHelper(runner=bounded), chatgpt_dir or chatgpt.credential_dir(),
                 PROBE_SECONDS + chatgpt.TOKEN_MARGIN_SECONDS,
                 timeout=max(1.0, deadline - monotonic() - 10))
         except chatgpt.ChatGptError as exc:

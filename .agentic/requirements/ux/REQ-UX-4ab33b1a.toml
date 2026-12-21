@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-UX-4ab33b1a"
+
+title = "Correct a failed sign-in check in the AI access step"
+
+status = "active"
+
+requirement = "When the enrollment check step reports the check executor_sign_in as not passed, its correction action shall open the AI access step and move focus to the ChatGPT sign-in panel."
+
+verification = "Chromium enrollment with ChatGPT and no sign-in: the check step lists the sign-in check as failed; activating its correction opens AI access with focus inside the sign-in panel; a failed git check still corrects to the repository step."
+
+affected_paths = ["04_Software/web/src/EnrollmentWizard.tsx", "04_Software/web/src/enrollmentCopy.ts", "04_Software/web/src/ChatGptSignIn.tsx"]
+
+linked_tests = ["04_Software/web/e2e/enrollment.spec.ts", "04_Software/web/tests/chatgpt.test.mjs"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-21
+updated = 2026-12-21

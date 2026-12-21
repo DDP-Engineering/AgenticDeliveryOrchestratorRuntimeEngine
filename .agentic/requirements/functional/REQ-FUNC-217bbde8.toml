@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-217bbde8"
+
+title = "End a device-code sign-in whose code expired"
+
+status = "active"
+
+requirement = "If a device code is not approved before it expires, then ADORE shall end the pending sign-in, keep the stored credential unchanged and report chatgpt_device_code_expired on the next status read."
+
+verification = "API test with a fake helper that reports device-code-expired: the next GET answers chatgpt_device_code_expired once, then reports no pending sign-in; a stored credential is unchanged; an approval before expiry still signs in."
+
+affected_paths = ["04_Software/adore/chatgpt.py", "04_Software/adore/web/app.py", "04_Software/adore/executor/adore-chatgpt.mjs", "04_Software/web/src/errors.ts"]
+
+linked_tests = ["04_Software/tests/test_web_chatgpt.py::test_a_device_code_that_is_not_approved_is_reported_on_the_next_read", "04_Software/tests/test_chatgpt.py::test_a_device_code_that_is_not_approved_ends_the_sign_in", "04_Software/tests/test_chatgpt_helper_script.py::test_a_failed_login_is_reduced_to_one_cause", "04_Software/web/tests/chatgpt.test.mjs"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-21
+updated = 2026-12-21

@@ -139,9 +139,9 @@ def test_catalog_hosts_are_validated(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_provider_choices_map_to_pi_and_their_key_variable() -> None:
-    """chatgpt is Pi's openai without a key variable; custom is the endpoint."""
+    """chatgpt is Pi's openai-codex without a key variable; custom is the endpoint."""
     assert pi_provider("openai") == "openai" and credential_variable("openai") == "OPENAI_API_KEY"
-    assert pi_provider("chatgpt") == "openai" and credential_variable("chatgpt") is None
+    assert pi_provider("chatgpt") == "openai-codex" and credential_variable("chatgpt") is None
     assert pi_provider("custom") == "adore-endpoint"
     assert credential_variable("custom") == ENDPOINT_KEY_VARIABLE
     assert credential_variable("no-such-provider") is None
@@ -249,3 +249,14 @@ def test_endpoint_models_json_has_the_spike_shape_with_and_without_a_key(tmp_pat
     path.write_text(BASE + '\n[executor]\nprovider = "openai"\nmodel = "gpt-5.4"\n',
                     encoding="utf-8")
     assert models_json(load_config(path).executor, has_key=True) is None
+
+
+def test_chatgpt_models_json_names_only_the_token_variable(tmp_path: Path) -> None:
+    """A ChatGPT run gets Pi's openai-codex key from the launch env, never a literal token."""
+    path = tmp_path / "config.toml"
+    path.write_text(BASE + '\n[executor]\nprovider = "chatgpt"\nmodel = "gpt-6.2-sol"\n',
+                    encoding="utf-8")
+    executor = load_config(path).executor
+    for has_key in (False, True):
+        assert models_json(executor, has_key=has_key) == {
+            "providers": {"openai-codex": {"apiKey": "$OPENAI_API_KEY"}}}

@@ -47,14 +47,15 @@ Valorile credențialelor nu apar niciodată în fișierul de configurare, în re
 
 ## Autentificare cu ChatGPT {#chatgpt}
 
-Un singur cont ChatGPT Plus sau Pro servește toate proiectele de pe acest server ADORE al căror furnizor este **Abonament ChatGPT**. Administratorii se autentifică în **Autentificare** a unui astfel de proiect; ADORE rulează autentificarea OpenAI a lui Pi, deci serverul nu are nevoie de browser.
+Un singur cont ChatGPT Plus sau Pro servește toate proiectele de pe acest server ADORE al căror furnizor este **Abonament ChatGPT**.
 
-Pe serverul nativ, Pi poate primi direct redirecționarea browserului, iar ADORE afișează automat finalizarea. Dacă rămâne în așteptare, folosiți pașii manuali de redirecționare de mai jos.
+Administratorii se autentifică în pasul de înrolare **Acces AI** sau la **Autentificare** într-un astfel de proiect. ADORE rulează pe server autentificarea OpenAI proprie a lui Pi; o aprobați în orice browser, pe orice dispozitiv.
 
-1. Alegeți **Autentificare cu ChatGPT**.
-2. Deschideți **Deschide pagina de autentificare ChatGPT** pe calculatorul dumneavoastră și autentificați-vă cu contul ChatGPT. Linkul este valabil 15 minute.
-3. Browserul afișează apoi o pagină de eroare la `127.0.0.1:1455`. Este normal: copiați adresa completă din bara de adrese.
-4. Lipiți-o în **Adresa de redirecționare** și alegeți **Finalizează autentificarea**.
+1. Alegeți **Autentificare cu ChatGPT**. Panoul afișează un cod unic și pagina OpenAI `https://auth.openai.com/codex/device`; **Copiază codul** și **Copiază adresa** le copiază.
+2. Deschideți acea pagină pe orice dispozitiv, autentificați-vă cu contul ChatGPT Plus sau Pro, introduceți codul și permiteți accesul. Codul este valabil 15 minute.
+3. Lăsați panoul deschis: trece singur la **Autentificat**. În înrolare puteți alege **Continuă** între timp sau fără autentificare și vă puteți autentifica mai târziu în Setări.
+
+Dacă OpenAI nu oferă un cod de dispozitiv pentru cont sau preferați altfel, alegeți **Folosește în schimb linkul din browser**: deschideți **Deschide pagina de autentificare ChatGPT**, autentificați-vă, iar browserul deschide apoi o adresă la `localhost:1455` care poate să nu se încarce. Copiați adresa completă din bara de adrese, lipiți-o în **Adresa de redirecționare** și alegeți **Finalizează autentificarea**. Linkul este valabil 15 minute.
 
 Starea este **Autentificat**, **Neautentificat** sau **Autentifică-te din nou**. **Autentifică-te din nou** înseamnă că OpenAI nu mai acceptă autentificarea salvată; lucrările eșuează până când un administrator se autentifică din nou. O adresă de la un link mai vechi este refuzată, iar autentificarea așteaptă în continuare; **Anulează** o încheie. Când OpenAI refuză contul, de exemplu pentru că abonamentul lui nu poate fi partajat, autentificarea se încheie cu acest motiv. **Deconectează ChatGPT** șterge autentificarea salvată.
 
@@ -90,7 +91,7 @@ Folosește **Salvează** pentru ambele setări și confirmă efectele importante
 | Autentificare | Cheia API a furnizorului sau, pentru un abonament ChatGPT, un token de acces de scurtă durată din autentificarea ChatGPT a serverului | Cheia furnizorului sau un token temporar din autentificarea ChatGPT a serverului |
 | Setările agentului | Pi inclus în imagine, cu setări stabilite de ADORE; setările și abilitățile Pi personale nu sunt citite | Pi administrat de ADORE cu setări și extensii proprii |
 | Izolare | Container; cu accesul la internet dezactivat ajunge doar la furnizorul modelului | Doar worktree-ul; comenzile pot ajunge oriunde poate ajunge contul, deci folosiți un cont dedicat cu privilegii minime |
-| Alegere | **Rulează în** → **Container**, implicit, la pasul 2 al înrolării sau în Setări → Agent și model | **Rulează în** → **Instalat pe server**, sau în profilul serverului ori prin înrolare TOML |
+| Alegere | **Rulează în** → **Container**, implicit, la pasul 3 (Mediu) al înrolării sau în Setări → Agent și model | **Rulează în** → **Instalat pe server**, sau în profilul serverului ori prin înrolare TOML |
 
 **Instalat pe server** rulează Pi sub contul de sistem al serviciului ADORE. **PATH pentru uneltele proiectului** stabilește unde caută Pi uneltele. Un câmp gol folosește PATH-ul contului serviciului. Comanda de lansare este fixă.
 
@@ -119,7 +120,7 @@ USER root
 USER adore
 ```
 
-Pentru a folosi imaginea, alegeți **Motor de containere** (Docker sau Podman) și **Imagine executor** la pasul 2 al înrolării sau modificați aceleași rânduri în Setări. Imaginea este un câmp liber cu sugestii citite din imaginile de pe serverul ADORE pentru acel motor (doar administratori); apare un aviz când imaginea introdusă nu este pe server și altul când lista nu poate fi citită.
+Pentru a folosi imaginea, alegeți **Motor de containere** (Docker sau Podman) și **Imagine executor** la pasul 3 (Mediu) al înrolării sau modificați aceleași rânduri în Setări. Imaginea este un câmp liber cu sugestii citite din imaginile de pe serverul ADORE pentru acel motor (doar administratori); apare un aviz când imaginea introdusă nu este pe server și altul când lista nu poate fi citită.
 
 În Setări, editează **Motor de containere** ca să alegi Docker sau Podman detectat pe server, inclusiv în WSL pe Windows. Alege **Comandă manuală pentru container** ca să introduci propria comandă, apoi apasă **Salvează**. Verificarea cerințelor gazdei caută Pi în imaginea aleasă.
 

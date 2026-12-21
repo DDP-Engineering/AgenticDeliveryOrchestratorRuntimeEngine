@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-UX-4bc4ac67"
+
+title = "Continue from the AI access step whatever the sign-in status"
+
+status = "active"
+
+requirement = "The enrollment AI access step shall enable Continue whatever the server's ChatGPT sign-in status, including not signed in, sign-in again and a pending sign-in."
+
+verification = "Chromium enrollment with a fake helper: with ChatGPT selected and the server not signed in, Continue opens the next step; the same holds while a device-code sign-in is pending, and the pending sign-in stays pending."
+
+affected_paths = ["04_Software/web/src/EnrollmentWizard.tsx", "04_Software/web/src/ChatGptSignIn.tsx"]
+
+linked_tests = ["04_Software/web/e2e/enrollment.spec.ts"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-21
+updated = 2026-12-21

@@ -6,13 +6,17 @@ Commercial use requires a separate commercial license.
 See the LICENSE.txt file for full license details. SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 */
 /**
- * ADORE's ChatGPT helper: Pi's own "Sign in with ChatGPT" and token refresh,
- * run by ADORE in a one-off helper container whose only mount is the server's
- * ChatGPT credential directory (PI_CODING_AGENT_DIR).
+ * ADORE's ChatGPT helper: Pi's own ChatGPT Plus/Pro sign-in (provider
+ * openai-codex) and token refresh, run by ADORE with the server's ChatGPT
+ * credential directory as PI_CODING_AGENT_DIR.
  *
- *   login                        print {"event":"auth_url","url"}, read the pasted
- *                                redirect address from stdin, store the credential
- *                                with Pi's AuthStorage (lock, mode 0600), then
+ *   login [--method device_code|browser]
+ *                                device_code (default): print {"event":"device_code",
+ *                                "user_code","verification_uri","expires_in"} and wait
+ *                                while Pi polls OpenAI for the approval;
+ *                                browser: print {"event":"auth_url","url"} and read the
+ *                                pasted redirect address from stdin.
+ *                                Store the credential with Pi's AuthStorage, then
  *                                {"event":"signed-in"} or {"event":"error","code"}
  *   token --min-validity-seconds N
  *                                {"status":"ok","token","expires"} with an access
@@ -34,7 +38,8 @@ const AI = [join(PI, "node_modules", "@earendil-works", "pi-ai"), join(PI, "..",
   .find((path) => existsSync(join(path, "package.json")));
 const DIR = process.env.PI_CODING_AGENT_DIR || "";
 const AUTH = join(DIR, "auth.json");
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CREDENTIAL = "openai-codex";
+const METHODS = ["device_code", "browser"];
 
 function emit(value) {
   process.stdout.write(`${JSON.stringify(value)}\n`);
@@ -57,6 +62,9 @@ function messages(error) {
 /** One cause code for a failed login or refresh. */
 function cause(error, refreshing) {
   const text = messages(error);
+  if (/device code login is not enabled/i.test(text)) return "device-code-unavailable";
+  if (/device flow timed out/i.test(text)) return "device-code-expired";
+  if (/device auth failed/i.test(text)) return "refused";
   if (/subscription_sharing_user_not_eligible|did not include chatgpt\.tokens\.use\.direct/i.test(text)) return "not-eligible";
   if (/expires too soon/i.test(text)) return "too-long";
   if (/authorization failed: access_denied/i.test(text)) return "denied";
@@ -86,40 +94,49 @@ async function load(path) {
 }
 
 if (!DIR || !AI) finish({ status: "failed", event: "error", code: "failed" }, 1);
-const [{ openaiChatGPTOAuth }, { refreshStoredOAuthCredential }, { AuthStorage }] = await Promise.all([
-  load(join(AI, "dist", "auth", "oauth", "openai-chatgpt.js")),
+const [{ openaiCodexOAuth }, { refreshStoredOAuthCredential }, { AuthStorage }] = await Promise.all([
+  load(join(AI, "dist", "auth", "oauth", "openai-codex.js")),
   load(join(AI, "dist", "auth", "resolve.js")),
   load(join(PI, "dist", "core", "auth-storage.js")),
 ]);
 
-async function login() {
-  let deviceId = "";
+async function login(args) {
+  const index = args.indexOf("--method");
+  const method = index < 0 ? "device_code" : args[index + 1];
+  if (!METHODS.includes(method)) finish({ event: "error", code: "failed" }, 1);
   try {
-    deviceId = readFileSync(join(DIR, "device-id"), "utf-8").trim();
     readAuth();
   } catch {
-    finish({ event: "error", code: deviceId ? "unreadable" : "failed" }, 1);
+    finish({ event: "error", code: "unreadable" }, 1);
   }
-  if (!UUID.test(deviceId)) finish({ event: "error", code: "failed" }, 1);
-  const input = createInterface({ input: process.stdin });
-  const pasted = new Promise((resolve) => {
-    input.once("line", resolve);
-    input.once("close", () => resolve(null));
-  });
+  let pasted = null;
+  if (method === "browser") {
+    const input = createInterface({ input: process.stdin });
+    pasted = new Promise((resolve) => {
+      input.once("line", resolve);
+      input.once("close", () => resolve(null));
+    });
+  }
   try {
-    const credential = await openaiChatGPTOAuth.login({
+    const credential = await openaiCodexOAuth.login({
       signal: new AbortController().signal,
       prompt: async (request) => {
-        if (request.type !== "manual_code") throw new Error("unsupported prompt");
+        if (request.type === "select") return method;
+        if (request.type !== "manual_code" || pasted === null) throw new Error("unsupported prompt");
         const line = await pasted;
         if (line === null) throw new Error("Login cancelled");
         return line;
       },
       notify: (event) => {
-        if (event.type === "auth_url") emit({ event: "auth_url", url: event.url });
+        if (method === "device_code" && event.type === "device_code") {
+          emit({ event: "device_code", user_code: event.userCode,
+                 verification_uri: event.verificationUri, expires_in: event.expiresInSeconds });
+        } else if (method === "browser" && event.type === "auth_url") {
+          emit({ event: "auth_url", url: event.url });
+        }
       },
-    }, { getDeviceId: () => deviceId });
-    await AuthStorage.create(AUTH).modify("openai", async () => credential);
+    });
+    await AuthStorage.create(AUTH).modify(CREDENTIAL, async () => credential);
   } catch (error) {
     finish({ event: "error", code: cause(error, false) }, 1);
   }
@@ -133,7 +150,7 @@ async function token(args) {
   const minimum = seconds * 1000;
   let stored;
   try {
-    stored = readAuth().openai;
+    stored = readAuth()[CREDENTIAL];
   } catch {
     finish({ status: "unreadable" }, 1);
   }
@@ -144,7 +161,7 @@ async function token(args) {
   if (needsRefresh(credential)) {
     try {
       credential = await refreshStoredOAuthCredential(
-        AuthStorage.create(AUTH), "openai", openaiChatGPTOAuth, needsRefresh, AbortSignal.timeout(60_000));
+        AuthStorage.create(AUTH), CREDENTIAL, openaiCodexOAuth, needsRefresh, AbortSignal.timeout(60_000));
     } catch (error) {
       finish({ status: cause(error, true) }, 1);
     }
@@ -155,6 +172,6 @@ async function token(args) {
 }
 
 const [command, ...rest] = process.argv.slice(2);
-if (command === "login") await login();
+if (command === "login") await login(rest);
 else if (command === "token") await token(rest);
 else finish({ status: "failed", event: "error", code: "failed" }, 2);

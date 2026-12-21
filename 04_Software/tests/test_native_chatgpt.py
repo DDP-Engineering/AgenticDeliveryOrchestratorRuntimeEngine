@@ -108,14 +108,14 @@ def test_native_sign_in_and_cancel_use_only_owned_process(tmp_path, native):
     def popen(argv, **kwargs):
         directory = kwargs["env"]["PI_CODING_AGENT_DIR"]
         process = subprocess.Popen(
-            [sys.executable, "-I", str(FAKE), "--dir", directory, "login"], **kwargs
+            [sys.executable, "-I", str(FAKE), "--dir", directory, *argv[2:]], **kwargs
         )
         processes.append(process)
         return process
 
     directory = tmp_path / "auth"
-    session = chatgpt.SignIn(helper, directory, popen=popen)
-    url = session.start()
+    session = chatgpt.SignIn(helper, directory, method="browser", popen=popen)
+    url = session.start()["authorize_url"]
     assert url.startswith("https://auth.openai.com/")
     with pytest.raises(chatgpt.ChatGptError, match="state-mismatch"):
         session.submit(f"{CALLBACK}?code=fake&state=foreign-state")
@@ -123,7 +123,7 @@ def test_native_sign_in_and_cancel_use_only_owned_process(tmp_path, native):
     assert chatgpt.status(directory) == "signed-in"
     assert processes[-1].poll() is not None
     other = chatgpt.SignIn(helper, directory, popen=popen)
-    other.start()
+    assert other.start()["method"] == "device_code"
     other.cancel()
     assert processes[-1].poll() is not None
     other.cancel()
@@ -142,12 +142,13 @@ def test_native_missing_pi_is_typed_without_leaking_paths(tmp_path, monkeypatch)
         chatgpt.bearer_token(chatgpt.NativeHelper(), directory, 600)
 
 
-def test_native_helper_is_the_same_pinned_oauth_protocol():
-    """Packaged native and image helpers cannot drift."""
+def test_the_server_helper_is_the_only_copy():
+    """Executor images carry no ChatGPT helper, so server and image cannot drift."""
     root = Path(__file__).resolve().parents[1]
-    assert (root / "adore/executor/adore-chatgpt.mjs").read_bytes() == (
-        root / "docker/pi/adore-chatgpt.mjs"
-    ).read_bytes()
+    assert (root / "adore/executor/adore-chatgpt.mjs").is_file()
+    assert not (root / "docker/pi/adore-chatgpt.mjs").exists()
+    assert "adore-chatgpt" not in (root / "docker/Dockerfile.executor-base").read_text(
+        encoding="utf-8")
 
 
 @pytest.mark.parametrize("system", ["Windows", "Linux"])
@@ -319,7 +320,7 @@ def test_native_sign_in_refuses_failed_completion(tmp_path, native, exit_code, e
     def popen(argv, **kwargs):
         return subprocess.Popen([sys.executable, "-I", "-c", script], **kwargs)
 
-    session = chatgpt.SignIn(helper, tmp_path / "auth", popen=popen)
+    session = chatgpt.SignIn(helper, tmp_path / "auth", method="browser", popen=popen)
     session.start()
     with pytest.raises(chatgpt.ChatGptError, match=expected):
         session.submit(f"{CALLBACK}?code=fake&state={state}")
@@ -345,7 +346,7 @@ def test_native_sign_in_refuses_malformed_error_codes(tmp_path, native, phase, c
     def popen(argv, **kwargs):
         return subprocess.Popen([sys.executable, "-I", "-c", script], **kwargs)
 
-    session = chatgpt.SignIn(helper, tmp_path / "auth", popen=popen)
+    session = chatgpt.SignIn(helper, tmp_path / "auth", method="browser", popen=popen)
     with pytest.raises(chatgpt.ChatGptError, match="helper-failed"):
         if phase == "start":
             session.start()

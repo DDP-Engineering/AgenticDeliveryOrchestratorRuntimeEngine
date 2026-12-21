@@ -283,8 +283,7 @@ class Orchestrator:
         self.questions_file = config.executor.questions_file or DEFAULT_QUESTIONS_FILE
         self.chatgpt_token = chatgpt_token or (
             lambda seconds: chatgpt.bearer_token(
-                chatgpt.helper_for(self.config, self.containers),
-                chatgpt.credential_dir(), seconds))
+                chatgpt.NativeHelper(), chatgpt.credential_dir(), seconds))
 
     @classmethod
     def from_config(

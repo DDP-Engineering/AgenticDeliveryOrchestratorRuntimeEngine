@@ -28,7 +28,6 @@ _ASSETS = (
     "Dockerfile.executor-base",
     "Dockerfile.egress-proxy",
     "pi/adore-guard.ts",
-    "pi/adore-chatgpt.mjs",
 )
 _BUILD_SECONDS = 1800
 _ERRORS = frozenset(
@@ -365,12 +364,7 @@ class EnvironmentPreparation:
                 "python",
                 image,
                 "-c",
-                "import pathlib,shutil; assert shutil.which('pi')"
-                + (
-                    "; assert pathlib.Path('/opt/adore/pi/adore-chatgpt.mjs').is_file()"
-                    if image == EXECUTOR_BASE_IMAGE
-                    else ""
-                ),
+                "import shutil; assert shutil.which('pi')",
             ],
             timeout=30,
         )

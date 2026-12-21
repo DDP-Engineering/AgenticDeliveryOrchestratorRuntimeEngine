@@ -47,14 +47,15 @@ Credential values never appear in the configuration file, reviews, audit records
 
 ## Sign in with ChatGPT {#chatgpt}
 
-One ChatGPT Plus or Pro account serves every project on this ADORE server whose provider is **ChatGPT subscription**. Administrators sign in under **Authentication** of such a project; ADORE runs Pi's own OpenAI sign-in, so the server needs no browser.
+One ChatGPT Plus or Pro account serves every project on this ADORE server whose provider is **ChatGPT subscription**.
 
-On the native server, Pi can receive the browser callback directly and ADORE shows completion automatically. If it stays pending, use the manual redirect steps below.
+Administrators sign in in the enrollment step **AI access** or under **Authentication** of such a project. ADORE runs Pi's own OpenAI sign-in on the server; you approve it in any browser, on any device.
 
-1. Choose **Sign in with ChatGPT**.
-2. Open **Open the ChatGPT sign-in page** on your own computer and sign in with the ChatGPT account. The link is valid for 15 minutes.
-3. The browser then shows an error page at `127.0.0.1:1455`. That is expected: copy the full address from its address bar.
-4. Paste it into **Redirect address** and choose **Complete sign-in**.
+1. Choose **Sign in with ChatGPT**. The panel shows a one-time code and OpenAI's page `https://auth.openai.com/codex/device`; **Copy code** and **Copy address** copy them.
+2. Open that page on any device, sign in with the ChatGPT Plus or Pro account, enter the code and allow access. The code is valid for 15 minutes.
+3. Leave the panel open: it changes to **Signed in** by itself. In enrollment you may **Continue** meanwhile, or without signing in at all, and sign in later in Settings.
+
+If OpenAI offers no device code for the account, or you prefer it, choose **Use the browser link instead**: open **Open the ChatGPT sign-in page**, sign in, and the browser then opens an address at `localhost:1455` that may not load. Copy that full address from the address bar, paste it into **Redirect address** and choose **Complete sign-in**. The link is valid for 15 minutes.
 
 The status is **Signed in**, **Not signed in** or **Sign in again**. **Sign in again** means OpenAI no longer accepts the stored sign-in; jobs fail until an administrator signs in again. An address from an older link is refused and the sign-in keeps waiting; **Cancel** ends it. When OpenAI refuses the account, for example because its plan cannot share the subscription, the sign-in ends with that reason. **Disconnect ChatGPT** deletes the stored sign-in.
 
@@ -90,7 +91,7 @@ Use **Save** for both settings and confirm important effects. With internet acce
 | Sign-in | The provider's API key, or for a ChatGPT subscription a short-lived access token from the server's ChatGPT sign-in | The provider key or a temporary token from the server’s ChatGPT sign-in |
 | Agent settings | The Pi built into the image, with settings fixed by ADORE; personal Pi settings and skills are not read | ADORE-managed Pi with its own settings and extensions |
 | Isolation | Container; with internet access Off it reaches only the model provider | Only the worktree; commands can reach whatever the account can, so use a dedicated least-privilege account |
-| Chosen | **Runs in** → **Container**, the default, on enrollment step 2 or in Settings → Agent and model | **Runs in** → **Installed on the server**, or the server profile or TOML enrollment |
+| Chosen | **Runs in** → **Container**, the default, on enrollment step 3 (Environment) or in Settings → Agent and model | **Runs in** → **Installed on the server**, or the server profile or TOML enrollment |
 
 **Installed on the server** runs Pi under the operating system account running the ADORE service. **Project tools PATH** controls where Pi finds project tools. Leave it empty to use the service account’s PATH. The launch command is fixed.
 
@@ -119,7 +120,7 @@ USER root
 USER adore
 ```
 
-To use the image, choose the **Container runtime** (Docker or Podman) and the **Executor image** on step 2 of enrollment, or edit **Container runtime command** and **Agent container image** in Settings. The image is free text with suggestions read from the images on the ADORE server for that runtime (administrators only); a notice appears when the typed image is not on the server and another when the list cannot be read.
+To use the image, choose the **Container runtime** (Docker or Podman) and the **Executor image** on step 3 (Environment) of enrollment, or edit **Container runtime command** and **Agent container image** in Settings. The image is free text with suggestions read from the images on the ADORE server for that runtime (administrators only); a notice appears when the typed image is not on the server and another when the list cannot be read.
 
 In Settings, edit **Container runtime command** to choose Docker or Podman detected on the server, including commands in Windows WSL. Choose **Manual runtime command** to type your own, then use **Save**. The host prerequisites check looks for Pi in the selected image.
 

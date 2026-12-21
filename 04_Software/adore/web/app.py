@@ -34,7 +34,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from adore import __version__, chatgpt, doctor, metrics
 from adore.aegis import RUN_KINDS
-from adore.branding import EXECUTOR_BASE_IMAGE, EXECUTOR_NAME
+from adore.branding import EXECUTOR_NAME
 from adore.build_bundle import BuildBundleError, export_build_bundle
 from adore.capacity import admission_limit, occupied_slots
 from adore.cli import _NOT_SECRET_KEYS, _SECRET_KEY_RE, _is_secret_key, _newline, _set_toml_scalar
@@ -371,6 +371,12 @@ class ChatGptRedirectInput(BaseModel):
     redirect_url: str = Field(min_length=1, max_length=8192)
 
 
+class ChatGptStartInput(BaseModel):
+    """How the server's ChatGPT sign-in starts: OpenAI's device code or the browser link."""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    method: Literal["device_code", "browser"] = "device_code"
+
+
 #: ChatGPT sign-in cause -> API code.
 _CHATGPT_CODES = {
     "redirect-invalid": "chatgpt_redirect_invalid",
@@ -384,10 +390,13 @@ _CHATGPT_CODES = {
     "failed": "chatgpt_sign_in_refused",
     "unavailable": "chatgpt_sign_in_unavailable",
     "helper-failed": "chatgpt_helper_failed",
+    "device-code-unavailable": "chatgpt_device_code_unavailable",
+    "device-code-expired": "chatgpt_device_code_expired",
 }
 #: HTTP status of a ChatGPT sign-in cause; an OpenAI refusal is 502.
 _CHATGPT_STATUS = {"redirect-invalid": 400, "state-mismatch": 400, "not-pending": 409,
-                   "unreadable": 409, "unavailable": 503, "helper-failed": 503}
+                   "unreadable": 409, "unavailable": 503, "helper-failed": 503,
+                   "device-code-unavailable": 503, "device-code-expired": 410}
 
 
 class NewUser(Credentials):
@@ -1370,8 +1379,16 @@ def _prepare_project(profiles: ProfileStore, body: ProjectInput) -> tuple[dict, 
                     candidate.document = candidate.document.replace(
                         "[executor]\n", "[executor]\n" + env_line + "\n", 1)
             if body.thinking:
-                candidate.document = candidate.document.replace(
-                    "[executor]\n", "[executor]\nthinking = " + json.dumps(body.thinking) + "\n", 1)
+                # The wizard already writes `thinking` for the default OpenAI/ChatGPT
+                # model; the chosen effort replaces it (a second key is invalid TOML).
+                thinking_line = "thinking = " + json.dumps(body.thinking)
+                if re.search(r"(?m)^thinking = ", candidate.document):
+                    candidate.document = re.sub(r"(?m)^thinking = .*?$",
+                                                lambda _match: thinking_line,
+                                                candidate.document, count=1)
+                else:
+                    candidate.document = candidate.document.replace(
+                        "[executor]\n", "[executor]\n" + thinking_line + "\n", 1)
             issues.extend(_config_findings(_config_from_bytes(candidate.document.encode("utf-8"))))
         except WizardError as exc:
             issues.append(_finding("setup_field_invalid", exc.field,
@@ -4350,12 +4367,24 @@ def create_app(home: str | Path | None = None,
             raise _error(503, "executor_credentials_corrupt") from exc
 
     def chatgpt_view() -> dict:
-        """The server's sign-in status and whether a sign-in waits (lock held)."""
+        """
+        The server's sign-in status and the waiting sign-in, if any (lock held).
+        A waiting device-code sign-in adds its code, page and remaining
+                    seconds; a browser one only its method (the link is shown once).
+        """
         session = chatgpt_pending["session"]
         if session is not None and not session.pending:
             session.cancel()
             chatgpt_pending["session"] = session = None
-        return {"status": chatgpt.status(chatgpt_dir), "pending": session is not None}
+        view = {"status": chatgpt.status(chatgpt_dir), "pending": session is not None}
+        if session is not None:
+            view["method"] = session.method
+            if session.device is not None:
+                left = session.device["expires_in"] - (session.clock() - session.started_at)
+                view.update(user_code=session.device["user_code"],
+                            verification_uri=session.device["verification_uri"],
+                            expires_in=max(0, int(left)))
+        return view
 
     def chatgpt_failure(user: dict, exc: chatgpt.ChatGptError, project_name: str = "") -> None:
         """Audit a sign-in failure by cause code only and raise its API error."""
@@ -4384,53 +4413,35 @@ def create_app(home: str | Path | None = None,
                     web.audit(user["id"], "chatgpt-sign-in-completed")
             return chatgpt_view()
 
-    @app.post("/api/v1/projects/{name}/chatgpt-sign-in")
-    @configuration.route(lane="long")
-    def chatgpt_sign_in_start(name: str,
+    @app.post("/api/v1/chatgpt-sign-in")
+    @configuration.route(scope="global", lane="long", resource="chatgpt")
+    def chatgpt_sign_in_start(body: ChatGptStartInput,
                               user: Annotated[dict, Depends(admin_mutation)]) -> dict:
-        """Start Sign in with ChatGPT with this project's runtime and image."""
-        item = project(name, user)
-        if item.archived:
-            raise _error(409, "project_archived")
-        try:
-            config = _config_from_bytes(profiles.config_path(item.name).read_bytes())
-        except (OSError, ValueError, TypeError) as exc:
-            raise _error(503, "config_corrupt") from exc
-        if _config_findings(config):
-            raise _error(409, "invalid_config")
-        manager = None if config.execution.backend == "local" else ContainerManager(
-            config.container.runtime, config.container.image or EXECUTOR_BASE_IMAGE,
-            config.container.uv_cache_volume, config.container.npm_cache_volume,
-            probe_runner, run_args=config.container.run_args,
-            selinux_relabel=config.container.selinux_relabel)
-        if manager is not None:
-            for command, code in (
-                ([*manager.runtime_argv, "info"], "container_runtime_unavailable"),
-                ([*manager.runtime_argv, "image", "inspect", manager.image],
-                 "executor_image_unavailable"),
-            ):
-                if not _container_probe(probe_runner, command):
-                    web.audit(user["id"], "chatgpt-sign-in-failed", item.name, detail=code)
-                    raise _error(503, code)
-        manager = chatgpt.helper_for(config, manager, runner=probe_runner)
+        """
+        Start the server's Sign in with ChatGPT; no project is needed.
+        The managed native Pi helper runs it on every backend, so no
+                    container runtime or executor image takes part.
+        """
+        helper = chatgpt.NativeHelper(runner=probe_runner)
         with chatgpt_lock:
             effect_guard()
             previous = chatgpt_pending["session"]
             if previous is not None:
                 previous.cancel()
             chatgpt_pending["session"] = None
-            session = chatgpt.SignIn(manager, chatgpt_dir, popen=chatgpt_popen)
+            session = chatgpt.SignIn(helper, chatgpt_dir, method=body.method,
+                                     popen=chatgpt_popen)
             try:
                 effect_guard()
-                url = session.start()
+                started = session.start()
             except chatgpt.ChatGptError as exc:
-                chatgpt_failure(user, exc, item.name)
+                chatgpt_failure(user, exc)
             except OSError as exc:
                 session.cancel()
                 raise _error(503, "chatgpt_sign_in_unavailable") from exc
             chatgpt_pending["session"] = session
-            web.audit(user["id"], "chatgpt-sign-in-started", item.name)
-            return {"authorize_url": url, "expires_in": chatgpt.SIGN_IN_SECONDS}
+            web.audit(user["id"], "chatgpt-sign-in-started", detail=body.method)
+            return started
 
     @app.put("/api/v1/chatgpt-sign-in")
     @configuration.route(scope="global", lane="global", resource="chatgpt")

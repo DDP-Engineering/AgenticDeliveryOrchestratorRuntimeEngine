@@ -27,14 +27,15 @@ Have these ready:
 
 Short hints under **Repository URL** explain the address and **Read repository** action. Identity guidance explains the fixed project ID and editable **Display name**.
 
-Choose **Enroll new project** on [Projects](/projects). The guided wizard starts at Repository and identity and takes five steps, and changing any answer makes earlier validation and checks stale.
+Choose **Enroll new project** on [Projects](/projects). The guided wizard starts at Repository and identity and takes six steps, and changing any answer makes earlier validation and checks stale.
 
 When no projects remain, Overview and Projects offer **Enroll new project** and **Import raw configuration** to administrators. Deleting the last project returns you to Projects, where both actions remain available.
 
 | Step | What it asks |
 |---|---|
 | Repository and identity | **Repository URL** and **Read repository**: ADORE fills in **Forge**, **Repository**, **Gitea tea login**, **Target branch** and the project ID for you to confirm, and proposes a **Local clone path** you can change. **Continue** stays disabled until the repository has been read. **Display name** starts as the repository name; **Description** is optional. |
-| Agent and model | Choose **Provider**, **Model** and endpoint details, when needed. Select **Runs in**, the runtime and image for a container. Save the provider key in Settings after creation. For **Installed on the server**, only the current OS account and optional **Project tools PATH** are shown. |
+| AI access | Choose **Provider**, **Model**, **Reasoning effort** and endpoint details, when needed. For an API-key provider the step names the key to save in Settings after creation. For **ChatGPT subscription** it shows the server's [ChatGPT sign-in](/help/executors#chatgpt); signing in is optional here and never blocks **Continue**. |
+| Environment | Select **Runs in**, the runtime and image for a container. For **Installed on the server**, only the current OS account and optional **Project tools PATH** are shown. Extra credential names are optional. |
 | Eligibility, reviewers and limits | **Ready label**, **Approval label**, optional **Reviewers (comma-separated)** and four job limits: executor launches, active seconds, reported cost in USD and changed files. A cost cap of 0 switches that cap off; it does not mean free. |
 | Verification | Opening this step automatically checks the configuration, server folders, Git and forge access. **Recheck environment** repeats these checks. **Workflow** separately reports the observed repository workflow without blocking enrollment. For server execution, **Pi on the server** reports native failures, including incompatible Node versions. Container execution checks the engine and Pi in the local image. Nothing is published. **Continue** opens the review once the setup is valid. |
 | Review and create | Shows the exact candidate and server locations, and a closed **Settings left at their defaults** list of every other setting with its default value (read-only; change them in Settings after creation). **Change** returns to a step. **Create project with pickup stopped** first clones the repository (from a URL), checks the target branch, then saves the project and, unless you untick **Create the ADORE labels in the repository**, creates the missing ADORE labels and lists the result; **Open project** follows. |

@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-b9d0957c"
+
+title = "Start the ChatGPT browser sign-in as a fallback"
+
+status = "active"
+
+requirement = "When an administrator starts the ChatGPT sign-in with the browser method, ADORE shall start Pi's OpenAI Codex browser login through the managed native helper, return its authorization link and wait at most 15 minutes for the redirect address, replacing any earlier pending sign-in."
+
+verification = "Offline API tests with a fake native helper: a browser-method start returns an https://auth.openai.com/ link and the 15-minute expiry; a later device-code start cancels the browser helper; an expired wait reports no pending sign-in."
+
+affected_paths = ["04_Software/adore/chatgpt.py", "04_Software/adore/web/app.py", "04_Software/adore/executor/adore-chatgpt.mjs", "04_Software/web/src/ChatGptSignIn.tsx"]
+
+linked_tests = ["04_Software/tests/test_web_chatgpt.py::test_browser_fallback_signs_the_server_in_and_out", "04_Software/tests/test_chatgpt_helper_script.py::test_browser_login_prints_the_link_and_reads_the_pasted_line", "04_Software/tests/test_chatgpt.py::test_sign_in_returns_the_link_and_stores_the_credential", "04_Software/web/e2e/executor-config.spec.ts"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-21
+updated = 2026-12-21

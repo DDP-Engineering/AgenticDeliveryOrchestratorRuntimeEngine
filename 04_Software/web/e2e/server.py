@@ -335,15 +335,19 @@ def main() -> None:
             return CommandResult(argv=argv, exit_code=(
                 127 if probe_mode["mode"] == "failed" else 0), stdout="fixture-1.0")
 
-        def fixture_chatgpt(argv, **_kwargs):
-            """Start the offline ChatGPT helper on the mounted credential directory."""
+        # Sign-in runs the managed native helper; the fixture stands in for Node/Pi.
+        import adore.pi_installation as pi_installation
+        managed = pi_installation.ManagedPi(home / "fixture-node", home / "fixture-pi")
+        pi_installation.verify_pi = lambda **_kwargs: managed
+        chatgpt_fixture = {"approve_after": "4"}
+
+        def fixture_chatgpt(argv, **kwargs):
+            """Start the offline ChatGPT helper: native argv is node, script, then the helper's own."""
             argv = [str(part) for part in argv]
-            mount = argv[argv.index("--volume") + 1]
-            directory = mount[: -len(":/adore/chatgpt")]
-            script = argv.index("/opt/adore/pi/adore-chatgpt.mjs")
+            directory = kwargs["env"]["PI_CODING_AGENT_DIR"]
             return subprocess.Popen(  # noqa: S603 - fixed offline test helper
                 [sys.executable, "-I", str(SOFTWARE / "tests" / "fake_chatgpt_helper.py"),
-                 "--dir", directory, *argv[script + 1:]],
+                 "--dir", directory, "--approve-after", chatgpt_fixture["approve_after"], *argv[2:]],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
         app = web_app.create_app(home, probe_runner=fixture_probe, chatgpt_popen=fixture_chatgpt,
@@ -370,6 +374,20 @@ def main() -> None:
                           text, count=1)
             path.write_bytes(text.encode("utf-8"))
             return {"provider": value}
+
+        @app.post("/__e2e__/chatgpt")
+        def chatgpt_fixture_control(request: Request, approve_after: float) -> dict:
+            """
+            Set how long the offline device code waits before OpenAI "approves" it.
+            request: Test-control header, never present in the shipped API.
+            approve_after: Seconds, 0.1 to 60.
+            Returns: The delay now used by the next sign-in.
+            Raises HTTPException: For a missing header or a delay out of range.
+            """
+            if request.headers.get("X-ADORE-E2E") != "local-test" or not 0.1 <= approve_after <= 60:
+                raise HTTPException(403, "test runner header and a delay of 0.1 to 60 s required")
+            chatgpt_fixture["approve_after"] = str(approve_after)
+            return {"approve_after": approve_after}
 
         def reset_simulated_starts(name: str) -> None:
             """Remove only terminal offline Start trials from this fixture project."""

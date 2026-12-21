@@ -2239,47 +2239,6 @@ class ContainerManager:
             **background_process_options(),
         )
 
-    def helper_command(
-        self,
-        name: str,
-        argv: Sequence[str],
-        *,
-        mount: tuple[str | Path, str],
-        env: dict[str, str],
-        interactive: bool = False,
-    ) -> list[str]:
-        """
-        Command line of a one-off ADORE helper container from the image.
-        `<runtime> run --rm` with exactly one host bind mount (the
-                    SELinux relabel applies as for run containers), working
-                    directory on that mount, the configured run_args, never an
-                    implicit pull, and the default network: a helper is ADORE's
-                    own tool, not the agent. Its environment holds no secret,
-                    so every value is passed inline. The first argv element is
-                    the entrypoint. The caller bounds the process and removes
-                    the container by `name` if it has to stop it.
-        name: Container name for a forced removal.
-        argv: Entrypoint and its arguments inside the image.
-        mount: (host directory, container directory).
-        env: Non-secret environment.
-        interactive: Attach stdin (`-i`) for a helper that reads it.
-        Returns: The full argv, runtime prefix included.
-        """
-        source, target = mount
-        full = [*self.runtime_argv, "run", "--rm", *(["-i"] if interactive else []),
-                "--name", name, *self.run_args, "--pull=never",
-                "--volume", self._bind_mount(source, target), "--workdir", target]
-        for key, value in env.items():
-            full += ["--env", f"{key}={value}"]
-        return [*full, "--entrypoint", str(argv[0]), self.image, *[str(part) for part in argv[1:]]]
-
-    def remove_helper(self, name: str) -> None:
-        """
-        Force-remove a helper container by name, best effort.
-        name: Helper container name.
-        """
-        self.runner([*self.runtime_argv, "rm", "--force", name])
-
     def _exec_command(
         self,
         name: str,

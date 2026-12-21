@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-UX-fdf6f769"
+
+title = "Show the ChatGPT sign-in panel in the enrollment AI access step"
+
+status = "active"
+
+requirement = "While ChatGPT subscription is the selected provider in the enrollment AI access step, the wizard shall show the server's ChatGPT sign-in panel with its current status, so the administrator can sign in, keep an existing sign-in or disconnect without leaving enrollment."
+
+verification = "Chromium enrollment against the offline server with a fake helper: choose ChatGPT in AI access, see Not signed in, complete a device-code sign-in and see Signed in in the same step; with an existing sign-in the panel opens as Signed in; choosing an API-key provider shows no sign-in panel."
+
+affected_paths = ["04_Software/web/src/EnrollmentWizard.tsx", "04_Software/web/src/ChatGptSignIn.tsx", "04_Software/web/src/chatgptCopy.ts", "04_Software/web/src/enrollmentCopy.ts", "04_Software/web/src/App.tsx", "04_Software/web/e2e/server.py"]
+
+linked_tests = ["04_Software/web/e2e/enrollment.spec.ts"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-21
+updated = 2026-12-21

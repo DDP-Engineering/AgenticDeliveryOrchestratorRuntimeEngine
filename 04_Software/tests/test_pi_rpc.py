@@ -643,7 +643,7 @@ def test_pi_executor_passes_the_provider_and_model_id(tmp_path: Path) -> None:
     chatgpt = FakePi(tmp_path, "run_tool_calls_chatgpt")
     assert PiExecutor("gpt-5.6-luna", provider="chatgpt").run_gate(
         SpawnTarget(chatgpt), worktree, io_dir, PROMPT, timeout=30).ok
-    assert chatgpt.argv[chatgpt.argv.index("--provider") + 1] == "openai"
+    assert chatgpt.argv[chatgpt.argv.index("--provider") + 1] == "openai-codex"
 
 
 def test_pi_executor_writes_the_endpoint_models_json_before_pi_starts(tmp_path: Path) -> None:

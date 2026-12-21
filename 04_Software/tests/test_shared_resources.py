@@ -92,8 +92,8 @@ def test_refresh_is_serial_and_tokens_remain_call_scoped(tmp_path):
     signed_in(directory)
     entered, release, second_started, second_entered = (Event() for _ in range(4))
     class Helper:
-        def helper_command(self, name, argv, **kwargs):
-            return argv
+        def command(self, directory, args):
+            return args, {}
         def runner(self, argv, **kwargs):
             seconds = int(argv[-1])
             if seconds == 1:
@@ -403,8 +403,8 @@ def test_refresh_failure_releases_common_lock_without_touching_peer_credentials(
     previous = (other / "auth.json").read_bytes()
     class Helper:
         fail = True
-        def helper_command(self, name, argv, **kwargs):
-            return argv
+        def command(self, directory, args):
+            return args, {}
         def runner(self, argv, **kwargs):
             if self.fail:
                 raise OSError("injected")

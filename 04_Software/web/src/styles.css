@@ -773,6 +773,14 @@ table caption { text-align: left; font-weight: 600; padding: .6rem 0; }
 .model-connection > [role] { flex-basis: 100%; order: 2; }
 
 .executor-credentials-embedded { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border); }
+.chatgpt-device fieldset, .chatgpt-browser fieldset { border: 0; padding: 0; margin: 0; }
+.chatgpt-device ol { display: grid; gap: 14px; padding-left: 1.2rem; }
+.chatgpt-device .inline-field { margin-top: 6px; }
+.chatgpt-code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 1.5rem; font-weight: 700; letter-spacing: .12em; text-align: center; max-width: 14rem; }
+.chatgpt-waiting { display: flex; align-items: center; gap: 8px; }
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--text); animation: spin 1s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 
 /* Project image definition and bounded evidence remain within Environment. */
 .environment-workspace { max-width: 76rem; margin: 0 auto; }

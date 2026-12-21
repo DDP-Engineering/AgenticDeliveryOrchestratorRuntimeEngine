@@ -1,32 +1,34 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Locale } from "./i18n";
 import { describeError } from "./errors";
-import { chatgptCopy, readChatGptStart, readChatGptView, type ChatGptView } from "./chatgptCopy";
+import { chatgptCopy, deviceOf, readChatGptStart, readChatGptView, type ChatGptActions, type ChatGptDevice,
+  type ChatGptMethod, type ChatGptView } from "./chatgptCopy";
 import { startVisiblePolling } from "./polling";
 
 /**
- * The server's ChatGPT sign-in: status, Pi's OpenAI sign-in link, the pasted
- * redirect address, Cancel and Disconnect. The link and the pasted address live
- * only in component memory; the address is cleared after every attempt.
+ * The server's ChatGPT sign-in: status, OpenAI's one-time device code (default),
+ * the browser link with a pasted redirect address (fallback), Cancel and
+ * Disconnect. Codes, links and the pasted address live only in component
+ * memory; the address is cleared after every attempt. A pending device code is
+ * shown again when the panel remounts, from the server's status.
  */
-export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnect, setPollBlocked }: {
+export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnect, setPollBlocked, hint }: ChatGptActions & {
   locale: Locale;
-  read: () => Promise<unknown>;
-  start: () => Promise<unknown>;
-  complete: (redirectUrl: string) => Promise<unknown>;
-  cancel: () => Promise<unknown>;
-  disconnect: () => Promise<unknown>;
   setPollBlocked: (blocked: boolean) => void;
+  /** Extra guidance under the help text (the enrollment step says signing in is optional). */
+  hint?: string;
 }) {
   const c = chatgptCopy[locale];
   const [view, setView] = useState<ChatGptView | null>(null);
   const [link, setLink] = useState("");
+  const [device, setDevice] = useState<ChatGptDevice | null>(null);
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const waiting = !!link && !!view?.pending;
-  useLayoutEffect(() => { setPollBlocked(busy || waiting); }, [busy, waiting, setPollBlocked]);
+  const waiting = (!!link || !!device) && !!view?.pending;
+  // A device code needs no typing, so only the browser fallback holds the caller's polling.
+  useLayoutEffect(() => { setPollBlocked(busy || waiting && !!link); }, [busy, waiting, link, setPollBlocked]);
   useLayoutEffect(() => () => setPollBlocked(false), [setPollBlocked]);
   const active = useRef(true);
   const acting = useRef(false);
@@ -34,8 +36,10 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
   readStatus.current = read;
   const statusRead = useRef<Promise<ChatGptView> | null>(null);
   const latest = useRef<ChatGptView | null>(null);
+  const codeField = useRef<HTMLInputElement>(null);
+  const pageField = useRef<HTMLInputElement>(null);
   // Every status read joins the same tracked request. Mutations wait for it so
-  // an automatic callback cannot be followed by an obsolete manual completion.
+  // an automatic completion cannot be followed by an obsolete manual one.
   const loadStatus = () => {
     if (statusRead.current) return statusRead.current;
     const request = readStatus.current().then(raw => {
@@ -46,10 +50,15 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
     statusRead.current = request;
     return request;
   };
+  const show = (next: ChatGptView) => {
+    setView(next);
+    if (!next.pending) { setLink(""); setDevice(null); setAddress(""); }
+    else if (next.method === "device_code") setDevice(deviceOf(next));
+  };
 
   useEffect(() => {
     active.current = true;
-    void loadStatus().then(next => { if (active.current) setView(next); })
+    void loadStatus().then(next => { if (active.current) show(next); })
       .catch(() => { if (active.current) setError(c.unreadable); });
     return () => { active.current = false; };
   }, []);
@@ -63,19 +72,19 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
       try {
         const next = await loadStatus();
         if (!current) return;
-        setView(next);
-        if (!next.pending) {
-          setLink(""); setAddress("");
-          if (next.status === "signed-in") { setNotice(c.signedIn); setError(""); }
-        }
-      } catch (failure) { if (current) setError(describeError(locale, failure)); }
+        show(next);
+        if (!next.pending && next.status === "signed-in") { setNotice(c.signedIn); setError(""); }
+      } catch (failure) {
+        // A refused or expired device code ends the sign-in; the next read shows the stored status.
+        if (current) setError(describeError(locale, failure));
+      }
       finally { reading = false; }
     };
     const halt = startVisiblePolling(() => { void refresh(); }, 1000);
     const expiry = window.setTimeout(() => {
-      halt(); setLink(""); setAddress("");
+      halt(); setLink(""); setDevice(null); setAddress("");
       setView(previous => previous ? {...previous, pending: false} : previous);
-    }, 900_000);
+    }, 960_000);
     return () => { current = false; halt(); window.clearTimeout(expiry); };
   }, [view?.pending, locale]);
 
@@ -97,45 +106,87 @@ export function ChatGptSignIn({ locale, read, start, complete, cancel, disconnec
       // Keep mutations serialized through their authoritative status refresh.
       try {
         const next = await loadStatus();
-        if (active.current) { setView(next); if (!next.pending) setLink(""); }
+        if (active.current) show(next);
       } catch { /* Preserve the mutation's own result if this refresh fails. */ }
       acting.current = false;
       if (active.current) setBusy(false);
     }
   };
-  const begin = () => act(start, raw => { setLink(readChatGptStart(raw).authorize_url); setAddress(""); });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const begin = (method: ChatGptMethod) => act(() => start(method), raw => {
+    const started = readChatGptStart(raw);
+    setAddress("");
+    if (started.method === "browser") { setLink(started.authorize_url); setDevice(null); }
+    else { setDevice(deviceOf(started)); setLink(""); }
+  });
+  // No <form>: the panel also sits inside the enrollment wizard's form.
+  const submit = () => {
     const pasted = address.trim();
+    if (!pasted) return;
     setAddress("");
     void act(() => complete(pasted), raw => { setView(readChatGptView(raw)); setLink(""); setNotice(c.signedIn); }, true);
   };
-  const stop = () => act(cancel, raw => { setView(readChatGptView(raw)); setLink(""); });
+  const stop = () => act(cancel, raw => { setView(readChatGptView(raw)); setLink(""); setDevice(null); });
   const remove = () => act(disconnect, raw => { setView(readChatGptView(raw)); setLink(""); setNotice(c.disconnected); });
-  return <section className="executor-credentials-embedded" id="chatgpt-sign-in">
-    <h3>{c.title}</h3>
+  /** Copy to the clipboard; where the browser refuses, select the text for a manual copy. */
+  const copy = async (field: HTMLInputElement | null) => {
+    if (!field) return;
+    try { await navigator.clipboard.writeText(field.value); setNotice(c.copied); }
+    catch { field.focus(); field.select(); }
+  };
+  /** Enter in a panel field never submits an enclosing form. */
+  const enter = (event: KeyboardEvent<HTMLInputElement>, action?: () => void) => {
+    if (event.key === "Enter") { event.preventDefault(); action?.(); }
+  };
+  const minutes = Math.max(1, Math.ceil((device?.expires_in ?? 0) / 60));
+  return <section className="executor-credentials-embedded" id="chatgpt-sign-in" tabIndex={-1} aria-labelledby="chatgpt-sign-in-title">
+    <h3 id="chatgpt-sign-in-title">{c.title}</h3>
     <p className="muted">{c.help}</p>
+    {hint && <p className="field-hint">{hint}</p>}
     {view && <p>{c.status}: <strong data-chatgpt-status={view.status}>{c[view.status]}</strong></p>}
     {view?.status === "sign-in-again" && <p role="note" className="alert">{c.againHelp}</p>}
     {!waiting && <div className="button-row">
-      <button className="primary" type="button" disabled={busy || !view} onClick={() => void begin()}>
+      <button className="primary" type="button" disabled={busy || !view} onClick={() => void begin("device_code")}>
         {view?.status === "not-signed-in" ? c.start : c.restart}</button>
+      <button className="ghost" type="button" disabled={busy || !view} onClick={() => void begin("browser")}>{c.useBrowser}</button>
       <button className="ghost" type="button" disabled={busy || !view || view.status === "not-signed-in"}
         onClick={() => void remove()}>{c.disconnect}</button>
     </div>}
-    {waiting && <form className="form-stack" onSubmit={submit}><fieldset disabled={busy}>
+    {waiting && device && <div className="form-stack chatgpt-device"><fieldset disabled={busy}>
+      <ol>
+        <li>{c.deviceStep1}
+          <div className="inline-field">
+            <input ref={pageField} aria-label={c.copyPage} readOnly value={device.verification_uri} onFocus={event => event.target.select()}
+              onKeyDown={event => enter(event)} />
+            <a className="ghost" href={device.verification_uri} target="_blank" rel="noopener noreferrer">{c.link}</a>
+            <button className="ghost" type="button" onClick={() => void copy(pageField.current)}>{c.copyPage}</button>
+          </div></li>
+        <li>{c.deviceStep2}
+          <div className="inline-field">
+            <input ref={codeField} className="chatgpt-code" aria-label={c.code} readOnly value={device.user_code}
+              onFocus={event => event.target.select()} onKeyDown={event => enter(event)} data-chatgpt-code="" />
+            <button className="primary" type="button" onClick={() => void copy(codeField.current)}>{c.copyCode}</button>
+          </div></li>
+      </ol>
+      <p aria-live="polite" className="chatgpt-waiting"><span className="spinner" aria-hidden="true" /> {c.waiting}</p>
+      <p className="field-hint">{c.codeExpires.replace("{minutes}", String(minutes))}</p>
+      <div className="button-row">
+        <button className="ghost" type="button" onClick={() => void begin("browser")}>{c.useBrowser}</button>
+        <button className="ghost" type="button" onClick={() => void stop()}>{c.cancel}</button>
+      </div>
+    </fieldset></div>}
+    {waiting && !device && <div className="form-stack chatgpt-browser"><fieldset disabled={busy}>
       <ol>
         <li>{c.step1} <a href={link} target="_blank" rel="noopener noreferrer">{c.link}</a></li>
         <li>{c.step2}</li>
       </ol>
       <p className="field-hint">{c.expires}</p>
       <label>{c.field}<input aria-label={c.field} type="text" value={address} autoComplete="off" spellCheck={false}
-        maxLength={8192} placeholder="http://127.0.0.1:1455/auth/callback?…" onChange={event => setAddress(event.target.value)} required /></label>
+        maxLength={8192} placeholder="http://localhost:1455/auth/callback?…" onChange={event => setAddress(event.target.value)} onKeyDown={event => enter(event, submit)} /></label>
       <div className="button-row">
-        <button className="primary" disabled={!address.trim()}>{c.complete}</button>
+        <button className="primary" type="button" disabled={!address.trim()} onClick={submit}>{c.complete}</button>
         <button className="ghost" type="button" onClick={() => void stop()}>{c.cancel}</button>
       </div>
-    </fieldset></form>}
+    </fieldset></div>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert" className="alert">{error}</p>}
   </section>;

@@ -11,9 +11,9 @@ title = "Show provider, model and credential fields with help in four locales"
 
 status = "active"
 
-requirement = """When an administrator opens Settings -> Agent and model or enrollment step 2, the web interface shall show provider, model (Pi's list with free text) and, for an endpoint, its base URL and API type, and shall name the credential the provider needs, in English, French, German and Romanian with help that says an endpoint address is the address as seen from the container."""
+requirement = "When an administrator opens Settings -> Agent and model or the enrollment AI access step, the web interface shall show provider, model (Pi's list with free text), reasoning and, for an endpoint, its base URL and API type, and shall name the credential the provider needs, in English, French, German and Romanian with help that says an endpoint address is the address as seen from the container."
 
-verification = "Browser tests choose a provider and a model, switch to an endpoint, review and apply, and see the credential variable; enrollment step 2 shows the same fields and the review lists them; unit tests check the four locales have the same keys."
+verification = "Browser tests choose a provider and a model, switch to an endpoint, review and apply, and see the credential variable; the enrollment AI access step shows the same fields and the review lists them under AI access; unit tests check the four locales have the same keys."
 
 affected_paths = ["04_Software/web/src/AgentConnectionEditor.tsx", "04_Software/web/src/EnrollmentWizard.tsx", "04_Software/web/src/ExecutorCredentials.tsx", "04_Software/web/src/agentConnection.ts", "04_Software/web/src/enrollmentCopy.ts", "04_Software/web/src/executorSettings.ts", "04_Software/web/src/settingHelp.ts", "04_Software/web/src/help/content/**"]
 
@@ -26,4 +26,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-11-02
-updated = 2026-11-02
+updated = 2026-12-21

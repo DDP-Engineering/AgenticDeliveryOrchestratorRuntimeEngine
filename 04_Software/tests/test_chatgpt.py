@@ -12,40 +12,34 @@ import time
 
 from adore import chatgpt
 from adore.chatgpt import ChatGptError
-from adore.isolation import ContainerManager
 from adore.util import CommandResult
 import pytest
 
 FAKE = Path(__file__).with_name("fake_chatgpt_helper.py")
-MOUNT = "/adore/chatgpt"
-CALLBACK = "http://127.0.0.1:1455/auth/callback"
+CALLBACK = "http://localhost:1455/auth/callback"
 
 
 class FakeRuntime:
-    """Fake container runtime: `run` starts the fake helper on the mounted directory."""
+    """Fake server helper transport: each operation runs the fake helper natively."""
 
     def __init__(self, *options: str, timeout: bool = False) -> None:
         self.options = list(options)
         self.timeout = timeout
         self.calls: list[list[str]] = []
+        self.processes: list[subprocess.Popen] = []
 
-    def _fake(self, argv: list[str]) -> list[str]:
-        volumes = [argv[i + 1] for i, part in enumerate(argv) if part == "--volume"]
-        assert len(volumes) == 1 and volumes[0].endswith(":" + MOUNT), volumes
-        directory = volumes[0][: -len(":" + MOUNT)]
-        script = argv.index(chatgpt.CONTAINER_SCRIPT)
-        return [sys.executable, "-I", str(FAKE), "--dir", directory, *self.options,
-                *argv[script + 1:]]
+    def command(self, directory: Path, args: list[str]) -> tuple[list[str], dict]:
+        """The NativeHelper protocol: argv on the credential directory, no options."""
+        return [sys.executable, "-I", str(FAKE), "--dir", str(Path(directory).resolve()),
+                *self.options, *args], {}
 
     def runner(self, argv, **kwargs) -> CommandResult:
-        """Run the fake helper for `run`; answer `rm` without a container."""
+        """Run the fake helper, or report a wedged one as timed out."""
         argv = [str(part) for part in argv]
         self.calls.append(argv)
-        if "run" not in argv:
-            return CommandResult(argv)
         if self.timeout:
             return CommandResult(argv, 124, timed_out=True)
-        done = subprocess.run(self._fake(argv), capture_output=True, text=True,  # noqa: S603
+        done = subprocess.run(argv, capture_output=True, text=True,  # noqa: S603
                               timeout=30, check=False)
         return CommandResult(argv, done.returncode, done.stdout, done.stderr)
 
@@ -53,20 +47,27 @@ class FakeRuntime:
         """Start the fake login helper with live pipes."""
         argv = [str(part) for part in argv]
         self.calls.append(argv)
-        return subprocess.Popen(self._fake(argv), stdin=subprocess.PIPE,  # noqa: S603
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        process = subprocess.Popen(argv, stdin=subprocess.PIPE,  # noqa: S603
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.processes.append(process)
+        return process
 
 
-def manager(runtime: FakeRuntime) -> ContainerManager:
-    """A container manager bound to the fake runtime."""
-    return ContainerManager("docker", "adore-executor-base:1.0.0", "uv", "npm",
-                            runtime.runner, run_args=["--userns=keep-id"])
+def manager(runtime: FakeRuntime) -> FakeRuntime:
+    """The helper transport a token or sign-in uses: the server's own helper."""
+    return runtime
+
+
+def ended(runtime: FakeRuntime) -> bool:
+    """Whether every helper process this sign-in started has exited."""
+    return bool(runtime.processes) and all(
+        process.poll() is not None for process in runtime.processes)
 
 
 def signed_in(directory: Path, *, expires_in_ms: int = 3_600_000) -> None:
     """Store a fake OAuth credential the way Pi does."""
     chatgpt.prepare(directory)
-    (directory / "auth.json").write_text(json.dumps({"openai": {
+    (directory / "auth.json").write_text(json.dumps({"openai-codex": {
         "type": "oauth", "access": "fake-access-token-1", "refresh": "fake-refresh-1",
         "expires": int(time.time() * 1000) + expires_in_ms, "clientId": "c", "scopes": []}}))
 
@@ -76,13 +77,15 @@ def signed_in(directory: Path, *, expires_in_ms: int = 3_600_000) -> None:
     ("{}", False, "not-signed-in"),
     ('{"anthropic": {"type": "api_key", "key": "x"}}', False, "not-signed-in"),
     ('{"openai": {"type": "oauth", "access": "a", "refresh": "r", "expires": 1}}', False,
+     "not-signed-in"),
+    ('{"openai-codex": {"type": "oauth", "access": "a", "refresh": "r", "expires": 1}}', False,
      "signed-in"),
-    ('﻿{"openai": {"type": "oauth", "access": "a", "refresh": "r", "expires": 1}}', False,
-     "signed-in"),
-    ('{"openai": {"type": "oauth", "access": "a", "refresh": "r", "expires": 1}}', True,
+    ('﻿{"openai-codex": {"type": "oauth", "access": "a", "refresh": "r", "expires": 1}}',
+     False, "signed-in"),
+    ('{"openai-codex": {"type": "oauth", "access": "a", "refresh": "r", "expires": 1}}', True,
      "sign-in-again"),
-    ('{"openai": {"type": "oauth", "access": "a", "expires": 1}}', False, "sign-in-again"),
-    ('{"openai": {"type": "api_key", "key": "k"}}', False, "sign-in-again"),
+    ('{"openai-codex": {"type": "oauth", "access": "a", "expires": 1}}', False, "sign-in-again"),
+    ('{"openai-codex": {"type": "api_key", "key": "k"}}', False, "sign-in-again"),
     ("{broken", False, "sign-in-again"),
     ("[]", False, "sign-in-again"),
 ])
@@ -97,21 +100,19 @@ def test_status_reads_the_credential_files_only(tmp_path, content, mark, expecte
     assert chatgpt.status(directory) == expected
 
 
-def test_credential_directory_is_private_and_keeps_one_device_id(tmp_path):
-    """prepare() creates the directory and a stable installation id."""
+def test_credential_directory_is_private(tmp_path):
+    """prepare() creates the private directory and writes no other file."""
     directory = chatgpt.credential_dir(tmp_path)
     assert directory == tmp_path / "chatgpt"
     chatgpt.prepare(directory)
-    first = (directory / "device-id").read_text(encoding="utf-8")
     chatgpt.prepare(directory)
-    assert (directory / "device-id").read_text(encoding="utf-8") == first
+    assert list(directory.iterdir()) == []
     if os.name == "posix":
         assert directory.stat().st_mode & 0o777 == 0o700
-        assert (directory / "device-id").stat().st_mode & 0o777 == 0o600
 
 
-def test_disconnect_deletes_the_credential_and_keeps_the_device_id(tmp_path):
-    """Disconnect removes auth.json and the mark; the installation id stays."""
+def test_disconnect_deletes_the_credential(tmp_path):
+    """Disconnect removes auth.json and the mark."""
     directory = tmp_path / "chatgpt"
     signed_in(directory)
     (directory / "sign-in-again").write_text("", encoding="utf-8")
@@ -119,26 +120,20 @@ def test_disconnect_deletes_the_credential_and_keeps_the_device_id(tmp_path):
     assert chatgpt.status(directory) == "not-signed-in"
     assert not (directory / "auth.json").exists()
     assert not (directory / "sign-in-again").exists()
-    assert (directory / "device-id").is_file()
     chatgpt.disconnect(directory)
     chatgpt.disconnect(tmp_path / "absent")
 
 
-def test_stage_token_mounts_only_the_credential_directory(tmp_path):
-    """One helper container, one read-write mount, token on stdout only."""
+def test_stage_token_runs_one_server_helper_operation(tmp_path):
+    """One helper operation on the credential directory, token on stdout only."""
     directory = tmp_path / "chatgpt"
     signed_in(directory)
     runtime = FakeRuntime()
     token = chatgpt.bearer_token(manager(runtime), directory, 2100)
     assert token == "fake-access-token-1"
-    run = next(argv for argv in runtime.calls if "run" in argv)
-    assert run[:4] == ["docker", "run", "--rm", "--name"]
-    assert "--pull=never" in run and "--userns=keep-id" in run
-    volumes = [run[i + 1] for i, part in enumerate(run) if part == "--volume"]
-    assert volumes == [f"{directory.resolve().as_posix()}:{MOUNT}"]
-    assert f"PI_CODING_AGENT_DIR={MOUNT}" in run
-    assert run[run.index(chatgpt.CONTAINER_SCRIPT) + 1:] == [
-        "token", "--min-validity-seconds", "2100"]
+    assert len(runtime.calls) == 1
+    run = runtime.calls[0]
+    assert run[-3:] == ["token", "--min-validity-seconds", "2100"]
     assert "fake-access" not in " ".join(run)
 
 
@@ -166,7 +161,7 @@ def test_stage_token_failures_are_typed(tmp_path, setup, options, code, started)
         chatgpt.bearer_token(manager(runtime), directory, 2100)
     assert caught.value.code == code
     assert caught.value.sentence()
-    assert any("run" in argv for argv in runtime.calls) is started
+    assert bool(runtime.calls) is started
     if setup == "expiring":
         assert chatgpt.status(directory) == "sign-in-again"
 
@@ -179,16 +174,15 @@ def test_a_successful_refresh_clears_the_sign_in_again_mark(tmp_path):
     assert chatgpt.status(directory) == "signed-in"
 
 
-def test_a_helper_timeout_removes_the_helper_container(tmp_path):
-    """A wedged helper is reported unavailable and force-removed by name."""
+def test_a_helper_timeout_is_unavailable(tmp_path):
+    """A wedged helper, stopped by the runner's bound, is reported unavailable."""
     directory = tmp_path / "chatgpt"
     signed_in(directory)
     runtime = FakeRuntime(timeout=True)
     with pytest.raises(ChatGptError) as caught:
         chatgpt.bearer_token(manager(runtime), directory, 2100)
     assert caught.value.code == "unavailable"
-    name = next(argv for argv in runtime.calls if "run" in argv)[4]
-    assert ["docker", "rm", "--force", name] in runtime.calls
+    assert len(runtime.calls) == 1
 
 
 def test_concurrent_token_requests_share_the_credential_lock(tmp_path):
@@ -202,31 +196,33 @@ def test_concurrent_token_requests_share_the_credential_lock(tmp_path):
         thread.start()
     for thread in threads:
         thread.join(60)
-    stored = json.loads((directory / "auth.json").read_text(encoding="utf-8"))["openai"]
+    stored = json.loads((directory / "auth.json").read_text(encoding="utf-8"))["openai-codex"]
     assert tokens == ["fake-access-token-2", "fake-access-token-2"]
     assert stored["refresh"] == "fake-refresh-2"
     assert not (directory / "auth.json.lock").exists()
 
 
-def start(tmp_path, *options: str) -> tuple[chatgpt.SignIn, FakeRuntime, Path, Path]:
+def start(tmp_path, *options: str, method: str = "browser",
+          ) -> tuple[chatgpt.SignIn, FakeRuntime, Path, Path]:
     """Start a fake sign-in that records the pasted line."""
     directory = tmp_path / "chatgpt"
     record = tmp_path / "pasted.txt"
     runtime = FakeRuntime("--record", str(record), *options)
-    session = chatgpt.SignIn(manager(runtime), directory, popen=runtime.popen)
+    session = chatgpt.SignIn(manager(runtime), directory, method=method, popen=runtime.popen)
     return session, runtime, directory, record
 
 
 def test_sign_in_returns_the_link_and_stores_the_credential(tmp_path):
     """Link out, matching redirect address in, credential stored, mark cleared."""
     session, runtime, directory, record = start(tmp_path)
-    url = session.start()
+    started = session.start()
+    url = started["authorize_url"]
+    assert started == {"method": "browser", "authorize_url": url,
+                       "expires_in": chatgpt.SIGN_IN_SECONDS}
     assert url.startswith("https://auth.openai.com/") and "state=fake-state" in url
     login = runtime.calls[0]
-    assert login[:5] == ["docker", "run", "--rm", "-i", "--name"]
-    assert [login[i + 1] for i, part in enumerate(login) if part == "--volume"] == [
-        f"{directory.resolve().as_posix()}:{MOUNT}"]
-    assert (directory / "device-id").is_file()
+    assert login[login.index("--dir") + 1] == str(directory.resolve())
+    assert login[-3:] == ["login", "--method", "browser"]
     (directory / "sign-in-again").write_text("", encoding="utf-8")
     redirect = f"{CALLBACK}?code=fake-code&state=fake-state-0123456789&client_id=x"
     session.submit(redirect)
@@ -237,7 +233,9 @@ def test_sign_in_returns_the_link_and_stores_the_credential(tmp_path):
 
 @pytest.mark.parametrize(("address", "code"), [
     ("https://example.com/auth/callback?code=c&state=fake-state-0123456789", "redirect-invalid"),
-    ("http://127.0.0.1:1455/other?code=c&state=fake-state-0123456789", "redirect-invalid"),
+    ("http://localhost:1455/other?code=c&state=fake-state-0123456789", "redirect-invalid"),
+    ("http://127.0.0.1:1455/auth/callback?code=c&state=fake-state-0123456789",
+     "redirect-invalid"),
     (f"{CALLBACK}?state=fake-state-0123456789", "redirect-invalid"),
     ("not a url", "redirect-invalid"),
     (f"{CALLBACK}?code=c&state=another-state", "state-mismatch"),
@@ -286,9 +284,8 @@ def test_cancel_and_expiry_end_the_helper(tmp_path):
     """Cancel stops the waiting helper; an expired sign-in is not pending."""
     session, runtime, _, _ = start(tmp_path)
     session.start()
-    name = runtime.calls[0][5]
     session.cancel()
-    assert session.finished and ["docker", "rm", "--force", name] in runtime.calls
+    assert session.finished and ended(runtime)
     clock = [0.0]
     session, _, _, _ = start(tmp_path)
     session.clock = lambda: clock[0]
@@ -306,7 +303,7 @@ def test_a_helper_that_never_shows_a_link_is_unavailable(tmp_path):
     with pytest.raises(ChatGptError) as caught:
         session.start(timeout=1)
     assert caught.value.code == "unavailable" and session.finished
-    assert any(argv[1:3] == ["rm", "--force"] for argv in runtime.calls)
+    assert ended(runtime)
 
 
 def test_a_helper_silent_after_the_address_is_ended_without_blocking(tmp_path):
@@ -318,28 +315,24 @@ def test_a_helper_silent_after_the_address_is_ended_without_blocking(tmp_path):
         session.submit(f"{CALLBACK}?code=c&state=fake-state-0123456789", timeout=1)
     assert caught.value.code == "unavailable" and session.finished
     assert time.monotonic() - started < 10
-    assert ["docker", "rm", "--force", session.name] in runtime.calls
+    assert ended(runtime)
 
 
-def test_a_bounded_runner_timeout_removes_the_helper(tmp_path):
-    """A runner that raises TimeoutError (the web probe's bound) still cleans up."""
+def test_a_bounded_runner_timeout_is_unavailable(tmp_path):
+    """A runner that raises TimeoutError (the web probe's bound) is a typed failure."""
     directory = tmp_path / "chatgpt"
     signed_in(directory)
     runtime = FakeRuntime()
 
     def bounded(argv, **kwargs):
-        if "run" in [str(part) for part in argv]:
-            runtime.calls.append([str(part) for part in argv])
-            raise TimeoutError()
-        return runtime.runner(argv, **kwargs)
+        runtime.calls.append([str(part) for part in argv])
+        raise TimeoutError()
 
-    container = manager(runtime)
-    container.runner = bounded
+    runtime.runner = bounded
     with pytest.raises(ChatGptError) as caught:
-        chatgpt.bearer_token(container, directory, 2100)
+        chatgpt.bearer_token(manager(runtime), directory, 2100)
     assert caught.value.code == "unavailable"
-    name = next(argv for argv in runtime.calls if "run" in argv)[4]
-    assert ["docker", "rm", "--force", name] in runtime.calls
+    assert len(runtime.calls) == 1
 
 
 def test_an_abandoned_sign_in_ends_itself(tmp_path, monkeypatch):
@@ -351,4 +344,87 @@ def test_an_abandoned_sign_in_ends_itself(tmp_path, monkeypatch):
     while not session.finished and time.monotonic() < deadline:
         time.sleep(0.05)
     assert session.finished
-    assert ["docker", "rm", "--force", session.name] in runtime.calls
+    assert ended(runtime)
+
+
+def wait_finished(session: chatgpt.SignIn) -> bool:
+    """Poll a device-code sign-in until the helper answers (bounded)."""
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        if session.poll():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_device_code_sign_in_needs_no_paste(tmp_path):
+    """The code and address are returned; an approval is observed by poll()."""
+    session, runtime, directory, record = start(tmp_path, method="device_code")
+    started = session.start()
+    assert started == {"method": "device_code", "user_code": "ABCD-1234",
+                       "verification_uri": "https://auth.openai.com/codex/device",
+                       "expires_in": 900}
+    login = runtime.calls[0]
+    assert login[-3:] == ["login", "--method", "device_code"]
+    assert session.pending and session.device == {
+        "user_code": "ABCD-1234", "verification_uri": "https://auth.openai.com/codex/device",
+        "expires_in": 900}
+    with pytest.raises(ChatGptError) as caught:
+        session.submit(f"{CALLBACK}?code=c&state=fake-state-0123456789")
+    assert caught.value.code == "not-pending"
+    assert wait_finished(session)
+    assert chatgpt.status(directory) == "signed-in" and session.finished
+    assert not record.exists()
+
+
+@pytest.mark.parametrize("answer", ["device-code-expired", "denied", "refused"])
+def test_a_device_code_that_is_not_approved_ends_the_sign_in(tmp_path, answer):
+    """Expiry and refusals surface on the next poll and keep the stored credential."""
+    session, _, directory, _ = start(tmp_path, "--answer", answer, method="device_code")
+    signed_in(directory)
+    before = (directory / "auth.json").read_bytes()
+    session.start()
+    with pytest.raises(ChatGptError) as caught:
+        wait_finished(session)
+    assert caught.value.code == answer and session.finished
+    assert (directory / "auth.json").read_bytes() == before
+
+
+def test_device_code_login_that_openai_does_not_offer_fails_at_start(tmp_path):
+    """No device code from OpenAI: start fails with its own cause and nothing waits."""
+    session, _, _, _ = start(tmp_path, "--answer", "device-code-unavailable",
+                             method="device_code")
+    with pytest.raises(ChatGptError) as caught:
+        session.start()
+    assert caught.value.code == "device-code-unavailable" and session.finished
+    assert caught.value.sentence()
+
+
+_DEVICE = "https://auth.openai.com/codex/device"
+
+
+@pytest.mark.parametrize("bad", [
+    {"event": "device_code", "user_code": "x y", "verification_uri": _DEVICE, "expires_in": 900},
+    {"event": "device_code", "user_code": "ABCD-1234",
+     "verification_uri": "https://evil.example/codex/device", "expires_in": 900},
+    {"event": "device_code", "user_code": "ABCD-1234", "verification_uri": _DEVICE,
+     "expires_in": 0},
+    {"event": "auth_url",
+     "url": "https://auth.openai.com/oauth/authorize?state=fake-state-0123456789"},
+])
+def test_a_device_code_start_refuses_an_unexpected_first_answer(tmp_path, bad):
+    """Only a well-formed device code on OpenAI's own page starts a device sign-in."""
+    script = tmp_path / "helper.py"
+    script.write_text("import json,sys,time\nprint(json.dumps(" + repr(bad) + "),flush=True)\n"
+                      "time.sleep(30)\n", encoding="utf-8")
+
+    def popen(argv, **kwargs):
+        return subprocess.Popen([sys.executable, "-I", str(script)],  # noqa: S603
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL)
+
+    session = chatgpt.SignIn(manager(FakeRuntime()), tmp_path / "chatgpt",
+                             method="device_code", popen=popen)
+    with pytest.raises(ChatGptError) as caught:
+        session.start(timeout=10)
+    assert caught.value.code == "helper-failed" and session.finished

@@ -47,14 +47,15 @@ Zugangsdatenwerte erscheinen nie in der Konfigurationsdatei, in Prüfungen, Audi
 
 ## Mit ChatGPT anmelden {#chatgpt}
 
-Ein ChatGPT-Plus- oder -Pro-Konto dient allen Projekten dieses ADORE-Servers, deren Anbieter **ChatGPT-Abonnement** ist. Administratoren melden sich unter **Authentifizierung** eines solchen Projekts an; ADORE führt die OpenAI-Anmeldung von Pi aus, daher braucht der Server keinen Browser.
+Ein ChatGPT-Plus- oder -Pro-Konto dient allen Projekten dieses ADORE-Servers, deren Anbieter **ChatGPT-Abonnement** ist.
 
-Auf dem nativen Server kann Pi den Browser-Rückruf direkt empfangen und ADORE zeigt den Abschluss automatisch an. Andernfalls folgen Sie den manuellen Schritten unten.
+Administratoren melden sich im Registrierungsschritt **KI-Zugang** oder unter **Authentifizierung** eines solchen Projekts an. ADORE führt Pis eigene OpenAI-Anmeldung auf dem Server aus; Sie geben sie in einem beliebigen Browser auf einem beliebigen Gerät frei.
 
-1. Wählen Sie **Mit ChatGPT anmelden**.
-2. Öffnen Sie **ChatGPT-Anmeldeseite öffnen** auf Ihrem eigenen Computer und melden Sie sich mit dem ChatGPT-Konto an. Der Link ist 15 Minuten gültig.
-3. Der Browser zeigt danach eine Fehlerseite unter `127.0.0.1:1455`. Das ist erwartet: Kopieren Sie die vollständige Adresse aus seiner Adressleiste.
-4. Fügen Sie sie unter **Weiterleitungsadresse** ein und wählen Sie **Anmeldung abschließen**.
+1. Wählen Sie **Mit ChatGPT anmelden**. Der Bereich zeigt einen Einmalcode und OpenAIs Seite `https://auth.openai.com/codex/device`; **Code kopieren** und **Adresse kopieren** kopieren sie.
+2. Öffnen Sie diese Seite auf einem beliebigen Gerät, melden Sie sich mit dem ChatGPT-Plus- oder -Pro-Konto an, geben Sie den Code ein und erlauben Sie den Zugriff. Der Code ist 15 Minuten gültig.
+3. Lassen Sie den Bereich offen: Er wechselt von selbst zu **Angemeldet**. In der Registrierung können Sie währenddessen oder ganz ohne Anmeldung **Weiter** wählen und sich später in den Einstellungen anmelden.
+
+Bietet OpenAI für das Konto keinen Gerätecode an oder bevorzugen Sie es, wählen Sie **Stattdessen den Browser-Link verwenden**: Öffnen Sie **ChatGPT-Anmeldeseite öffnen**, melden Sie sich an; der Browser öffnet danach eine Adresse unter `localhost:1455`, die eventuell nicht lädt. Kopieren Sie diese vollständige Adresse aus der Adressleiste, fügen Sie sie unter **Weiterleitungsadresse** ein und wählen Sie **Anmeldung abschließen**. Der Link ist 15 Minuten gültig.
 
 Der Status ist **Angemeldet**, **Nicht angemeldet** oder **Erneut anmelden**. **Erneut anmelden** bedeutet, dass OpenAI die gespeicherte Anmeldung nicht mehr annimmt; Aufträge schlagen fehl, bis sich ein Administrator erneut anmeldet. Eine Adresse von einem älteren Link wird abgelehnt und die Anmeldung wartet weiter; **Abbrechen** beendet sie. Lehnt OpenAI das Konto ab, etwa weil sein Abo nicht geteilt werden kann, endet die Anmeldung mit diesem Grund. **ChatGPT trennen** löscht die gespeicherte Anmeldung.
 
@@ -90,7 +91,7 @@ Verwenden Sie **Speichern** für beide Einstellungen und bestätigen Sie wichtig
 | Anmeldung | Der API-Schlüssel des Anbieters oder, bei einem ChatGPT-Abonnement, ein kurzlebiges Zugriffstoken aus der ChatGPT-Anmeldung des Servers | Der Anbieterschlüssel oder ein temporäres Token der ChatGPT-Anmeldung des Servers |
 | Agent-Einstellungen | Das im Image enthaltene Pi mit von ADORE festgelegten Einstellungen; persönliche Pi-Einstellungen und Skills werden nicht gelesen | Von ADORE verwaltetes Pi mit eigenen Einstellungen und Erweiterungen |
 | Isolation | Container; bei ausgeschaltetem Internetzugang erreicht er nur den Modellanbieter | Nur der Worktree; Befehle erreichen alles, was das Konto erreicht, verwenden Sie daher ein eigenes Konto mit minimalen Rechten |
-| Gewählt | **Ausführung** → **Container**, Standard, in Schritt 2 der Registrierung oder unter Einstellungen → Agent und Modell | **Ausführung** → **Auf dem Server installiert**, oder im Serverprofil oder per TOML-Registrierung |
+| Gewählt | **Ausführung** → **Container**, Standard, in Schritt 3 (Umgebung) der Registrierung oder unter Einstellungen → Agent und Modell | **Ausführung** → **Auf dem Server installiert**, oder im Serverprofil oder per TOML-Registrierung |
 
 **Auf dem Server installiert** startet Pi unter dem Systemkonto des ADORE-Dienstes. Der **PATH für Projektwerkzeuge** legt fest, wo Pi die Werkzeuge findet. Ein leeres Feld verwendet den PATH des Dienstkontos. Der Startbefehl ist fest.
 
@@ -119,7 +120,7 @@ USER root
 USER adore
 ```
 
-Um das Image zu verwenden, wählen Sie in Schritt 2 der Registrierung die **Container-Laufzeit** (Docker oder Podman) und das **Executor-Image**, oder bearbeiten Sie dieselben Zeilen in den Einstellungen. Das Image ist ein freies Textfeld mit Vorschlägen aus den Images auf dem ADORE-Server für diese Laufzeit (nur für Administratoren); ein Hinweis erscheint, wenn das eingegebene Image nicht auf dem Server ist, ein weiterer, wenn die Liste nicht gelesen werden kann.
+Um das Image zu verwenden, wählen Sie in Schritt 3 (Umgebung) der Registrierung die **Container-Laufzeit** (Docker oder Podman) und das **Executor-Image**, oder bearbeiten Sie dieselben Zeilen in den Einstellungen. Das Image ist ein freies Textfeld mit Vorschlägen aus den Images auf dem ADORE-Server für diese Laufzeit (nur für Administratoren); ein Hinweis erscheint, wenn das eingegebene Image nicht auf dem Server ist, ein weiterer, wenn die Liste nicht gelesen werden kann.
 
 Bearbeiten Sie in den Einstellungen **Container-Laufzeit**, um auf dem Server erkanntes Docker oder Podman zu wählen, auch in Windows-WSL. Wählen Sie **Manueller Container-Befehl** für einen eigenen Befehl und danach **Speichern**. Die Host-Prüfung sucht Pi im gewählten Image.
 

@@ -18,6 +18,11 @@ CUSTOM = "custom"
 ENDPOINT_PROVIDER = "adore-endpoint"
 #: Credential variable of an endpoint key (optional).
 ENDPOINT_KEY_VARIABLE = "ADORE_ENDPOINT_API_KEY"
+#: Pi provider a ChatGPT subscription runs as, and the host it calls.
+CHATGPT_PI_PROVIDER = "openai-codex"
+CHATGPT_HOST = "chatgpt.com"
+#: Launch variable holding a ChatGPT run's short-lived access token.
+CHATGPT_TOKEN_VARIABLE = "OPENAI_API_KEY"
 #: Literal key Pi sends to an endpoint that needs none.
 ENDPOINT_NO_KEY = "adore-no-key"
 #: Pi API types an endpoint may speak (Pi docs/models-configuration.md).
@@ -176,9 +181,9 @@ def pi_provider(provider: str) -> str:
     """
     The provider id Pi is started with (`--provider`).
     provider: `[executor] provider` value.
-    Returns: `openai` for chatgpt, `adore-endpoint` for custom, else the id.
+    Returns: `openai-codex` for chatgpt, `adore-endpoint` for custom, else the id.
     """
-    return {CHATGPT: "openai", CUSTOM: ENDPOINT_PROVIDER}.get(provider, provider)
+    return {CHATGPT: CHATGPT_PI_PROVIDER, CUSTOM: ENDPOINT_PROVIDER}.get(provider, provider)
 
 
 def valid_endpoint_url(value: object) -> bool:
@@ -244,11 +249,14 @@ def provider_hosts(executor) -> list[str]:
     """
     The hosts Pi reaches for the configured provider.
     A catalog provider uses the hosts of Pi's own base URLs; a
-                ChatGPT subscription runs as Pi provider openai on its API host
-                (the token refresh runs elsewhere); an endpoint is its URL's host.
+                ChatGPT subscription runs as Pi provider openai-codex on
+                chatgpt.com (the token refresh runs elsewhere); an endpoint is
+                its URL's host.
     executor: `ExecutorConfig` (validated).
     Returns: Host names or IP addresses; empty for an unknown provider.
     """
+    if executor.provider == CHATGPT:
+        return [CHATGPT_HOST]
     if executor.provider == CUSTOM:
         host = urlsplit(executor.endpoint.base_url).hostname
         return [host] if host else []
@@ -258,11 +266,16 @@ def provider_hosts(executor) -> list[str]:
 
 def models_json(executor, has_key: bool) -> dict | None:
     """
-    Pi's models.json for an OpenAI-compatible endpoint.
+    Pi's models.json for an OpenAI-compatible endpoint or a ChatGPT run.
+    Pi's openai-codex provider takes no key variable of its own, so a
+                ChatGPT run names the launch's short-lived token variable as
+                the provider's key; the document never holds the token.
     executor: `ExecutorConfig` (validated).
     has_key: Whether ADORE_ENDPOINT_API_KEY holds a value for the run.
-    Returns: The document for `provider = "custom"`, else None.
+    Returns: The document for `provider = "custom"` or `"chatgpt"`, else None.
     """
+    if executor.provider == CHATGPT:
+        return {"providers": {CHATGPT_PI_PROVIDER: {"apiKey": f"${CHATGPT_TOKEN_VARIABLE}"}}}
     if executor.provider != CUSTOM:
         return None
     return {"providers": {ENDPOINT_PROVIDER: {

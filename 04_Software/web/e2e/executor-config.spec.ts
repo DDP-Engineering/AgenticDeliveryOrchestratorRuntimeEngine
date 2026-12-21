@@ -251,45 +251,56 @@ test("estimated prices live in Agent and model for administrators only",async({p
  await expect(page.getByRole("heading",{name:"Estimated prices",exact:true})).toHaveCount(0);
 });
 
-test("an administrator signs the server in with ChatGPT and disconnects it",async({page})=>{
+test("an administrator signs the server in with ChatGPT by device code or browser link and disconnects it",async({page})=>{
+ test.setTimeout(60_000);
  await page.context().route("**/*", route => new URL(route.request().url()).origin === "http://127.0.0.1:18765" ? route.continue() : route.abort());
  const fixture=(value:string)=>page.request.post(`/__e2e__/provider?value=${value}`,{headers:{"X-ADORE-E2E":"local-test"}});
+ const approval=(seconds:number)=>page.request.post(`/__e2e__/chatgpt?approve_after=${seconds}`,{headers:{"X-ADORE-E2E":"local-test"}});
  expect((await fixture("chatgpt")).ok()).toBe(true);
+ expect((await approval(3)).ok()).toBe(true);
  try {
   await page.goto("/");await page.getByLabel("Username",{exact:false}).fill("admin");await page.getByLabel("Password",{exact:false}).fill("admin");await page.getByRole("button",{name:"Sign in",exact:true}).click();
   await expect(page.getByRole("navigation",{name:"Primary navigation",exact:true})).toBeVisible();
   const projects=await(await page.request.get("/api/v1/projects")).json();const id=projects.find((p:{name:string})=>p.name==="alpha").id;
   await page.goto(`/projects/${id}/configuration`);await page.getByText(/^Agent and model \(\d+\)$/).click();
   await page.locator('[data-setting-topic="authentication"] > summary').click();
-  const panel=page.locator("#chatgpt-sign-in"),c=chatgptCopy.en;
+  const panel=page.locator("#chatgpt-sign-in"),c=chatgptCopy.en,status=panel.locator("[data-chatgpt-status]");
   await expect(panel.getByRole("heading",{name:c.title,exact:true})).toBeVisible();
   await expect(page.getByRole("heading",{name:"Provider API key",exact:true})).toHaveCount(0);
-  await expect(panel.locator("[data-chatgpt-status]")).toHaveText(c["not-signed-in"]);
-  expect((await page.request.post("/__e2e__/enrollment?mode=failed",{headers:{"X-ADORE-E2E":"local-test"}})).ok()).toBe(true);
+  await expect(status).toHaveText(c["not-signed-in"]);
+  // Device code: the code and OpenAI's page, no paste, then signed in once approved.
   await panel.getByRole("button",{name:c.start,exact:true}).click();
-  await expect(panel.getByRole("alert")).toHaveText(errorMessages.en.container_runtime_unavailable);
-  await expect(panel.getByRole("link",{name:c.link,exact:true})).toHaveCount(0);
-  expect((await page.request.post("/__e2e__/enrollment?mode=partial",{headers:{"X-ADORE-E2E":"local-test"}})).ok()).toBe(true);
-  await panel.getByRole("button",{name:c.start,exact:true}).click();
+  await expect(panel.getByLabel(c.code,{exact:true})).toHaveValue("ABCD-1234");
+  const devicePage=panel.getByRole("link",{name:c.link,exact:true});
+  await expect(devicePage).toHaveAttribute("href","https://auth.openai.com/codex/device");
+  await expect(devicePage).toHaveAttribute("target","_blank");await expect(devicePage).toHaveAttribute("rel","noopener noreferrer");
+  await expect(panel).toContainText(c.waiting);
+  await expect(panel.getByLabel(c.field,{exact:true})).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(status).toHaveText(c["signed-in"],{timeout:15_000});
+  await expect(panel.getByRole("status")).toHaveText(c.signedIn);
+  await expect(panel.getByLabel(c.code,{exact:true})).toHaveCount(0);
+  await page.setViewportSize({width:1280,height:800});
+  // Browser fallback: link out, a wrong address is refused, the right one signs in.
+  await panel.getByRole("button",{name:c.useBrowser,exact:true}).click();
   const link=panel.getByRole("link",{name:c.link,exact:true});
   await expect(link).toHaveAttribute("href",/^https:\/\/auth\.openai\.com\//);
   await expect(link).toHaveAttribute("target","_blank");await expect(link).toHaveAttribute("rel","noopener noreferrer");
   const field=panel.getByLabel(c.field,{exact:true});
-  await field.fill("http://127.0.0.1:1455/auth/callback?code=c&state=another-attempt");
+  await field.fill("http://localhost:1455/auth/callback?code=c&state=another-attempt");
   await panel.getByRole("button",{name:c.complete,exact:true}).click();
   await expect(panel.getByRole("alert")).toContainText(errorMessages.en.chatgpt_state_mismatch);
   await expect(link).toBeVisible();await expect(field).toHaveValue("");
-  await field.fill("http://127.0.0.1:1455/auth/callback?code=fake-code&state=fake-state-0123456789&client_id=x");
-  await panel.getByRole("button",{name:c.complete,exact:true}).click();
-  await expect(panel.locator("[data-chatgpt-status]")).toHaveText(c["signed-in"]);
+  await field.fill("http://localhost:1455/auth/callback?code=fake-code&state=fake-state-0123456789&client_id=x");
+  await field.press("Enter");
+  await expect(status).toHaveText(c["signed-in"]);
   await expect(panel.getByRole("status")).toHaveText(c.signedIn);await expect(link).toHaveCount(0);
-  await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await panel.getByRole("button",{name:c.disconnect,exact:true}).click();
-  await expect(panel.locator("[data-chatgpt-status]")).toHaveText(c["not-signed-in"]);
+  await expect(status).toHaveText(c["not-signed-in"]);
  } finally {
   await page.request.delete("/api/v1/chatgpt-sign-in",{headers:{"X-CSRF-Token":(await(await page.request.get("/api/v1/session")).json()).csrf}}).catch(()=>undefined);
+  expect((await approval(4)).ok()).toBe(true);
   expect((await fixture("openai")).ok()).toBe(true);
-  expect((await page.request.post("/__e2e__/enrollment?mode=failed",{headers:{"X-ADORE-E2E":"local-test"}})).ok()).toBe(true);
  }
 });
 
@@ -302,11 +313,12 @@ for (const manualRace of [false,true]) {
   let releaseStatus=()=>{}, announcePoll=()=>{};
   const released=new Promise<void>(resolve=>{releaseStatus=resolve;});
   const polled=new Promise<void>(resolve=>{announcePoll=resolve;});
-  await page.route("**/api/v1/projects/*/chatgpt-sign-in",async route=>{
-    started=true;
-    await route.fulfill({json:{authorize_url:"https://auth.openai.com/authorize?state=callback-test-state",expires_in:900}});
-  });
   await page.route("**/api/v1/chatgpt-sign-in",async route=>{
+    if(route.request().method()==="POST") {
+      started=true;
+      await route.fulfill({json:{method:"browser",authorize_url:"https://auth.openai.com/authorize?state=callback-test-state",expires_in:900}});
+      return;
+    }
     if(route.request().method()==="PUT") {
       pasted++; await released;
       await route.fulfill({status:409,json:{detail:{code:"chatgpt_sign_in_not_pending"}}}); return;
@@ -328,10 +340,10 @@ for (const manualRace of [false,true]) {
     await page.getByText(/^Agent and model \(\d+\)$/).click();
     await page.locator('[data-setting-topic="authentication"] > summary').click();
     const panel=page.locator("#chatgpt-sign-in"),c=chatgptCopy.en;
-    await panel.getByRole("button",{name:c.start,exact:true}).click();
+    await panel.getByRole("button",{name:c.useBrowser,exact:true}).click();
     if(manualRace) {
       await polled;
-      await panel.getByLabel(c.field,{exact:true}).fill("http://127.0.0.1:1455/auth/callback?code=fake&state=callback-test-state");
+      await panel.getByLabel(c.field,{exact:true}).fill("http://localhost:1455/auth/callback?code=fake&state=callback-test-state");
       await panel.getByRole("button",{name:c.complete,exact:true}).click();
       releaseStatus();
     }

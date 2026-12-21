@@ -15,45 +15,41 @@ from threading import Lock, Thread, Timer
 from time import monotonic, time
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
-from uuid import uuid4
 
-from adore.branding import (
-    CHATGPT_CREDENTIAL_DIR,
-    CONTAINER_CHATGPT_MOUNT,
-    CONTAINER_PI_CHATGPT_SCRIPT,
-)
-from adore.resource_lock import ResourceLockError, atomic_write, resource_lock
+from adore.branding import CHATGPT_CREDENTIAL_DIR
+from adore.resource_lock import ResourceLockError, resource_lock
 from adore.setting_rules import numeric_domain
 from adore.util import background_process_options, run_command, strict_json_loads
 
-CONTAINER_SCRIPT = CONTAINER_PI_CHATGPT_SCRIPT
 AUTH_FILE = "auth.json"
-DEVICE_FILE = "device-id"
 MARK_FILE = "sign-in-again"
-#: The redirect address of Pi's OpenAI sign-in; a browser without Pi beside it
+#: Pi provider whose OAuth credential the server stores (ChatGPT Plus/Pro).
+PI_CREDENTIAL = "openai-codex"
+#: Sign-in methods: OpenAI's device code (default) or the browser link.
+METHODS = ("device_code", "browser")
+#: The redirect address of Pi's browser sign-in; a browser without Pi beside it
 #: fails to load it, and the administrator pastes it into ADORE.
-CALLBACK_URL = "http://127.0.0.1:1455/auth/callback"
+CALLBACK_URL = "http://localhost:1455/auth/callback"
 AUTHORIZE_PREFIX = "https://auth.openai.com/"
+#: OpenAI's page where the administrator enters a device code.
+DEVICE_PAGE = "https://auth.openai.com/codex/device"
+#: Extra wait past a device code's expiry, so the helper reports it itself.
+DEVICE_GRACE_SECONDS = 60
 #: Longest stage limit a ChatGPT project accepts: an access token lasts 60
 #: minutes minus Pi's 3-minute margin, and ADORE asks for 5 minutes more.
 MAX_STAGE_SECONDS = numeric_domain("budgets.per_gate_timeout_seconds", "chatgpt")["maximum"]
 TOKEN_MARGIN_SECONDS = 300
-#: The only variable a ChatGPT stage receives (Pi provider `openai`).
+#: The only variable a ChatGPT stage receives (Pi provider `openai-codex`).
 TOKEN_VARIABLE = "OPENAI_API_KEY"
 #: How long a started sign-in waits for the redirect address.
 SIGN_IN_SECONDS = 900
 TOKEN_TIMEOUT_SECONDS = 90.0
 STATUSES = ("signed-in", "not-signed-in", "sign-in-again")
-#: Environment of a helper container: Pi's agent directory is the mount.
-HELPER_ENV = {
-    "PI_CODING_AGENT_DIR": CONTAINER_CHATGPT_MOUNT,
-    "PI_TELEMETRY": "0",
-    "PI_SKIP_VERSION_CHECK": "1",
-}
 #: Cause codes the helper script may answer with.
 HELPER_CODES = frozenset({
     "not-signed-in", "sign-in-again", "not-eligible", "denied", "code-rejected",
     "unavailable", "unreadable", "too-long", "refused", "failed",
+    "device-code-unavailable", "device-code-expired",
 })
 #: One English sentence per cause, for run evidence and logs.
 SENTENCES = {
@@ -63,7 +59,11 @@ SENTENCES = {
                      "again under Settings > Agent and model.",
     "not-eligible": "OpenAI refused the ChatGPT account: its plan cannot share the subscription "
                     "with Pi (subscription_sharing_user_not_eligible).",
-    "denied": "The ChatGPT sign-in was declined in the browser.",
+    "denied": "The ChatGPT sign-in was declined.",
+    "device-code-unavailable": "OpenAI does not offer sign-in with a device code here; "
+                               "use the browser link instead.",
+    "device-code-expired": "The device code expired before it was approved; start the "
+                           "sign-in again.",
     "code-rejected": "OpenAI rejected the sign-in code; it expired or was already used. Start "
                      "the sign-in again.",
     "refused": "OpenAI refused the ChatGPT sign-in.",
@@ -76,12 +76,13 @@ SENTENCES = {
     "state-mismatch": "This address belongs to another sign-in attempt; paste the address that "
                       "follows the latest link.",
     "not-pending": "No ChatGPT sign-in is waiting; start it again.",
-    "helper-failed": "ADORE's ChatGPT helper could not run. For native execution check "
-                     "Node and run 'adore pi install'; for containers rebuild the executor image.",
+    "helper-failed": "ADORE's ChatGPT helper could not run on the server. As the ADORE "
+                     "service account, run 'adore pi install', then 'adore pi verify'.",
     "failed": "The ChatGPT sign-in failed.",
 }
 _TOKEN_RE = re.compile(r"[A-Za-z0-9._~+/=-]{16,16384}")
 _STATE_RE = re.compile(r"[A-Za-z0-9._~-]{8,512}")
+_USER_CODE_RE = re.compile(r"[A-Za-z0-9]{2,16}(?:-[A-Za-z0-9]{2,16}){0,3}")
 _AUTH_LIMIT = 1_048_576
 _LINE_LIMIT = 65_536
 _EOF = object()
@@ -149,34 +150,6 @@ class NativeHelper:
         return [str(pi.node), str(script), *args], {"cwd": directory, "env": env}
 
 
-def helper_for(config, manager, *, runner=None):
-    """
-    Select trusted native OAuth or the existing project helper container.
-    config: Validated project snapshot.
-    manager: Container manager retained for container projects.
-    runner: Optional injectable native command boundary.
-    Returns: The helper transport for this backend.
-    """
-    if config.execution.backend == "local":
-        return NativeHelper(runner=runner or run_command)
-    return manager
-
-
-def _command(manager, name: str, directory: Path, args: list[str], *, interactive=False):
-    """Build one helper operation without changing its shared protocol."""
-    if isinstance(manager, NativeHelper):
-        return manager.command(directory, args)
-    return manager.helper_command(
-        name, ["node", CONTAINER_SCRIPT, *args],
-        mount=(directory, CONTAINER_CHATGPT_MOUNT), env=HELPER_ENV,
-        interactive=interactive), {}
-
-
-def _helper_name() -> str:
-    """A unique helper operation name."""
-    return "adore-chatgpt-" + uuid4().hex[:16]
-
-
 def _answer(stdout: str) -> dict | None:
     """
     The helper's answer: its last non-empty line as one JSON object.
@@ -203,23 +176,6 @@ def _mark(directory: Path) -> None:
     (directory / MARK_FILE).write_bytes(b"")
 
 
-def _remove_helper(manager, name: str) -> None:
-    """
-    Remove a stopped-waiting helper container, even past a caller's bound.
-    Ending the runtime client does not stop the container. A
-                bounded runner (the web probe's) raises again once its deadline
-                is gone, so removal then runs on its own short bound.
-    manager: ContainerManager that started the helper.
-    name: Owned helper name.
-    """
-    if isinstance(manager, NativeHelper):
-        return
-    try:
-        manager.remove_helper(name)
-    except (TimeoutError, OSError):
-        run_command([*manager.runtime_argv, "rm", "--force", name], timeout=15)
-
-
 def _query(url: str) -> dict[str, str] | None:
     """Single-valued query parameters, or None for a repeated name."""
     pairs = parse_qsl(urlsplit(url).query, keep_blank_values=True)
@@ -244,9 +200,7 @@ def credential_dir(home: str | Path | None = None) -> Path:
 
 def prepare(directory: Path) -> Path:
     """
-    Create the private directory and its stable installation id.
-    The id is a UUID written once with mode 0600 and kept across
-                sign-ins and Disconnect, so OpenAI sees one agent host.
+    Create the private credential directory.
     directory: Credential directory.
     Returns: The directory.
     Raises OSError: When the directory cannot be created.
@@ -254,15 +208,6 @@ def prepare(directory: Path) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     if os.name == "posix":
         directory.chmod(0o700)
-    device = directory / DEVICE_FILE
-    try:
-        with resource_lock(directory / "device.lock"):
-            if device.is_symlink() or device.exists() and not device.is_file():
-                raise OSError("ChatGPT device identity storage is unsafe")
-            if not device.exists():
-                atomic_write(device, str(uuid4()) + "\n")
-    except ResourceLockError as exc:
-        raise OSError("ChatGPT device identity is busy or unavailable") from exc
     return directory
 
 
@@ -270,7 +215,7 @@ def status(directory: Path) -> str:
     """
     The sign-in status, read from the files without starting Pi.
     directory: Credential directory.
-    Returns: `not-signed-in` without an OpenAI entry; `sign-in-again` for an
+    Returns: `not-signed-in` without an openai-codex entry; `sign-in-again` for an
                 unreadable file or entry, or after a refused refresh;
                 otherwise `signed-in`.
     """
@@ -290,7 +235,7 @@ def status(directory: Path) -> str:
         return "sign-in-again"
     if not isinstance(data, dict):
         return "sign-in-again"
-    entry = data.get("openai")
+    entry = data.get(PI_CREDENTIAL)
     if entry is None:
         return "not-signed-in"
     if (not isinstance(entry, dict) or entry.get("type") != "oauth"
@@ -304,7 +249,7 @@ def status(directory: Path) -> str:
 
 def disconnect(directory: Path) -> None:
     """
-    Delete the stored credential and the mark; keep the installation id.
+    Delete the stored credential and the mark.
     directory: Credential directory.
     Raises OSError: When a file cannot be removed.
     """
@@ -355,16 +300,17 @@ def check_redirect(url: object, state: str) -> str:
     return url
 
 
-def bearer_token(manager, directory: Path, min_validity_seconds: int, *,
+def bearer_token(helper: NativeHelper, directory: Path, min_validity_seconds: int, *,
                  timeout: float = TOKEN_TIMEOUT_SECONDS) -> str:
     """
     An access token valid for at least `min_validity_seconds`.
-    Runs Pi through the selected trusted native/container helper;
-                only the helper opens the credential store. Pi refreshes an expiring
+    Runs the server's managed Pi helper for container and local
+                stages alike; only the helper opens the credential store and
+                no executor image or container takes part. Pi refreshes an expiring
                 credential under its own lock. A refused refresh marks the
                 status sign-in-again; a good answer clears the mark. Nothing
                 starts when the status is not signed-in.
-    manager: Selected NativeHelper or project ContainerManager.
+    helper: The server's native helper transport.
     directory: Credential directory.
     min_validity_seconds: Seconds the token must stay valid.
     timeout: Wall-clock bound of the helper.
@@ -376,19 +322,15 @@ def bearer_token(manager, directory: Path, min_validity_seconds: int, *,
             state = status(directory)
             if state != "signed-in":
                 raise ChatGptError(state)
-            name = _helper_name()
-            argv, options = _command(
-                manager, name, directory,
-                ["token", "--min-validity-seconds", str(int(min_validity_seconds))])
+            argv, options = helper.command(
+                directory, ["token", "--min-validity-seconds", str(int(min_validity_seconds))])
             try:
-                result = manager.runner(argv, timeout=timeout, **options)
+                result = helper.runner(argv, timeout=timeout, **options)
             except TimeoutError as exc:
-                _remove_helper(manager, name)
                 raise ChatGptError("unavailable") from exc
             except OSError as exc:
                 raise ChatGptError("helper-failed") from exc
             if result.timed_out:
-                _remove_helper(manager, name)
                 raise ChatGptError("unavailable")
             answer = _answer(result.stdout)
             code = answer.get("status") if answer else None
@@ -410,29 +352,37 @@ def bearer_token(manager, directory: Path, min_validity_seconds: int, *,
 class SignIn:
     """
     One pending Sign in with ChatGPT, held by the web server.
-    `start` runs the helper's `login` in an interactive helper
-             container and returns OpenAI's authorization link; `submit`
-             validates the pasted redirect address and passes it on; the
-             helper stores the credential through Pi's own store. A sign-in
-             ends on success, on a refusal, on `cancel` or after
-             `SIGN_IN_SECONDS`.
+    `start` runs the helper's `login`. With the device-code method
+             it returns OpenAI's one-time code and page, and the helper
+             polls OpenAI until the code is approved (`poll` observes it);
+             with the browser method it returns the authorization link and
+             `submit` validates the pasted redirect address and passes it
+             on. The helper stores the credential through Pi's own store. A
+             sign-in ends on success, on a refusal, on `cancel` or when its
+             wait runs out.
     """
 
-    def __init__(self, manager, directory: Path, *,
+    def __init__(self, helper: NativeHelper, directory: Path, *, method: str = "device_code",
                  popen: Callable[..., Any] = subprocess.Popen,
                  clock: Callable[[], float] = monotonic) -> None:
         """
         Bind a sign-in to the selected trusted helper transport.
-        manager: NativeHelper or the project's ContainerManager.
+        helper: The server's native helper transport.
         directory: Credential directory.
+        method: `device_code` or `browser`.
         popen: Process factory (tests inject a fake helper).
         clock: Monotonic clock (tests move it).
+        Raises ValueError: For an unknown method.
         """
-        self.manager, self.directory = manager, directory
+        if method not in METHODS:
+            raise ValueError("unknown ChatGPT sign-in method")
+        self.helper, self.directory, self.method = helper, directory, method
         self.popen, self.clock = popen, clock
-        self.name = _helper_name()
         self.process = None
         self.state = ""
+        #: The pending device code shown to the administrator, or None.
+        self.device: dict | None = None
+        self.limit = SIGN_IN_SECONDS
         self.started_at: float | None = None
         self.finished = False
         self._lines: Queue = Queue()
@@ -440,13 +390,13 @@ class SignIn:
 
     @property
     def expired(self) -> bool:
-        """Whether the sign-in waited longer than `SIGN_IN_SECONDS`."""
+        """Whether the sign-in waited longer than its limit."""
         return (self.started_at is not None
-                and self.clock() - self.started_at > SIGN_IN_SECONDS)
+                and self.clock() - self.started_at > self.limit)
 
     @property
     def pending(self) -> bool:
-        """Whether a redirect address can still be submitted."""
+        """Whether the sign-in still waits for an approval or an address."""
         return self.started_at is not None and not self.finished and not self.expired
 
     def _read(self, stream) -> None:
@@ -474,10 +424,9 @@ class SignIn:
         """
         Mark finished and make sure the helper is gone.
         A helper that answered exits on its own once its stdin
-                    closes; a silent one is killed and its container removed
-                    at once. The reader thread owns stdout and ends at EOF, so
-                    stdout is never closed here (closing it would wait for a
-                    blocked read).
+                    closes; a silent one is killed at once. The reader
+                    thread owns stdout and ends at EOF, so stdout is never
+                    closed here (closing it would wait for a blocked read).
         answered: Whether the helper sent its final answer.
         Returns: True only for a clean helper exit before forced cleanup.
         """
@@ -493,22 +442,40 @@ class SignIn:
             except subprocess.TimeoutExpired:
                 pass
         process.kill()
-        _remove_helper(self.manager, self.name)
         with suppress(subprocess.TimeoutExpired):
             process.wait(timeout=10)
         return False
 
-    def start(self, timeout: float = 60.0) -> str:
+    def _wait(self, limit: float) -> None:
+        """Record the start and stop an abandoned helper after `limit` seconds."""
+        self.limit, self.started_at = limit, self.clock()
+        expiry = Timer(limit, self.cancel)
+        expiry.daemon = True
+        expiry.start()
+
+    def _device(self, answer: object) -> dict | None:
+        """The validated device code of a helper's first answer, or None."""
+        if not isinstance(answer, dict) or answer.get("event") != "device_code":
+            return None
+        code, page, seconds = (answer.get("user_code"), answer.get("verification_uri"),
+                               answer.get("expires_in"))
+        if (isinstance(code, str) and _USER_CODE_RE.fullmatch(code) and page == DEVICE_PAGE
+                and type(seconds) is int and 0 < seconds <= SIGN_IN_SECONDS):
+            return {"user_code": code, "verification_uri": page, "expires_in": seconds}
+        return None
+
+    def start(self, timeout: float = 60.0) -> dict:
         """
-        Start the helper and return OpenAI's authorization link.
-        timeout: Seconds to wait for the link.
-        Returns: The link (shown to the administrator, never logged).
-        Raises ChatGptError: unavailable (no link in time), helper-failed,
+        Start the helper and return what the administrator needs next.
+        timeout: Seconds to wait for the helper's first answer.
+        Returns: `{method, user_code, verification_uri, expires_in}` for a
+                    device code, or `{method, authorize_url, expires_in}` for
+                    the browser link (shown to the administrator, never logged).
+        Raises ChatGptError: unavailable (no answer in time), helper-failed,
                     or the helper's cause code.
         """
         prepare(self.directory)
-        argv, options = _command(self.manager, self.name, self.directory, ["login"],
-                                 interactive=True)
+        argv, options = self.helper.command(self.directory, ["login", "--method", self.method])
         try:
             self.process = self.popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.DEVNULL, **options,
@@ -518,18 +485,26 @@ class SignIn:
             raise ChatGptError("helper-failed") from exc
         Thread(target=self._read, args=(self.process.stdout,), daemon=True).start()
         answer = self._next(timeout)
-        url = answer.get("url") if isinstance(answer, dict) else None
-        if (isinstance(answer, dict) and answer.get("event") == "auth_url"
-                and isinstance(url, str) and url.startswith(AUTHORIZE_PREFIX) and len(url) <= 8192):
-            query = _query(url)
-            state = query.get("state", "") if query else ""
-            if _STATE_RE.fullmatch(state):
-                self.state, self.started_at = state, self.clock()
-                # An abandoned sign-in stops its helper by itself.
-                expiry = Timer(SIGN_IN_SECONDS, self.cancel)
-                expiry.daemon = True
-                expiry.start()
-                return url
+        if self.method == "device_code":
+            device = self._device(answer)
+            if device is not None:
+                self.device = device
+                # The helper reports the expiry itself; this only stops a silent one.
+                self._wait(device["expires_in"] + DEVICE_GRACE_SECONDS)
+                return {"method": self.method, **device}
+        else:
+            url = answer.get("url") if isinstance(answer, dict) else None
+            if (isinstance(answer, dict) and answer.get("event") == "auth_url"
+                    and isinstance(url, str) and url.startswith(AUTHORIZE_PREFIX)
+                    and len(url) <= 8192):
+                query = _query(url)
+                state = query.get("state", "") if query else ""
+                if _STATE_RE.fullmatch(state):
+                    self.state = state
+                    # An abandoned sign-in stops its helper by itself.
+                    self._wait(SIGN_IN_SECONDS)
+                    return {"method": self.method, "authorize_url": url,
+                            "expires_in": SIGN_IN_SECONDS}
         self.cancel()
         if answer is None:
             raise ChatGptError("unavailable")
@@ -590,7 +565,7 @@ class SignIn:
         Raises ChatGptError: With the cause code.
         """
         with self._lock:
-            if not self.pending:
+            if not self.pending or self.method != "browser":
                 raise ChatGptError("not-pending")
             try:
                 address = check_redirect(url, self.state)
@@ -612,7 +587,7 @@ class SignIn:
             self._finish(self._next(timeout))
 
     def cancel(self) -> None:
-        """End the sign-in and remove its helper container (idempotent)."""
+        """End the sign-in and stop its helper process (idempotent)."""
         if self.finished:
             return
         self.finished = True
@@ -620,6 +595,5 @@ class SignIn:
         if process is not None and process.poll() is None:
             process.kill()
         if process is not None:
-            _remove_helper(self.manager, self.name)
             with suppress(subprocess.TimeoutExpired):
                 process.wait(timeout=10)

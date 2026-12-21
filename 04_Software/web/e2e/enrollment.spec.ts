@@ -7,6 +7,7 @@ import { messages, type Locale } from "../src/i18n";
 import { enrollmentFlowCopy } from "../src/enrollmentFlowCopy";
 import { workflowCopy } from "../src/readiness";
 import { environmentCopy } from "../src/environmentPreparation";
+import { chatgptCopy } from "../src/chatgptCopy";
 
 // These journeys traverse the complete wizard and its asynchronous API operations.
 test.describe.configure({ timeout: 60_000 });
@@ -65,8 +66,8 @@ test("guided enrollment begins at repository and identity with visible step navi
   await expect(page.getByRole("heading", { name: "Repository and identity", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Enrollment method", exact: true })).toHaveCount(0);
   const steps = page.getByRole("navigation", { name: "Enrollment steps" });
-  await expect(steps.getByRole("listitem")).toHaveText(["1. Repository and identity", "2. Agent and model",
-    "3. Eligibility, reviewers and limits", "4. Verification", "5. Review and create"]);
+  await expect(steps.getByRole("listitem")).toHaveText(["1. Repository and identity", "2. AI access", "3. Environment",
+    "4. Eligibility, reviewers and limits", "5. Verification", "6. Review and create"]);
   await expect(steps.locator('[aria-current="step"]')).toHaveText("1. Repository and identity");
   await expect(page.getByRole("button", { name: "Back", exact: true })).toHaveCount(0);
   await expect(page.getByText(/git clone/)).toHaveCount(0);
@@ -94,7 +95,7 @@ test("Azure cloud enrollment exposes explicit scope and refuses an unscoped proj
   await expect(page.locator(".enrollment-errors")).toContainText("Work Item Area Path");
   await page.getByLabel(/^Work Item Area Path/).fill("Payments\\Backend");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Agent and model", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI access", exact: true })).toBeVisible();
   await expect(page.getByLabel(/^Model \*/)).toHaveValue("gpt-6.2-sol");
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
 });
@@ -111,15 +112,21 @@ test("step 2 offers Pi providers and an OpenAI-compatible endpoint and names the
   await expect(page.getByLabel("Reasoning effort")).toContainText("medium");
   await page.getByLabel("Reasoning effort").selectOption("medium");
   await expect(page.getByLabel(/^Endpoint base URL/)).toHaveCount(0);
+  await expect(page.locator("#chatgpt-sign-in")).toHaveCount(0);
   await provider.selectOption("chatgpt");
   await expect(page.getByLabel(/^Model \*/)).toHaveValue("gpt-6.2-sol");
   await expect(page.getByLabel("Reasoning effort")).toHaveValue("high");
+  await expect(page.locator("#chatgpt-sign-in")).toBeVisible();
+  await expect(page.locator("#enrollment-credential-note")).toHaveCount(0);
   await provider.selectOption("custom");
+  await expect(page.locator("#chatgpt-sign-in")).toHaveCount(0);
   await page.getByLabel(/^Model \*/).fill("qwen/qwen3.5-9b");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.locator(".enrollment-errors")).toContainText("Endpoint base URL");
   await page.getByLabel(/^Endpoint base URL/).fill("http://172.27.80.1:1234/v1");
   await expect(page.getByLabel(/^Endpoint API type/)).toHaveValue("openai-completions");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Environment", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Reviewers", { exact: false }).fill("fixture-reviewer");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -211,7 +218,7 @@ for (const locale of ["en", "fr", "de", "ro"] as Locale[]) {
         }
         await page.getByRole("button",{name:c.continue,exact:true}).click();
         await page.locator("#enroll-model").fill("fixture-model");
-        for (let i=0;i<2;i++) await page.getByRole("button",{name:c.continue,exact:true}).click();
+        for (let i=0;i<3;i++) await page.getByRole("button",{name:c.continue,exact:true}).click();
 
         await page.getByRole("button", {name:c.recheck,exact:true}).click();
         const information = page.locator(".workflow-information");
@@ -290,11 +297,15 @@ test("label creation can be skipped and its failure keeps the project", async ({
   expect(projects.map((item: { name: string }) => item.name)).toEqual(expect.arrayContaining(["labels-skip", "labels-fail"]));
 });
 
-test("agent and model chooses where the executor runs", async ({ page }) => {
+test("the environment step chooses where the executor runs", async ({ page }) => {
   await page.route("**/api/v1/executor-runtimes", route => route.fulfill({json:{commands:["docker","podman"]}}));
   await enter(page); await repository(page, "env-choice");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Agent and model", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI access", exact: true })).toBeVisible();
+  await expect(page.getByLabel(/^Runs in/)).toHaveCount(0);
+  await page.getByLabel(/^Model \*/).fill("openai-codex/gpt-6-sol");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Environment", exact: true })).toBeVisible();
   const runsIn = page.getByLabel(/^Runs in/);
   const image = page.getByLabel(/^Executor image/);
   await expect(runsIn).toHaveValue("container");
@@ -320,7 +331,6 @@ test("agent and model chooses where the executor runs", async ({ page }) => {
   await expect(page.getByText(/adore pi install and adore pi verify/)).toBeVisible();
   await runsIn.selectOption("container");
   // Credential names are optional in the form.
-  await page.getByLabel(/^Model \*/).fill("openai-codex/gpt-6-sol");
   await expect(page.getByLabel("Credential environment references", { exact: false })).toHaveValue("");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Eligibility, reviewers and limits", exact: true })).toBeVisible();
@@ -343,9 +353,11 @@ async function repository(page: Page, name = "e2e-valid") {
 }
 
 
+/** AI access (model), then Environment (extra credential names); ends on Environment. */
 async function environment(page: Page) {
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel(/^Model \*/).fill("fixture-model");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByText(enrollmentFlowCopy.en.extras, {exact:true}).click();
   await page.getByLabel("Credential environment references", { exact: false }).fill("LOCAL_API_KEY");
 }
@@ -485,7 +497,7 @@ test("field summary focus, malformed fields, collision and invalid server clone 
   await page.getByRole("button",{name:/Local clone path — Correct/}).click();
   await expect(page.getByLabel("Local clone path",{exact:false})).toBeFocused();
   await page.getByLabel("Local clone path",{exact:false}).fill(proposed);
-  for(let i=0;i<3;i++) await page.getByRole("button",{name:"Continue",exact:true}).click();
+  for(let i=0;i<4;i++) await page.getByRole("button",{name:"Continue",exact:true}).click();
   await validate(page);
 });
 
@@ -499,10 +511,10 @@ test("Back and review changes retain values and invalidate dependent checks", as
   await expect(page.getByLabel("Display name", { exact: false })).toHaveValue("Offline service");
   await page.getByLabel("Display name", { exact: false }).fill("Changed display");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByLabel(/^Executor image/)).toBeVisible();
+  await expect(page.getByLabel(/^Model \*/)).toHaveValue("fixture-model");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByLabel("Display name", { exact: false })).toHaveValue("Changed display");
-  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Continue", exact: true }).click();
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByText(/Stale — the draft changed/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeDisabled();
   await validate(page);
@@ -589,9 +601,9 @@ test("390px keyboard guidance and review wrap in both themes", async ({ page }, 
     await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    const change = page.getByRole("button", { name: "Change — Agent and model", exact: true });
+    const change = page.getByRole("button", { name: "Change — Environment", exact: true });
     await change.focus(); await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "Agent and model", exact: true })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Environment", exact: true })).toBeFocused();
     await expect(page.getByLabel(/^Executor image/)).toBeVisible();
     await page.screenshot({ path: info.outputPath("enrollment-environment-" + theme + "-390.png"), fullPage: true });
     await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -654,9 +666,11 @@ test("subscription enrollment needs no API key and automatically selects the det
   await page.getByLabel(/^Provider/).selectOption("chatgpt");
   await expect(page.getByText(enrollmentFlowCopy.en.subscription,{exact:true})).not.toBeVisible();
   await expect(page.getByLabel(/Model authentication/)).toHaveCount(0);
+  await expect(page.locator("#enrollment-credential-note")).toHaveCount(0);
+  await page.getByLabel(/^Model \*/).fill("gpt-6.1-sol");
+  await page.getByRole("button",{name:"Continue",exact:true}).click();
   await expect(page.getByLabel("Credential environment references",{exact:false})).not.toBeVisible();
   await expect(page.getByLabel("Container runtime",{exact:true})).toHaveValue(runtime);
-  await page.getByLabel(/^Model \*/).fill("gpt-6.1-sol");
   await page.getByRole("button",{name:"Continue",exact:true}).click();
   await page.getByRole("button",{name:"Continue",exact:true}).click();
   await expect(page.getByText(enrollmentFlowCopy.en.verify,{exact:true})).not.toBeVisible();
@@ -672,7 +686,7 @@ test("clean enrollment validates once on entry and keeps a single manual recheck
     await expect(page.getByText(text,{exact:true})).not.toBeVisible();
   await expect(page.locator("#enrollment-clone-note, #enrollment-branch-help")).toHaveCount(0);
   await environment(page);
-  const credentials=page.locator(".enrollment-credentials"), columns=page.locator(".enrollment-agent-columns");
+  const credentials=page.locator(".enrollment-credentials"), columns=page.locator(".enrollment-grid");
   const box=await credentials.boundingBox(), preceding=await columns.boundingBox();
   expect(box!.y - (preceding!.y + preceding!.height)).toBeGreaterThanOrEqual(20);
   const summary=await credentials.locator("summary").boundingBox();
@@ -726,4 +740,87 @@ test("leaving automatic validation ignores a stale check and validates the chang
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Continue",exact:true})).toBeEnabled();
   }finally{release();}
+});
+
+
+/** The server signs out of ChatGPT and the offline device code waits `seconds` before approval. */
+async function chatgptFixture(page: Page, seconds: number) {
+  const me = await (await page.request.get("/api/v1/me")).json();
+  await configurationResponse(await page.request.delete("/api/v1/chatgpt-sign-in", { headers: { "X-CSRF-Token": me.csrf } }), page.request);
+  expect((await page.request.post(`/__e2e__/chatgpt?approve_after=${seconds}`, { headers: { "X-ADORE-E2E": "local-test" } })).ok()).toBe(true);
+}
+
+test("AI access signs in to ChatGPT by device code and never blocks Continue", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const c = chatgptCopy.en;
+  await enter(page);
+  try {
+    await chatgptFixture(page, 30);
+    await repository(page, "chatgpt-access");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "AI access", exact: true })).toBeVisible();
+    const panel = page.locator("#chatgpt-sign-in"), status = panel.locator("[data-chatgpt-status]");
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator("#enrollment-credential-note")).toBeVisible();
+    await page.getByLabel(/^Provider \*/).selectOption("chatgpt");
+    await expect(status).toHaveText(c["not-signed-in"]);
+    await expect(panel).toContainText(c.enrollmentHint);
+    // Not signed in: Continue still opens the next step.
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Environment", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await panel.getByRole("button", { name: c.start, exact: true }).click();
+    await expect(panel.getByLabel(c.code, { exact: true })).toHaveValue("ABCD-1234");
+    await expect(panel.getByRole("link", { name: c.link, exact: true })).toHaveAttribute("href", "https://auth.openai.com/codex/device");
+    await expect(panel).toContainText(c.waiting);
+    await page.screenshot({ path: info.outputPath("enrollment-ai-access-device-code.png"), fullPage: true });
+    // Opening OpenAI's page in a new tab does not ask to discard the draft.
+    let dialogs = 0;
+    page.on("dialog", dialog => { dialogs++; void dialog.dismiss(); });
+    const popup = page.waitForEvent("popup");
+    await panel.getByRole("link", { name: c.link, exact: true }).click();
+    await (await popup).close();
+    expect(dialogs).toBe(0);
+    // Pending: Continue opens the next step and the sign-in keeps waiting.
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Environment", exact: true })).toBeVisible();
+    const server = await configurationResponse(await page.request.get("/api/v1/chatgpt-sign-in"), page.request);
+    expect((await server.json()).pending).toBe(true);
+    // Back again: the panel shows the same code from the server's status.
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(panel.getByLabel(c.code, { exact: true })).toHaveValue("ABCD-1234");
+    // A quick approval signs the server in within the same step.
+    expect((await page.request.post("/__e2e__/chatgpt?approve_after=2", { headers: { "X-ADORE-E2E": "local-test" } })).ok()).toBe(true);
+    await panel.getByRole("button", { name: c.cancel, exact: true }).click();
+    await expect(status).toHaveText(c["not-signed-in"]);
+    await panel.getByRole("button", { name: c.start, exact: true }).click();
+    await expect(status).toHaveText(c["signed-in"], { timeout: 15_000 });
+    await expect(panel.getByRole("status")).toHaveText(c.signedIn);
+    await expect(page.getByRole("heading", { name: "AI access", exact: true })).toBeVisible();
+  } finally { await chatgptFixture(page, 4); }
+});
+
+test("a failed sign-in check corrects in AI access with the sign-in panel focused", async ({ page }) => {
+  test.setTimeout(90_000);
+  await enter(page);
+  try {
+    await chatgptFixture(page, 4);
+    await repository(page, "chatgpt-check");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByLabel(/^Provider \*/).selectOption("chatgpt");
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Verification", exact: true })).toBeVisible();
+    await validate(page);
+    const signIn = page.locator(".enrollment li").filter({ has: page.getByText("ChatGPT sign-in", { exact: true }) });
+    await expect(signIn).toContainText("Failed");
+    await expect(signIn).toContainText(enrollmentCopy.en.checkHelp.executor_sign_in);
+    await signIn.getByRole("button", { name: "Correct this step", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "AI access", exact: true })).toBeVisible();
+    await expect(page.locator("#chatgpt-sign-in")).toBeFocused();
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await validate(page);
+    const git = page.locator(".enrollment li").filter({ has: page.getByText("Git", { exact: true }) });
+    await git.getByRole("button", { name: "Correct this step", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Repository and identity", exact: true })).toBeVisible();
+  } finally { await chatgptFixture(page, 4); }
 });

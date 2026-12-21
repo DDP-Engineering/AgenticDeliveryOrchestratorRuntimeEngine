@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-92a2bde0"
+
+title = "Create a ChatGPT project before the server is signed in"
+
+status = "active"
+
+requirement = "If the server is not signed in with ChatGPT when an administrator creates a ChatGPT project through enrollment, then ADORE shall create the project stopped, with its saved readiness reporting executor_sign_in as not passed."
+
+verification = "API test: preview, check and create a ChatGPT draft with no auth.json; creation succeeds with pickup stopped and the saved readiness has executor_sign_in false; after a later sign-in a fresh readiness check reports it passed."
+
+affected_paths = ["04_Software/adore/web/app.py", "04_Software/web/src/EnrollmentWizard.tsx"]
+
+linked_tests = ["04_Software/tests/test_web_enrollment.py::test_a_chatgpt_project_is_created_before_the_server_signs_in", "04_Software/web/e2e/enrollment.spec.ts"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-21
+updated = 2026-12-21

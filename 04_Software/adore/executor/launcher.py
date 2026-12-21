@@ -133,7 +133,7 @@ class PiExecutor(Executor):
              boundary stays that no forge credential is in the container. The
              process command is fixed by ADORE.
 
-             `--provider` names the Pi provider (`openai` for a ChatGPT
+             `--provider` names the Pi provider (`openai-codex` for a ChatGPT
              subscription, `adore-endpoint` for an OpenAI-compatible
              endpoint) and `--model` the model id. For an endpoint the
              generated models.json is written to the io dir and copied into

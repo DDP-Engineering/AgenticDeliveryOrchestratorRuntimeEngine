@@ -12,13 +12,13 @@ title = "Use the managed native Pi helper for the server ChatGPT sign-in"
 
 status = "active"
 
-requirement = """When the local backend needs a ChatGPT sign-in or stage token, ADORE shall invoke the packaged helper with the verified absolute managed Node and Pi paths under the service account in a filtered environment outside the project, with bounded execution and typed failure on missing prerequisites, invalid output or helper failure."""
+requirement = "When ADORE starts a ChatGPT sign-in on Windows or Linux, or needs a stage or model-check token for a container or local project, it shall invoke the packaged helper with the verified absolute managed Node and Pi paths under the service account in a filtered environment outside any project, with bounded execution and typed failure on missing prerequisites, invalid output or helper failure."
 
-verification = "Injected native runner and Popen tests cover login, token, replacement/cancellation and timeout; reject missing Node/Pi, corrupt helper output and unsuccessful exits; prove personal Node/Pi settings and forge secrets are excluded."
+verification = "Injected native runner and Popen tests cover device-code and browser login, token, replacement/cancellation and timeout with a container-backend configuration and with none; reject missing Node/Pi, corrupt helper output and unsuccessful exits; prove personal Node/Pi settings and forge secrets are excluded."
 
-affected_paths = ["04_Software/adore/chatgpt.py", "04_Software/adore/pi_installation.py", "04_Software/adore/executor/adore-chatgpt.mjs"]
+affected_paths = ["04_Software/adore/chatgpt.py", "04_Software/adore/pi_installation.py", "04_Software/adore/executor/adore-chatgpt.mjs", "04_Software/adore/orchestrator.py", "04_Software/adore/web/model_connection.py"]
 
-linked_tests = ["04_Software/tests/test_native_chatgpt.py"]
+linked_tests = ["04_Software/tests/test_native_chatgpt.py", "04_Software/tests/test_chatgpt_stage.py::test_a_container_project_takes_its_token_from_the_server_helper", "04_Software/tests/test_model_connection.py::test_chatgpt_probe_answers_with_a_fresh_access_token", "04_Software/tests/test_web_chatgpt.py::test_a_helper_that_cannot_start_is_unavailable", "04_Software/tests/test_chatgpt_helper_script.py::test_an_unknown_login_method_fails_closed"]
 
 
 spec = ""
@@ -27,4 +27,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-11-04
-updated = 2026-11-04
+updated = 2026-12-21

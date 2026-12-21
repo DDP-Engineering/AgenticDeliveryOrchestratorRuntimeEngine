@@ -336,7 +336,7 @@ def _builtin(image):
     try:
         files = {
             name: ((base / name).read_bytes(), 0o644)
-            for name in (dockerfile, "pi/adore-guard.ts", "pi/adore-chatgpt.mjs")
+            for name in (dockerfile, "pi/adore-guard.ts")
         }
         license_path = (
             base / "LICENSE.txt" if base == packaged else base.parent.parent / "LICENSE.txt"

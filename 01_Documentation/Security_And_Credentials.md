@@ -141,30 +141,34 @@ Keep the list small and remove keys Pi does not need.
 ## ChatGPT Subscription Sign-In
 
 One ChatGPT Plus or Pro account serves every project on an ADORE server whose
-provider is `chatgpt`. An administrator signs the server in from **Settings →
-Agent and model → ChatGPT sign-in** of such a project; developers get 403 on
-every sign-in route, and every change needs the CSRF token.
+provider is `chatgpt`. An administrator signs the server in from the **AI
+access** step of enrollment or from **Settings → Agent and model →
+Authentication** of a project; developers get 403 on every sign-in route, and
+every change needs the CSRF token.
 
 - **Pi's official flow.** ADORE runs Pi's own "Sign in with ChatGPT" (Pi
-  provider `openai` with OAuth) through `/opt/adore/pi/adore-chatgpt.mjs` in a
-  one-off helper container started from the project's executor image, or through
-  the packaged native helper with verified managed Node/Pi for local projects. The
-  administrator opens the shown OpenAI link on their own computer. Native Pi
-  may complete the loopback callback automatically; ADORE observes its verified
-  result. If the browser cannot reach Pi, the administrator pastes
-  the browser's redirect address (`http://127.0.0.1:1455/auth/callback?...`)
-  back; the server needs no browser. ADORE checks the address and its `state`
-  before passing it on. A started sign-in waits at most 15 minutes.
+  provider `openai-codex` with OAuth) through the packaged native helper
+  `adore/executor/adore-chatgpt.mjs` with the verified managed Node and Pi of
+  the server, for container and local projects alike. No executor image and no
+  container takes part. By default the helper asks OpenAI for a device code:
+  the administrator opens `https://auth.openai.com/codex/device` on any
+  computer or phone and enters the shown code, which expires after 15
+  minutes. If OpenAI does not offer device codes, the administrator uses the
+  browser link instead: Pi may complete the loopback callback automatically,
+  and otherwise the administrator pastes the browser's redirect address
+  (`http://localhost:1455/auth/callback?...`) back; the server needs no
+  browser. ADORE checks the address and its `state` before passing it on.
 - **Where it lives.** `<ADORE home>/chatgpt/` (mode 0700 on Linux) holds Pi's
   `auth.json` (written by Pi's own credential store, mode 0600), Pi's lock
   directory `auth.json.lock`, ADORE's installation id `device-id` (the agent
   host id OpenAI sees, kept across sign-ins) and the mark `sign-in-again`. On
   Windows, protect the ADORE home with the service-account ACL.
-- **Helper container.** The helper container is the only container that
-  mounts this directory: read-write, as its only bind mount, on the default
-  network, with no secret in its environment or command line.
-- **What a run receives.** Before every stage ADORE asks the helper for an
-  access token valid for the stage time limit plus five minutes; Pi refreshes
+- **Server helper.** Only the server's native helper opens this directory. It
+  runs as the ADORE service account in a filtered environment, outside any
+  project, with no secret in its environment or command line. No container,
+  run or helper, ever mounts the directory.
+- **What a run receives.** Before every stage ADORE asks the server's helper
+  for an access token valid for the stage time limit plus five minutes; Pi refreshes
   the stored sign-in under its own lock when needed. The stage's Pi process
   receives only `OPENAI_API_KEY=<access token>` in its exec environment (never
   in argv, the container's creation environment or a file), and the token is
@@ -174,8 +178,8 @@ every sign-in route, and every change needs the CSRF token.
   stages receive only the access token in their launch environment; their fresh
   Pi agent directory contains no OAuth store. Native execution uses the service
   account permissions and is not a host sandbox.
-- **Concurrent stages.** Several stages may ask for a token at once; the
-  helpers share the credential directory. Pi's `auth.json.lock` serializes
+- **Concurrent stages.** Several stages may ask for a token at once; ADORE
+  serializes the requests with `refresh.lock` in the credential directory. Pi's `auth.json.lock` serializes
   access when they refresh the stored credential.
 - **Status.** Signed in, Not signed in or Sign in again (the stored sign-in
   cannot be read, or OpenAI refused its refresh, for example `invalid_grant`).

@@ -121,8 +121,7 @@ RUN curl -fsSL -o /tmp/fd.tar.gz https://github.com/sharkdp/fd/releases/download
 # ADORE's guard extension, loaded with `-e` by every Pi run. Root ownership
 # protects it only from agents without environment administration permission.
 COPY pi/adore-guard.ts /opt/adore/pi/adore-guard.ts
-COPY pi/adore-chatgpt.mjs /opt/adore/pi/adore-chatgpt.mjs
-RUN chmod 0644 /opt/adore/pi/adore-guard.ts /opt/adore/pi/adore-chatgpt.mjs
+RUN chmod 0644 /opt/adore/pi/adore-guard.ts
 
 # --- Non-root user; mount points; git trust for bind-mounted repos ------------
 # Bind mounts on Docker Desktop (Windows) show foreign ownership; without

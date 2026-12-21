@@ -2,17 +2,17 @@ schema = 1
 
 id = "REQ-FUNC-09ac930a"
 
-title = "Start Sign in with ChatGPT from container and native projects"
+title = "Start the ChatGPT device-code sign-in without a project"
 
 status = "active"
 
-requirement = """When an administrator starts Sign in with ChatGPT from a valid container or local project, ADORE shall start the selected trusted Pi helper, return its authorization link and wait at most 15 minutes for the matching redirect address, replacing any earlier pending sign-in."""
+requirement = "When an administrator starts the ChatGPT sign-in, ADORE shall start Pi's OpenAI Codex device-code login through the managed native helper, without needing a project, container runtime or executor image, and return the verification address, the one-time user code and its expiry of at most 15 minutes, replacing any earlier pending sign-in."
 
-verification = "Offline API tests exercise both transports, matching/foreign state, cancel/replace, admin/CSRF and missing helpers; native callback success/refusal completes on status read without a manual submit. The browser observes completion and clears the temporary URL/address while retaining the manual fallback."
+verification = "Offline API tests with a fake native helper and no enrolled project: start returns https://auth.openai.com/codex/device, a user code and the expiry; no container command runs; a second start cancels the first helper; a missing managed Pi gives a typed failure."
 
-affected_paths = ["04_Software/adore/chatgpt.py", "04_Software/adore/web/app.py", "04_Software/adore/release_notes.toml", "04_Software/web/src/agentConnection.ts", "04_Software/web/src/errors.ts", "04_Software/web/tests/chatgpt.test.mjs", "04_Software/web/src/help/content/en/executors.md", "04_Software/web/src/help/content/ro/executors.md", "04_Software/web/src/help/content/fr/executors.md", "04_Software/web/src/help/content/de/executors.md"]
+affected_paths = ["04_Software/adore/chatgpt.py", "04_Software/adore/web/app.py", "04_Software/adore/executor/adore-chatgpt.mjs", "04_Software/web/src/ChatGptSignIn.tsx", "04_Software/web/src/chatgptCopy.ts", "04_Software/web/src/errors.ts", "04_Software/web/src/App.tsx", "04_Software/web/src/EnrollmentWizard.tsx"]
 
-linked_tests = ["04_Software/tests/test_web_chatgpt.py", "04_Software/tests/test_native_chatgpt.py::test_native_sign_in_and_cancel_use_only_owned_process", "04_Software/tests/test_chatgpt.py"]
+linked_tests = ["04_Software/tests/test_web_chatgpt.py::test_device_code_sign_in_needs_no_project_container_or_paste", "04_Software/tests/test_chatgpt.py::test_device_code_sign_in_needs_no_paste", "04_Software/tests/test_chatgpt_helper_script.py::test_device_code_login_prints_the_code_and_stores_the_codex_credential", "04_Software/tests/test_native_chatgpt.py::test_native_sign_in_and_cancel_use_only_owned_process", "04_Software/web/e2e/executor-config.spec.ts"]
 
 
 spec = ""
@@ -21,4 +21,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-11-03
-updated = 2026-11-04
+updated = 2026-12-21
