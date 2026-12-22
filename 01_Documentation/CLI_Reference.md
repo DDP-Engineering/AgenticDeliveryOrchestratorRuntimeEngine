@@ -197,7 +197,7 @@ reason; the web worker shows the saved job cause rather than raw process logs.
 
 ## Direct agent dependency installation
 
-`adore --profile <name> config set container.system_packages true` opts a container project into direct agent package-manager sudo. Use false to stop granting that permission for future jobs. Network remains independently configured through `container.egress`. Existing managed jobs retain pinned authority and reject policy drift. See [Agent dependency installation](Security_And_Credentials.md#agent-package-installation-authority).
+`adore --profile <name> config set container.system_packages true` opts a container project into direct agent package-manager sudo. Use false to stop granting that permission for future jobs. Network access stays independent: `executor.internet` opens it, and `[container.egress] allowlist` adds hosts while it is off. Existing managed jobs retain pinned authority and reject policy drift. See [Agent dependency installation](Security_And_Credentials.md#agent-package-installation-authority).
 
 ## Owned recovery deletion
 

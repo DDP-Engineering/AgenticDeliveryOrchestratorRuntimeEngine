@@ -36,6 +36,16 @@ topic = { en = "Enrollment", fr = "Inscription", de = "Aufnahme", ro = "Înrolar
 text = { en = "adore init checks the AEGIS payload by reading it, without running repository code.", fr = "adore init vérifie la charge AEGIS en la lisant, sans exécuter le code du dépôt.", de = "adore init prüft die AEGIS-Nutzlast durch Lesen, ohne Repository-Code auszuführen.", ro = "adore init verifică AEGIS citind fișierul, fără să ruleze cod din repository." }
 
 [[release.entry]]
+category = "improved"
+topic = { en = "Pi", fr = "Pi", de = "Pi", ro = "Pi" }
+text = { en = "Pi 1.11.0 adds Claude Opus 5.6, Claude Sonnet 5.6 and Gemini Helium to the model list.", fr = "Pi 1.11.0 ajoute Claude Opus 5.6, Claude Sonnet 5.6 et Gemini Helium à la liste des modèles.", de = "Pi 1.11.0 ergänzt die Modellliste um Claude Opus 5.6, Claude Sonnet 5.6 und Gemini Helium.", ro = "Pi 1.11.0 adaugă Claude Opus 5.6, Claude Sonnet 5.6 și Gemini Helium în lista de modele." }
+
+[[release.entry]]
+category = "improved"
+topic = { en = "Reasoning level", fr = "Raisonnement", de = "Denkstufe", ro = "Nivel de raționament" }
+text = { en = "If your model left Pi’s list, choose a listed one or clear its reasoning level.", fr = "Si votre modèle n’est plus dans la liste de Pi, choisissez-en un autre ou effacez son niveau.", de = "Fehlt Ihr Modell in Pis Liste, wählen Sie ein anderes oder entfernen Sie die Denkstufe.", ro = "Dacă modelul tău nu mai e în lista Pi, alege altul din listă sau șterge nivelul de raționament." }
+
+[[release.entry]]
 category = "fixed"
 topic = { en = "Enrollment", fr = "Inscription", de = "Aufnahme", ro = "Înrolare" }
 text = { en = "Reasoning effort no longer blocks creation; images built at creation are not shown as failed.", fr = "L’effort de raisonnement ne bloque plus la création ; les images à construire ne sont plus en échec.", de = "Der Denkaufwand blockiert das Anlegen nicht; beim Anlegen gebaute Images gelten nicht als Fehler.", ro = "Efortul de raționament nu mai blochează crearea; imaginile construite la creare nu apar ca eșuate." }

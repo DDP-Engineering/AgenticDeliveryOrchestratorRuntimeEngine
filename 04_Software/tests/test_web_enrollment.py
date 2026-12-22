@@ -148,7 +148,7 @@ def test_draft_verification_is_explicit_ephemeral_and_revision_bound(tmp_path):
 def test_guided_setup_accepts_supported_thinking_and_rejects_unsupported(tmp_path):
     """Review and creation preserve valid Pi effort and reject invalid levels."""
     app = create_app(tmp_path / "home", probe_runner=_no_probe)
-    body = _body(tmp_path, model="gpt-5", thinking="medium")
+    body = _body(tmp_path, model="gpt-5.4", thinking="medium")
     with TestClient(app) as client:
         headers = _login(client)
         preview = client.post("/api/v1/projects/setup-preview", json=body, headers=headers).json()

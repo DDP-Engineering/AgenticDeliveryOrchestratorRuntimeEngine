@@ -2,11 +2,14 @@
 
 Prepare the selected container runtime and required images on the execution
 server before enrollment or a settings change. Project image builds are external
-to ADORE; prerequisite and model checks do not build or install them.
+to ADORE; prerequisite and model checks do not build or install them. ADORE builds
+only its own standard images: creating or importing a container project builds
+`adore-executor-base:1.0.0` and the egress proxy image when the project uses them
+and they are missing on the server.
 
 The server administrator prepares custom executor images outside ADORE: the Dockerfile
 and the build stay on the server. Choosing the image is done in ADORE: enrollment
-step 2 and **Project → Settings → Agent and model** offer **Runs in**, **Container
+step 3 (**Environment**) and **Project → Settings → Agent and model** offer **Runs in**, **Container
 runtime** and **Executor image**, with suggestions read from the images present on
 the server. For a container project, Settings also displays the effective
 image and expandable **Environment preparation instructions**. The administrator
@@ -17,6 +20,18 @@ Each container project uses the Pi version installed in its selected image.
 To update Pi, prepare the replacement image and select its tag in the project
 settings. For a custom image, rebuild it with the updated Pi and the project's
 toolchain, then save the matching image definition in ADORE.
+
+ADORE never replaces an existing `adore-executor-base:1.0.0`, also when a new ADORE
+version pins another Pi. Rebuild the base explicitly on the execution server, with no
+active container jobs, then rebuild the project images that start from it. For Docker,
+from the source checkout:
+
+```sh
+docker build --file 04_Software/docker/Dockerfile.executor-base \
+  --build-arg USER_UID=$(id -u) --build-arg USER_GID=$(id -g) \
+  --tag adore-executor-base:1.0.0 04_Software/docker
+docker run --rm --network none adore-executor-base:1.0.0 pi --version
+```
 
 ## Create the definition in the project repository
 
@@ -169,7 +184,7 @@ ZIP directly in **Projects → Import raw configuration**. Automatic validation
 checks the configuration, paths, source graph and image correspondence before
 one **Import** saves the exact TOML and definitions together, with monitoring
 paused. An existing different root definition is refused rather than replaced.
-Import does not build images. Registry access and build credentials are
+Import does not build the project's images. Registry access and build credentials are
 configured separately.
 
 ## Build and verify on the execution server
@@ -196,7 +211,7 @@ The suggested location is an operator convention, not a watched file contract.
 
 ## Select the prepared image
 
-In the web interface, choose the image in **Executor image** on enrollment step 2, or
+In the web interface, choose the image in **Executor image** on enrollment step 3, or
 edit **Agent container image** in Settings → Agent and model. The field is free text
 and suggests the images present on the ADORE server (`<runtime> images`, for the
 selected **Container runtime**); a notice appears when the typed image is not on the
@@ -233,8 +248,8 @@ TOML enrollment.
 
 ## Environment changes and recovery
 
-ADORE retains reviewed source definitions but does not build images. Install or
-build the required images externally, then use the reviewed settings flow to
+ADORE retains reviewed source definitions but does not build project images. Install or
+build those images externally, then use the reviewed settings flow to
 select the execution backend, container runtime/image or local account settings.
 Other runtime installation details remain operator-managed. Active jobs retain
 their pinned plan; a changed environment can require a fresh job.

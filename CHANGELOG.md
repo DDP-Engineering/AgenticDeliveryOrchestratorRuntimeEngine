@@ -17,6 +17,8 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Sign in with ChatGPT once per server, without a project, container or executor image.
 - Get every ChatGPT stage and model-check token from the server's managed Pi; executor images no longer carry the ChatGPT helper. Sign in with ChatGPT again after updating.
 - Check the AEGIS payload during `adore init` by reading `.agentic/aegis.py`, never by running it, as REQ-SEC-3a92db66 requires for enrollment.
+- Update managed and container Pi to 1.11.0 and refresh the offline model catalog. ADORE keeps an existing `adore-executor-base:1.0.0`, so rebuild it and your project images to get the new Pi.
+- Refuse an explicit reasoning level for models that Pi 1.11.0 no longer lists, such as OpenAI `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3` and `o3-pro`; choose a listed model or clear the level.
 
 ### Fixed
 

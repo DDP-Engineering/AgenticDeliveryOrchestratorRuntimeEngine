@@ -48,10 +48,17 @@ remain unchanged. Azure sign-in is external to normal GUI forms; no token is
 stored in browser settings. Label helpers verify attachment readiness rather
 than creating a repository label catalog. See [Azure DevOps Services](Azure_DevOps_Services.md).
 
-Start from Projects. Supply the repository address and use Read repository to
-resolve the forge, target branch and project identity. Review the server clone
-location, selected execution environment, provider/model and credential references.
-ADORE owns new clones it creates; existing clones must identify the same repository.
+Start from Projects. Enrollment has six steps: Repository and identity, AI access,
+Environment, Eligibility, reviewers and limits, Verification, and Review and create.
+Supply the repository address and use Read repository to resolve the forge, target
+branch and project identity, and review the server clone location. ADORE owns new
+clones it creates; existing clones must identify the same repository.
+
+AI access selects the provider and model. For a ChatGPT subscription, an administrator
+can sign the server in there; one sign-in serves every ChatGPT project. Signing in is
+optional at this point and can follow in Settings → Agent and model → Authentication.
+A provider API key is saved after creation, never in the enrollment form. See
+[ChatGPT sign-in](Security_And_Credentials.md#chatgpt-subscription-sign-in).
 
 Repositories may have AEGIS or use Direct. File inspection is not proof that an
 installed payload is supported; the live job probe validates that contract.
@@ -59,8 +66,10 @@ ADORE does not install AEGIS in the target repository.
 
 Structural validation, Check host prerequisites and Test AI connection are
 separate operations. Model testing sends a bounded request and can incur provider
-charges. Version/credential presence alone does not prove model access. Container
-images and host tools must be prepared for the selected environment.
+charges. Version/credential presence alone does not prove model access. Prepare
+project images and host tools for the selected environment. Creating or importing a
+container project builds ADORE's own executor base and egress proxy images when the
+project uses them and they are missing on the server.
 
 Review the exact project/settings summary before Create. Back or Change allows
 correction; edits invalidate the prior verification. A creation failure is not
@@ -271,7 +280,7 @@ the bundle fingerprint. See [Getting started](Getting_Started.md) for source sta
 
 Every manual Start in global Tickets or Projects > Tickets opens a compact **Workflow** selector: **With AEGIS** or **Without AEGIS**. It is prefilled from the project’s **Default workflow** and observed payload presence. Missing AEGIS disables that choice; installed payload usability is checked on admission. Direct remains selectable. Job actions offers separate Abandon and restart with AEGIS / Abandon and restart without AEGIS buttons. Each uses a short browser confirmation naming the chosen workflow and discarding existing work; no additional page panel or selector opens. Missing AEGIS disables the AEGIS action. Retry retains the recorded workflow. Settings > Implementation exposes the auto/direct project default.
 
-The authenticated `/api/v1/projects/{id}/workflow-selection` read returns `default` (`aegis` or `direct`) and `aegis_available` (presence only). Ticket Start and operation Start/Restart accept optional `workflow: "aegis" | "direct"`; other actions refuse an override. The queue stores it in a structured column, includes it in idempotency binding and passes it to the worker CLI. The web database identifier stays fixed at schema 1 throughout pre-release; the current table structure is changed in place and validated when opened. Before using this build, stop ADORE and manually delete `ADORE_HOME/web.db` and `ADORE_HOME/web.db.initialized` to start fresh; this also resets web accounts, memberships and operation history. Profiles and run state are separate. No automatic reset or conversion is performed.
+The authenticated `/api/v1/projects/{id}/workflow-selection` read returns `default` (`aegis` or `direct`) and `aegis_available` (presence only). Ticket Start and operation Start/Restart accept optional `workflow: "aegis" | "direct"`; other actions refuse an override. The queue stores it in a structured column, includes it in idempotency binding and passes it to the worker CLI. The web database identifier stays fixed at schema 1 throughout pre-release; the current table structure is validated when opened. An update normally keeps the existing database. Only if ADORE refuses it, stop both services and follow [Fresh web database](Administrator_Guide.md#fresh-web-database-during-pre-release); that reset also removes web accounts, memberships and operation history. Profiles and run state are separate. No automatic reset or conversion is performed.
 
 ## Cancelled jobs and storage
 

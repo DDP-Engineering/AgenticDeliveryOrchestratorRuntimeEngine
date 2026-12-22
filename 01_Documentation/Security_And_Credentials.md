@@ -208,11 +208,11 @@ container Pi run, refuses `git push` and the `gh`, `glab` and `tea` commands in
 the agent's shell; the boundary stays that no forge credential is in the
 container.
 
-A project installed on the server (local execution) may instead reuse the
-account's own Pi sign-in in place (`PI_CODING_AGENT_DIR`, default
-`~/.pi/agent`); see [Local execution](Local_Execution.md). That does not remove
-the need to protect the account's own credential store. For unattended
-operation, prefer an explicit model-provider key.
+A project installed on the server (local execution) uses the same two
+credentials. Each stage gets a fresh ADORE-owned Pi agent directory, and ADORE
+never reads the account's personal Pi sign-in or `~/.pi/agent`; see
+[Local execution](Local_Execution.md). Project commands still run as the service
+account, so protect any credential store that account can read.
 
 ## Git Identity
 
@@ -370,7 +370,7 @@ Preparation recipes are explicitly acknowledged executable project input and imm
 
 ## Native local execution
 
-Local worktrees are not host sandboxes. Use a dedicated least-privilege account. Installed auth is reused in place; provider values stay in protected .env/memory. Account filesystem/credential-helper access remains available to project commands.
+Local worktrees are not host sandboxes. Use a dedicated least-privilege account. Personal Pi sign-in is not used; provider values stay in protected .env/memory. Account filesystem/credential-helper access remains available to project commands.
 
 See [Local execution](Local_Execution.md) for platform prerequisites, configuration,
 authentication, process ownership and acceptance coverage.
@@ -426,7 +426,7 @@ sudo bash 02_Tools/setup/install_container_sandbox_policy.sh
 
 The script installs a new named policy, never replaces an existing different policy and never restarts containers. Docker Desktop hosts without AppArmor need no AppArmor installation. ADORE supplies the seccomp file to the runtime client, including Windows/WSL path translation. Existing containers, credential helpers, egress proxies and active jobs retain their current runtime settings.
 
-Network access is independent. Open egress permits reachable package sources; allowlist-proxy needs every required package host allowed; none permits only local sources. Base delivery can be offline, but installing dependencies not already available locally needs network access. Same-container resume retains installed tools; fresh containers reassess and install them again. Keep application sandboxes enabled and report host-policy failures rather than bypassing them.
+Network access is independent. With **Internet access for the agent** On, reachable package sources are available; with it Off, every required package host must be in `[container.egress] allowlist`. Base delivery can be offline, but installing dependencies not already available locally needs network access. Same-container resume retains installed tools; fresh containers reassess and install them again. Keep application sandboxes enabled and report host-policy failures rather than bypassing them.
 
 ## Private Pi job history
 

@@ -77,7 +77,7 @@ def test_connection_thinking_is_reviewed_and_rejects_unsupported(tmp_path):
         }
         valid = {
             "provider": "openai",
-            "model": "gpt-5",
+            "model": "gpt-5.4",
             "thinking": "medium",
             "base_url": "",
             "api": "",
@@ -192,7 +192,7 @@ def test_provider_catalog_is_served_to_signed_in_users_only(tmp_path):
     assert catalog["chatgpt"]["id"] == "chatgpt" and "gpt-6.1-terra" in catalog["chatgpt"]["models"]
     assert catalog["custom"]["variable"] == "ADORE_ENDPOINT_API_KEY"
     assert catalog["custom"]["apis"][0] == "openai-completions"
-    assert catalog["pi_version"] == "1.10.0"
+    assert catalog["pi_version"] == "1.11.0"
 
 
 @pytest.mark.parametrize("variables", [["OPENROUTER_API_KEY"], [],

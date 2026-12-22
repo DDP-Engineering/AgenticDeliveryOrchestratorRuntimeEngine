@@ -40,7 +40,7 @@ environment for that account on the ADORE host.
 
 ## Pi installed on the server
 
-The Windows/Linux **offline** delivery includes Node 22.23.4, Pi 1.10.0, pi-web-access 0.46.0,
+The Windows/Linux **offline** delivery includes Node 22.23.4, Pi 1.11.0, pi-web-access 0.46.0,
 fd and ripgrep. Extract the complete archive; `adore pi verify` checks these
 files offline. `adore pi install` verifies the bundled runtime without downloading
 or copying it into user data. The smaller **online** delivery and source-checkout installations need
@@ -63,8 +63,10 @@ account. A Git worktree is not a host sandbox.
 ## Container executors
 
 Prepare Docker or Podman and an image containing Python, sh, the pinned Pi runtime
-and the project tools. ADORE uses a locally available image; missing images are
-not pulled automatically. Build and verify project images outside the interface.
+and the project tools. ADORE uses a locally available image and never pulls a missing
+one. Creating or importing a container project builds ADORE's standard executor base
+and egress proxy images when it uses them and they are missing; an existing image is
+kept, also after an update. Build and verify project images outside the interface.
 The in-app **Executors and models** help contains the image preparation guidance.
 
 Choose the container runtime and image during setup or through the reviewed

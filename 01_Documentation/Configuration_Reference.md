@@ -136,7 +136,7 @@ api = "openai-completions"
 ```
 
 The provider list and each provider's models come from the Pi version ADORE
-pins (Pi 1.10.0), generated offline into `adore/pi_catalog.json` by
+pins (Pi 1.11.0), generated offline into `adore/pi_catalog.json` by
 `02_Tools/build/generate_pi_model_catalog.py`; a model ID outside the list is accepted.
 `provider` is refused when missing or unknown, `model` when missing or not one
 ID (no spaces, quotes or control characters, at most 200 characters).
@@ -468,7 +468,7 @@ The names-only credential selector offers known provider names and retained cust
 
 ## Container preparation
 
-The optional closed `[execution]` table selects a reviewed `path.yml#job@full-commit` recipe. Defaults are container backend, no preparation, 300-second step limit, 900-second total attempt limit and two explicit attempts. [Container preparation](Container_Preparation.md) defines the authoritative grammar, image precedence, selection/review commands and recovery.
+The optional closed `[execution]` table selects a reviewed `path.yml#job@full-commit` recipe. Defaults are container backend, no preparation, `preparation_step_timeout_seconds = 900`, `preparation_total_timeout_seconds = 3600` and `preparation_max_attempts = 2`. [Container preparation](Container_Preparation.md) defines the authoritative grammar, image precedence, selection/review commands and recovery.
 
 ## Native local execution
 

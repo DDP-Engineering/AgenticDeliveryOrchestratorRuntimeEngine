@@ -31,7 +31,7 @@ MR/PRs after fresh human approval. It never merges.
 - Docker or rootless Podman for container profiles; native scope controls for local profiles;
 - authenticated `gh`, `glab`, `tea`, or Azure CLI with the azure-devops extension on the host;
 - Pi, ADORE's only coding agent: built into the executor base image for container
-  profiles, installed for the service account (`pi --version`) for local profiles;
+  profiles, installed for the service account (check with `adore pi verify`) for local profiles;
 - documented project build/test instructions and ignore rules for generated files;
 - for AEGIS jobs, `.agentic/aegis.py` with a supported payload,
   schema 1 from `status --all --json` and valid configured AEGIS tests.

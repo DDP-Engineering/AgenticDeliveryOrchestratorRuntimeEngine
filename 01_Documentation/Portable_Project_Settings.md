@@ -26,10 +26,11 @@ defaults when active TOML omits them:
 | --- | --- |
 | polling | `mode` (`loop`/`once`), `poll_interval_seconds` (positive integer), `poll_jitter_seconds` (nonnegative integer), `poll_backoff` (boolean), `max_concurrent_runs` (positive integer) |
 | readiness | `require_acceptance_criteria`, `require_priority_label` (booleans) |
-| recovery | `max_stage_failures`, `max_transient_retries` (positive integers), `retry_backoff_seconds` (1–100 nonnegative integer entries) |
+| recovery | `max_stage_failures`, `max_transient_retries` (positive integers), `retry_backoff_seconds` (1–10 whole-second entries, each 0–3600) |
 | budgets | `max_iterations`, `max_wall_clock_seconds`, `per_gate_timeout_seconds`, `max_files_touched` (positive integers), `max_cost_usd` (finite nonnegative JSON number) |
 
-Every integer and the USD cap are at most 1,000,000,000. Boolean values cannot
+Every number must also lie within the same inclusive range as in Settings and TOML;
+see the [limits table](Configuration_Reference.md#budgets). Boolean values cannot
 stand in for numbers; fractional values cannot stand in for integer limits.
 `max_cost_usd = 0` disables reported-cost enforcement while other bounds remain.
 Concurrency transfers the target project's run-pool ceiling. Its independent web

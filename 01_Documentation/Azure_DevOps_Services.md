@@ -98,7 +98,7 @@ scope. Noninteractive `--answers FILE` accepts `kind`, `repo`, `organization`,
 `project` and `area_path` in addition to the usual wizard answers. Use single
 quoted TOML for Area Paths to retain backslashes.
 
-In the GUI, **Add project → Read repository** recognizes canonical Azure HTTPS
+In the GUI, **Enroll new project → Read repository** recognizes canonical Azure HTTPS
 and `git@ssh.dev.azure.com:v3/ORG/PROJECT/REPO` addresses. It fills organization,
 project and repository. Enter the repository-owned Area Path, confirm identity
 and target branch, choose the executor separately, review and check prerequisites.

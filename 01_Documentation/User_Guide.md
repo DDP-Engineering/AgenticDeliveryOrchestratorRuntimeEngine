@@ -49,16 +49,20 @@ short starting point; the in-app help describes each screen and setting.
    shows folders on the ADORE computer. Click to select, double-click to open,
    then **Select folder** to use the exact existing folder. For a new destination,
    edit the path in the main form; folders are created only when creating the project.
-4. In **Agent and model**, choose where Pi runs, its provider, model and
-   authentication. Pi is the only executor. **Installed on the server** uses
-   ADORE's managed Pi runtime under the service account; offline packages include
-   it, while online/source installations require `adore pi install` first.
-   Personal Pi settings and sign-in are not used. Container execution needs an
-   image prepared on the host. Project tools and networking follow the selected
-   execution environment.
-5. Set pickup rules, reviewers and limits. Validate the setup, check the
+4. In **AI access**, choose the AI provider and model. With a ChatGPT subscription,
+   an administrator can choose **Sign in with ChatGPT** here or later in
+   **Settings → Agent and model → Authentication**; one sign-in serves the whole
+   server. Save a provider API key after creation in **Settings → Agent and model**.
+5. In **Environment**, choose where Pi runs. Pi is the only executor.
+   **Installed on the server** uses ADORE's managed Pi runtime under the service
+   account; offline packages include it, while online/source installations require
+   `adore pi install` first. Personal Pi settings and sign-in are not used.
+   For a container, ADORE builds its standard image on creation if it is missing;
+   a project image must already exist on the host. Project tools and networking
+   follow the selected execution environment.
+6. Set pickup rules, reviewers and limits. Validate the setup, check the
    environment and review the exact project before creating it.
-6. Creation leaves monitoring stopped. Review the saved project and its
+7. Creation leaves monitoring stopped. Review the saved project and its
    prerequisites, then activate monitoring when ready.
 
 Git, a signed-in forge CLI, the managed Pi runtime and project tools belong on the

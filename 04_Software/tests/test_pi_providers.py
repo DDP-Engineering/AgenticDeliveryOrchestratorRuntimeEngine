@@ -44,11 +44,11 @@ def _issues(tmp_path: Path, executor: str, extra: str = "") -> list[str]:
 
 def test_thinking_level_configuration_fails_closed(tmp_path: Path) -> None:
     """Explicit Pi thinking levels match the pinned provider/model catalog."""
-    assert not _issues(tmp_path, 'provider = "openai"\nmodel = "gpt-5"\nthinking = "medium"')
+    assert not _issues(tmp_path, 'provider = "openai"\nmodel = "gpt-5.4"\nthinking = "medium"')
     assert any("thinking" in item for item in _issues(
         tmp_path, 'provider = "openai"\nmodel = "gpt-4"\nthinking = "medium"'))
     assert any("thinking" in item for item in _issues(
-        tmp_path, 'provider = "openai"\nmodel = "gpt-5"\nthinking = "invalid"'))
+        tmp_path, 'provider = "openai"\nmodel = "gpt-5.4"\nthinking = "invalid"'))
     assert any("thinking" in item for item in _issues(
         tmp_path, 'provider = "openai"\nmodel = "unknown-model"\nthinking = "high"'))
 
