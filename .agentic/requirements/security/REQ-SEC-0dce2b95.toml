@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-0dce2b95"
+
+title = "Refuse a session tool list that is not plain tool names"
+
+status = "active"
+
+requirement = """If a session's own tool list is not a list of plain tool names, ADORE shall refuse the session options before starting Pi."""
+
+verification = "Offline: a `+name` or `-name` entry, a pattern, a comma-joined entry, an empty name and a bare string each raise ValueError when the options are created."
+
+affected_paths = ["04_Software/adore/executor/base.py"]
+
+linked_tests = ["04_Software/tests/test_executor.py::test_session_options_refuse_anything_but_plain_tool_names"]
+
+spec = ""
+
+priority = "high"
+rationale = "Pi reads +name and -name entries as changes to its default tools, which would leave the shell and write tools on."
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -11,7 +11,7 @@ requirement = """
 When an administrator runs Test AI connection for a native local profile, ADORE shall report ready only when the installed Pi run with the configured command, given one challenge to run echo <tool nonce> with its shell tool and then reply with <reply nonce>, produced a completed, successful shell tool call whose output contains the tool nonce and a completed final reply equal to the reply nonce.
 """
 verification = "Offline: a recorded Pi event stream with a successful bash tool_execution_end carrying the tool nonce and a last assistant message_end with stopReason stop and the exact reply reports ready; the same stream without the reply, with a different final reply, with an earlier message carrying the nonce but a different last reply, or with the nonce only in the reply reports not ready; a container profile runs the same challenge over RPC (REQ-FUNC-9110e185). Native: on this Windows host an installed Pi passes against a live model."
-affected_paths = ["04_Software/adore/web/model_connection.py"]
+affected_paths = ["04_Software/adore/web/model_connection.py", "04_Software/adore/executor/one_shot.py"]
 linked_tests = ["04_Software/tests/test_local_execution.py::test_local_model_challenge_requires_a_completed_shell_call", "04_Software/tests/test_model_connection.py::test_rpc_probe_reports_each_outcome_distinctly", "04_Software/tests/test_local_execution.py::test_local_model_challenge_uses_the_managed_rpc_installation"]
 spec = "specs/REQ-FUNC-8f369d55.md"
 priority = "high"

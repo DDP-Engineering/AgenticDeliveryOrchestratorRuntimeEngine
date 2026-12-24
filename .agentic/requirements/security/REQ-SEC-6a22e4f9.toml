@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-6a22e4f9"
+
+title = "Enable exactly the tools named for one session"
+
+status = "active"
+
+requirement = """When a Pi session is started with its own tool list, ADORE shall enable exactly the named tools in place of the platform's default list on container, Linux and Windows targets, without web tools, and no tool at all for an empty list."""
+
+verification = "Offline: a container, a native Linux and a native Windows launch with the read-only list pass only read, grep, find and ls to Pi, with no shell, edit or write tool and no web extension while internet access is on; an empty list passes the option that disables all tools."
+
+affected_paths = ["04_Software/adore/executor/base.py", "04_Software/adore/executor/launcher.py", "04_Software/adore/local_execution.py"]
+
+linked_tests = ["04_Software/tests/test_pi_rpc.py::test_separate_session_leaves_the_job_conversation_unchanged", "04_Software/tests/test_local_execution.py::test_native_command_line_is_fixed_and_own_tools_replace_the_windows_list"]
+
+spec = ""
+
+priority = "high"
+rationale = "A session that only reads must not be able to change the candidate or run commands."
+
+created = 2026-12-24
+updated = 2026-12-24

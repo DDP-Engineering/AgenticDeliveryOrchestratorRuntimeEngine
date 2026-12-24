@@ -32,7 +32,8 @@ The CLI summary reports missing usage as zero; the web adapter
 distinguishes missing cost coverage from a reported zero and does not add
 summaries and journal events as separate runs.
 The conductor writes one schema-1 `usage-observation` per executor launch,
-identifying reported, unavailable or disabled token/cost telemetry. The web
+identifying reported, unavailable or disabled token/cost telemetry and the
+model given to that launch (REQ-DATA-c8dba413). The web
 adapter deduplicates identical run/attempt observations, rejects conflicts,
 and keeps numeric `usage` events as the only source of totals. A launch
 without an observation stays unclassified. Only `stage-launch` counts as a

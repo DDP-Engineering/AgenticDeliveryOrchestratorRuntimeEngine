@@ -291,6 +291,21 @@ def models_json(executor, has_key: bool) -> dict | None:
     }}}
 
 
+def models_for(document: dict | None, model: str) -> dict | None:
+    """
+    The same models.json for a session that uses another model.
+    Only an endpoint document lists its models, so only that one changes.
+    document: `models_json` of the project, or None.
+    model: Model id the session is started with.
+    Returns: A document that declares `model`; the argument stays unchanged.
+    """
+    providers = (document or {}).get("providers", {})
+    if ENDPOINT_PROVIDER not in providers:
+        return document
+    endpoint = {**providers[ENDPOINT_PROVIDER], "models": [{"id": model}]}
+    return {**document, "providers": {**providers, ENDPOINT_PROVIDER: endpoint}}
+
+
 def public_catalog() -> dict:
     """
     The provider choices the web interface offers.

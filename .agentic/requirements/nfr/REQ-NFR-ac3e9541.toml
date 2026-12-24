@@ -11,7 +11,7 @@ requirement = """
 ADORE shall bound the executor gate of a native local Test AI connection at 90 seconds.
 """
 verification = "Offline: the local model connection test passes timeout=90 to the executor gate, and a gate that times out yields reason timeout."
-affected_paths = ["04_Software/adore/web/model_connection.py"]
+affected_paths = ["04_Software/adore/web/model_connection.py", "04_Software/adore/executor/one_shot.py"]
 linked_tests = ["04_Software/tests/test_local_execution.py::test_local_model_challenge_requires_a_completed_shell_call"]
 spec = ""
 priority = "normal"

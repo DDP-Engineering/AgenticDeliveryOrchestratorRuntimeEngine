@@ -41,8 +41,9 @@ CPU, memory and disk probing is not implemented.
   overwritten per gate, so the launcher extracts token/cost totals per
   launch (`GateRun.tokens_in/out/cost_usd` and cache counts from Pi's usage
   records; Pi reports no billed cost) and the orchestrator journals a
-  `usage` event per launch (gated by `[metrics] capture_tokens`). Metrics
-  sums those events. Every usage event carries a run/attempt ID; identical
+  `usage` event per launch (gated by `[metrics] capture_tokens`). The event
+  names the model given to that launch (`GateRun.model`), which can differ from
+  the project's model. Metrics sums those events. Every usage event carries a run/attempt ID; identical
   replay is counted once in terminal summaries and web views, while a
   conflicting or malformed replay raises `MetricsError`, and so does a usage
   event without an event ID.

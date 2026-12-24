@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-DATA-c8dba413"
+
+title = "Name the model that ran in usage records"
+
+status = "active"
+
+requirement = """When ADORE records the usage of a Pi launch, it shall name the model that was given to that launch."""
+
+verification = "Offline: the usage and usage-observation events of a session with its own model name that model, and those of a session without one name the project's model."
+
+affected_paths = ["04_Software/adore/executor/base.py", "04_Software/adore/executor/launcher.py", "04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_pi_rpc.py::test_usage_records_name_the_model_of_each_session"]
+
+spec = ""
+
+priority = "normal"
+rationale = "Costs are estimated per model, so a record with the project's default model would be priced wrongly."
+
+created = 2026-12-24
+updated = 2026-12-24

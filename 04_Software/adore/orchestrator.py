@@ -4431,7 +4431,7 @@ class Orchestrator:
                            if result.tokens_reported is not None
                            else bool(result.tokens_in or result.tokens_out))
         observed_cost = result.cost_reported or result.cost_usd > 0
-        model = self.config.executor.model or None
+        model = result.model or self.config.executor.model or None
         self.store.journal(
             run.run_id,
             "usage-observation",

@@ -5,12 +5,14 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from adore.executor.base import SessionOptions
 from adore.executor.launcher import (
     PiExecutor,
     build_executor,
 )
 from adore.prompts import PromptCatalog
 from adore.util import CommandResult
+import pytest
 
 
 class FakeExec:
@@ -87,3 +89,12 @@ def test_pi_rpc_argv_carries_thinking_level() -> None:
     from adore.executor.launcher import pi_rpc_argv
     assert pi_rpc_argv("gpt-5", "openai", thinking="medium")[-2:] == ["--thinking", "medium"]
     assert "--thinking" not in pi_rpc_argv("gpt-5", "openai")
+
+
+@pytest.mark.parametrize("tools", [
+    ("+read",), ("read", "-bash"), ("*",), ("read,bash",), ("",), (None,), "read", ["read"],
+])
+def test_session_options_refuse_anything_but_plain_tool_names(tools) -> None:
+    """Pi reads +name, -name and patterns as more than the named tools."""
+    with pytest.raises(ValueError, match="plain tool names"):
+        SessionOptions(tools=tools)

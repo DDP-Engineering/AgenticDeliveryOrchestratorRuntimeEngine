@@ -3,10 +3,13 @@
 ## Routing
 
 Use this page for executor selection, gate script transport, output parsing,
-session handling, the Pi RPC launch and usage/cost telemetry. Start at
+session handling, separate sessions with own options, one prompt outside a job,
+the Pi RPC launch and usage/cost telemetry. Start at
 `04_Software/adore/executor/launcher.py` (Pi RPC client:
-`04_Software/adore/executor/pi_rpc.py`); verify with
-`04_Software/tests/test_executor.py` and `04_Software/tests/test_pi_rpc.py`.
+`04_Software/adore/executor/pi_rpc.py`; one prompt outside a job:
+`04_Software/adore/executor/one_shot.py`); verify with
+`04_Software/tests/test_executor.py`, `04_Software/tests/test_pi_rpc.py` and
+`04_Software/tests/test_one_shot.py`.
 Stage decisions belong to `orchestrator.md`; the executor image to
 `isolation.md`.
 
@@ -38,7 +41,11 @@ means.
   fixed `pi_rpc_argv(model, provider)` and `PI_RPC_ENV`; other targets keep
   the file protocol, where `{model}` is `<pi provider>/<model id>`.
 - `GateRun` reports exit status, typed `timed_out`, questions, bounded output,
-  usage, explicit token/cost coverage, and archive information.
+  usage, explicit token/cost coverage, archive information and the launch's model.
+- `run_gate(session=SessionOptions(tools, model, thinking))` starts a separate
+  session on the job's target; `READ_ONLY_TOOLS` and `NO_TOOLS` are the shared lists.
+- `one_shot.run_one_shot(...) -> OneShotResult(model, reason, session)` runs one
+  prompt in a temporary container or native scope; `reason` is "" only for an answer.
 
 ## Invariants
 
@@ -120,6 +127,20 @@ launching Pi, and normal bounded recovery applies. Stage limits remain 3000 s.
 
 ## Key behaviors
 
+- REQ-SEC-6a22e4f9 / REQ-SEC-0dce2b95: a session's own tool list replaces the
+  platform default, drops the web extension and holds plain names only, because Pi
+  reads `+name` as an addition to its defaults. An empty list is `--no-tools`.
+- REQ-SEC-3944d7a8: in a container, a session with options gets a new agent directory,
+  because Pi reads `SYSTEM.md` and `models.json` there and earlier stages can write it.
+- REQ-FUNC-e2eac1c2: own model and thinking level; `pi_providers.models_for`
+  declares the model to a custom endpoint. Empty values keep the project's.
+- REQ-FUNC-bd4e68d6: a session with options has no persistent session and no live
+  marker, whatever its archive stem is.
+- REQ-FUNC-fdece071: without options the command line is fixed per platform.
+- REQ-REL-e694e9bb: `run_one_shot` removes its environment before it returns; an
+  unconfirmed container or folder removal raises, a native one ends as `runtime-error`.
+- REQ-DATA-c8dba413: usage records take the model from `GateRun.model`.
+
 - `REQ-FUNC-1f56bfac`, `REQ-FUNC-e8d63a5c`, `REQ-FUNC-14872c0d`: system
   notices render from the shared shipped catalog. Native RPC always uses
   `system/server-internet.md`; container RPC uses `system/internet-off.md`
@@ -150,6 +171,8 @@ Native ownership/auth route to `local-execution.md`; focused proof is
 - `04_Software/adore/executor/launcher.py` - file protocol, parsers and the
   Pi RPC launch.
 - `04_Software/adore/executor/pi_rpc.py` - Pi RPC client.
+- `04_Software/adore/executor/one_shot.py`, `04_Software/tests/test_one_shot.py` -
+  one prompt in a temporary environment, and its cleanup proof.
 - `04_Software/docker/pi/adore-guard.ts` - Pi guard extension (image).
 - `04_Software/adore/chatgpt.py`, `04_Software/docker/pi/adore-chatgpt.mjs` -
   the server's ChatGPT sign-in and the helper that mints a stage's access token.

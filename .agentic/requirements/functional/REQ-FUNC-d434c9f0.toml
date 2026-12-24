@@ -17,7 +17,7 @@ When an administrator tests the configured model connection, ADORE shall pass th
 
 verification = "Offline native and container fake-Pi diagnostics assert the exact thinking argument."
 
-affected_paths = ["04_Software/adore/web/model_connection.py"]
+affected_paths = ["04_Software/adore/web/model_connection.py", "04_Software/adore/executor/one_shot.py"]
 
 linked_tests = ["04_Software/tests/test_model_connection.py::test_connection_probe_passes_thinking_to_pi", "04_Software/tests/test_local_execution.py::test_local_model_challenge_uses_the_managed_rpc_installation"]
 

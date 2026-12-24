@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -17,7 +18,7 @@ from adore.branding import (
     CONTAINER_PI_WEB_ACCESS,
 )
 from adore.execution import ExecutionPaths
-from adore.executor.base import GateRun
+from adore.executor.base import NO_TOOLS, READ_ONLY_TOOLS, GateRun, SessionOptions
 from adore.executor.launcher import (
     ARCHIVE_DIR,
     GATE_SCRIPT,
@@ -533,6 +534,157 @@ def test_pi_executor_launches_an_isolated_rpc_process(tmp_path: Path, fault) -> 
                 and r.get("message", {}).get("role") == "assistant"]) == 4
     assert [r["text"] for r in events if r.get("type") == "adore_prompt"] == [
         "Continue the prior fact"]
+
+
+def _stage_argv(*, web: bool = False, notice: str = "", tail: tuple[str, ...]) -> list[str]:
+    """The complete container command line of a stage without own options."""
+    return ["node", CONTAINER_PI_CLI, "--mode", "rpc", "--no-approve", "--no-skills",
+            "--no-extensions", "--no-prompt-templates", "--no-themes", "--no-mcp",
+            "-e", CONTAINER_PI_GUARD, *(["-e", CONTAINER_PI_WEB_ACCESS] if web else []),
+            *(["--append-system-prompt", notice] if notice else []), *tail,
+            "--session", "/adore/io/pi-conversation/session.jsonl",
+            "--session-dir", "/adore/io/pi-conversation"]
+
+
+def test_container_stage_command_line_is_fixed_without_session_options(tmp_path: Path) -> None:
+    """A stage without own options keeps the complete known command line."""
+    worktree, io_dir = _dirs(tmp_path)
+    fake = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    assert PiExecutor("gpt-5.4", provider="openai").run_gate(
+        SpawnTarget(fake), worktree, io_dir, PROMPT, timeout=30,
+        archive_stem="build-attempt-1").ok
+    assert fake.argv == _stage_argv(notice=PromptCatalog().render("system/internet-off.md"),
+                                    tail=("--provider", "openai", "--model", "gpt-5.4"))
+    online = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    assert PiExecutor("gpt-5.4", provider="openai", internet=True, thinking="high").run_gate(
+        CopyTarget(online), worktree, tmp_path / "online", PROMPT, timeout=30,
+        archive_stem="build-attempt-1").ok
+    assert online.argv == _stage_argv(web=True, tail=(
+        "--provider", "openai", "--model", "gpt-5.4", "--thinking", "high"))
+
+
+@pytest.mark.parametrize(("tools", "flags"), [
+    (READ_ONLY_TOOLS, ["--tools", "read,grep,find,ls"]), (NO_TOOLS, ["--no-tools"]),
+])
+def test_separate_session_leaves_the_job_conversation_unchanged(tmp_path, tools, flags) -> None:
+    """Own tools, model and level; no part in the job's conversation or live session."""
+    worktree, io_dir = _dirs(tmp_path)
+    fake = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    target = CopyTarget(fake)
+    executor = PiExecutor("gpt-5.4", provider="openai", thinking="low", internet=True,
+                          web_search="none")
+    assert executor.run_gate(target, worktree, io_dir, PROMPT, timeout=30,
+                             archive_stem="build-attempt-1").ok
+    conversation = io_dir / "pi-conversation"
+    before = {path.name: path.read_bytes() for path in conversation.iterdir()}
+    assert set(before) == {"session.jsonl", "binding.json"}
+
+    separate = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    live = []
+
+    class Target(CopyTarget):
+        def spawn(self, argv, *, env=None):
+            live.append((io_dir / "live.json").exists())
+            return super().spawn(argv, env=env)
+
+    # A stage-like archive name must not attach the session either.
+    executor.web_search = "brave"
+    reviewed = Target(separate)
+    result = executor.run_gate(
+        reviewed, worktree, io_dir, "Review the candidate", timeout=30,
+        archive_stem="build-attempt-2",
+        session=SessionOptions(tools=tools, model="gpt-5.4-mini", thinking="high"))
+    assert result.ok and result.model == "gpt-5.4-mini" and live == [False]
+    assert separate.argv == [
+        "node", CONTAINER_PI_CLI, "--mode", "rpc", "--no-session", "--no-approve",
+        "--no-skills", "--no-extensions", "--no-prompt-templates", "--no-themes", "--no-mcp",
+        "-e", CONTAINER_PI_GUARD, *flags,
+        "--provider", "openai", "--model", "gpt-5.4-mini", "--thinking", "high"]
+    # Earlier stages can write the shared agent directory, so this one is new.
+    agent = separate.env["PI_CODING_AGENT_DIR"]
+    assert re.fullmatch(re.escape(CONTAINER_PI_AGENT_DIR) + "-[0-9a-f]{32}", agent)
+    assert reviewed.commands == [["mkdir", "-m", "0700", agent]]
+    assert fake.env["PI_CODING_AGENT_DIR"] == CONTAINER_PI_AGENT_DIR and target.commands == []
+    assert {path.name: path.read_bytes() for path in conversation.iterdir()} == before
+
+    executor.web_search = "none"
+    assert executor.run_gate(target, worktree, io_dir, "Continue", timeout=30,
+                             archive_stem="validate-attempt-1").ok
+    assert (conversation / "session.jsonl").read_bytes().startswith(before["session.jsonl"])
+    assert fake.argv[fake.argv.index("--model") + 1] == "gpt-5.4"
+    assert "--tools" not in fake.argv and "--no-tools" not in fake.argv
+
+
+def test_separate_session_ignores_an_unusable_job_conversation(tmp_path: Path) -> None:
+    """The conversation is not even opened: damage there cannot stop the session."""
+    worktree, io_dir = _dirs(tmp_path)
+    (io_dir / "pi-conversation").mkdir()
+    (io_dir / "pi-conversation/binding.json").write_bytes(b"{}")
+    fake = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    assert PiExecutor("gpt-5.4", provider="openai").run_gate(
+        CopyTarget(fake), worktree, io_dir, PROMPT, timeout=30,
+        archive_stem="build-attempt-1", session=SessionOptions()).ok
+    assert [path.name for path in (io_dir / "pi-conversation").iterdir()] == ["binding.json"]
+    assert (io_dir / "pi-conversation/binding.json").read_bytes() == b"{}"
+
+
+def test_session_model_is_declared_to_a_custom_endpoint(tmp_path: Path) -> None:
+    """models.json lists the session's model; empty options keep the project's."""
+    worktree, io_dir = _dirs(tmp_path)
+    models = {"providers": {"adore-endpoint": {
+        "baseUrl": "http://h/v1", "api": "openai-completions", "apiKey": "adore-no-key",
+        "models": [{"id": "project-model"}]}}}
+    executor = PiExecutor("project-model", provider="custom", models=models, thinking="off")
+    placed, directories = io_dir / "pi-models.json", set()
+    for options, model in ((SessionOptions(model="review-model"), "review-model"),
+                           (SessionOptions(tools=NO_TOOLS), "project-model")):
+        fake = FakePi(tmp_path, "run_tool_calls_chatgpt")
+        target = CopyTarget(fake)
+        result = executor.run_gate(target, worktree, io_dir, PROMPT, timeout=30, session=options)
+        assert result.ok and result.model == model
+        agent = fake.env["PI_CODING_AGENT_DIR"]
+        assert target.commands == [["mkdir", "-m", "0700", agent],
+                                   ["cp", "/adore/io/pi-models.json", agent + "/models.json"]]
+        directories.add(agent)
+        assert fake.argv[fake.argv.index("--model") + 1] == model
+        assert fake.argv[fake.argv.index("--thinking") + 1] == "off"
+        endpoint = json.loads(placed.read_text("utf-8"))["providers"]["adore-endpoint"]
+        assert endpoint == {**models["providers"]["adore-endpoint"], "models": [{"id": model}]}
+    assert models["providers"]["adore-endpoint"]["models"] == [{"id": "project-model"}]
+    assert len(directories) == 2
+
+
+def test_separate_session_does_not_start_without_its_agent_directory(tmp_path: Path) -> None:
+    """A failed mkdir fails the session with a reason, under the session's model."""
+    worktree, io_dir = _dirs(tmp_path)
+    fake = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    refused = PiExecutor("gpt-5.4", provider="openai").run_gate(
+        CopyTarget(fake, copy_ok=False), worktree, io_dir, PROMPT, timeout=30,
+        session=SessionOptions(model="review-model"))
+    assert not refused.ok and refused.model == "review-model"
+    assert "agent directory could not be created" in refused.stderr
+    assert fake.processes == []
+
+
+def test_usage_records_name_the_model_of_each_session(tmp_path: Path) -> None:
+    """A session with its own model is not recorded under the project's model."""
+    worktree, io_dir = _dirs(tmp_path)
+    engine, *_ = make_engine(tmp_path)
+    engine.config.executor.model = "project-model"
+    run = make_run(engine)
+    executor = PiExecutor("project-model", provider="openai")
+    for attempt, options in enumerate((None, SessionOptions(model="review-model")), 1):
+        run.iterations = attempt
+        gate = executor.run_gate(CopyTarget(FakePi(tmp_path, "run_tool_calls_chatgpt")),
+                                 worktree, io_dir, PROMPT, timeout=30, session=options)
+        engine._journal_usage(run, "build", gate)
+    events = metrics.unique_usage_events(engine.store.read_journal(run.run_id), run.run_id)
+    for kind in ("usage", "usage-observation"):
+        assert [event["model"] for event in events if event["event"] == kind] == [
+            "project-model", "review-model"]
+    for event in events:
+        if event["event"] == "usage-observation":
+            metrics.validate_usage_observation(event, run.run_id)
 
 
 def test_pi_executor_failure_reaches_the_existing_failure_path(tmp_path: Path) -> None:

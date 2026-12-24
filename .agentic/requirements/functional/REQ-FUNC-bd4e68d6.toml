@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-bd4e68d6"
+
+title = "Keep a session with its own options out of the job conversation"
+
+status = "active"
+
+requirement = """When a Pi session is started with its own session options in a job's exchange directory, ADORE shall run it without a persistent Pi session, leave the job's conversation file and binding unchanged, and publish no live job session."""
+
+verification = "Offline: after an implementation attempt, a session with its own options and a stage-attempt archive name runs with --no-session; the conversation file and its binding keep their bytes, no live marker appears, and the next implementation attempt resumes the same conversation."
+
+affected_paths = ["04_Software/adore/executor/base.py", "04_Software/adore/executor/launcher.py"]
+
+linked_tests = ["04_Software/tests/test_pi_rpc.py::test_separate_session_leaves_the_job_conversation_unchanged", "04_Software/tests/test_pi_rpc.py::test_separate_session_ignores_an_unusable_job_conversation", "04_Software/tests/test_local_execution.py::test_native_command_line_is_fixed_and_own_tools_replace_the_windows_list"]
+
+spec = ""
+
+priority = "high"
+rationale = "A reviewer of the candidate must not join or alter the implementer's conversation."
+
+created = 2026-12-24
+updated = 2026-12-24

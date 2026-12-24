@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-e2eac1c2"
+
+title = "Run one session with its own model and thinking level"
+
+status = "active"
+
+requirement = """When a Pi session is started with its own model or thinking level, ADORE shall start Pi with those values, declare that model to a configured custom endpoint, and use the project's value for each one left empty."""
+
+verification = "Offline: a session with its own model and level passes both to Pi; with a custom endpoint the generated models.json names the session's model; with both empty Pi gets the project's model and level."
+
+affected_paths = ["04_Software/adore/executor/base.py", "04_Software/adore/executor/launcher.py", "04_Software/adore/pi_providers.py"]
+
+linked_tests = ["04_Software/tests/test_pi_rpc.py::test_separate_session_leaves_the_job_conversation_unchanged", "04_Software/tests/test_pi_rpc.py::test_session_model_is_declared_to_a_custom_endpoint", "04_Software/tests/test_one_shot.py::test_session_options_reach_the_temporary_session"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

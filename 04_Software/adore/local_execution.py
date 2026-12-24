@@ -591,13 +591,13 @@ class LocalTarget:
             if self.env.get(key)
         }, key=len, reverse=True)
 
-    def pi_argv(self, model, provider, *, web=False, notice="", thinking=""):
+    def pi_argv(self, model, provider, *, web=False, notice="", thinking="", tools=None):
         """Build fixed RPC argv for the exact native Node and Pi installation."""
         from adore.executor.launcher import pi_rpc_argv
 
         self.backend.verify_identity(self.name, self.resource)
         return pi_rpc_argv(model, provider, web=web, notice=notice, thinking=thinking,
-                           installation=managed_pi(),
+                           tools=tools, installation=managed_pi(),
                            windows=self.backend.context["system"] == "Windows")
 
     @contextmanager

@@ -6,10 +6,40 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+import re
 from typing import Protocol
 
 from adore.instructions import InstructionDelivery
 from adore.util import CommandResult
+
+#: Tools of a session that may read and search but not run or change anything.
+READ_ONLY_TOOLS = ("read", "grep", "find", "ls")
+#: A session that can only answer.
+NO_TOOLS = ()
+
+
+@dataclass(frozen=True)
+class SessionOptions:
+    """
+    What one separate Pi session uses instead of the project's settings.
+    A session started with these options never joins the job's
+             conversation, whatever its values are.
+    tools: Exact tool names; empty for no tools, None for the platform's default.
+    model: Model id within the project's provider ("" keeps the project's model).
+    thinking: Pi thinking level ("" keeps the project's level).
+    Raises ValueError: `tools` is not a tuple of plain names. Pi would read
+             `+name`, `-name` or a pattern as more than the named tools.
+    """
+
+    tools: tuple[str, ...] | None = None
+    model: str = ""
+    thinking: str = ""
+
+    def __post_init__(self) -> None:
+        if self.tools is not None and not (isinstance(self.tools, tuple) and all(
+                isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9_]*", name)
+                for name in self.tools)):
+            raise ValueError("session tools must be a tuple of plain tool names")
 
 
 class ExecTarget(Protocol):
@@ -48,6 +78,7 @@ class GateRun:
              launcher. There is deliberately no session id: every stage gets a
              FRESH executor session, so nothing is ever continued. `diagnostics`
              optionally carries host-normalized operational streams for safe viewing.
+             `model` is the model id given to the launch ("" when unknown).
     """
 
     exit_code: int
@@ -65,6 +96,7 @@ class GateRun:
     cost_reported: bool = False
     artifact_dirs: list[str] = field(default_factory=list)
     diagnostics: dict[str, str] | None = None
+    model: str = ""
 
     @property
     def ok(self) -> bool:
@@ -94,6 +126,7 @@ class Executor(ABC):
         cancel: Callable[[], bool] | None = None,
         instructions: InstructionDelivery | None = None,
         context_key: str = "",
+        session: SessionOptions | None = None,
     ) -> GateRun:
         """
         Launch the executor for a single workflow gate.
@@ -113,6 +146,8 @@ class Executor(ABC):
                                    redacted package-enabled gate retention.
         instructions: Optional acknowledgement-bound instruction handoff.
         context_key: Fingerprint of the ticket context acknowledged by the attempt.
+        session: Own tools, model and thinking level of a separate session
+                           that never joins the job's conversation; None for a stage.
         cancel: Cancellation check, passed only when
                            `cancel_grace_seconds` returns a value.
         Returns: A GateRun describing the outcome.

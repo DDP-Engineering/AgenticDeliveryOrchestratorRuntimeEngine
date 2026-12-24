@@ -11,7 +11,7 @@ requirement = """
 While running a native local Test AI connection, ADORE shall retain and accept up to 1 MiB of the executor's standard output, while native job gates keep their 64 KiB bound.
 """
 verification = "Offline: a native Pi RPC challenge with a 300 KB final record proves the completed shell nonce and reply; native job gates retain the default 64 KiB output tail."
-affected_paths = ["04_Software/adore/executor/pi_rpc.py", "04_Software/adore/web/model_connection.py"]
+affected_paths = ["04_Software/adore/executor/pi_rpc.py", "04_Software/adore/web/model_connection.py", "04_Software/adore/executor/one_shot.py"]
 linked_tests = ["04_Software/tests/test_local_execution.py::test_local_model_challenge_uses_the_managed_rpc_installation", "04_Software/tests/test_pi_rpc.py"]
 spec = ""
 priority = "normal"

@@ -56,7 +56,7 @@ must document their actual refusal/recovery boundaries.
 | [Execution](Component_Execution.md) | Backend interface, immutable resources and preparation runner |
 | [Isolation](Component_Isolation.md) | Git worktrees, checkpoints, container mounts and egress |
 | [Local Execution](Component_Local_Execution.md) | Managed native Pi, process ownership and cleanup |
-| [Executor Launcher](Component_Executor_Launcher.md) | Persistent Pi conversation, bounded RPC processes, recordings and archives |
+| [Executor Launcher](Component_Executor_Launcher.md) | Persistent Pi conversation, separate sessions, one prompt outside a job, bounded RPC processes, recordings and archives |
 | [Instructions](Component_Instructions.md) | Durable queued/live messages and acknowledged delivery |
 | [Package Permissions](Component_Package_Permissions.md) | Explicit container package-manager authority |
 

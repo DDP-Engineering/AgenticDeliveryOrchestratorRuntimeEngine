@@ -1,0 +1,26 @@
+schema = 1
+
+id = "REQ-SEC-3944d7a8"
+
+title = "Give a separate container session a new Pi agent directory"
+
+status = "active"
+
+requirement = """
+When a separate Pi session starts in a container, ADORE shall give it a new, empty Pi agent directory that no earlier session of the job has used, and shall not start Pi when that directory cannot be created.
+"""
+
+verification = "Offline: two separate sessions on one target create two different directories, Pi receives the new path and a custom endpoint's models.json is copied there, while a stage keeps the shared directory; a failed mkdir returns a failed result and starts no process. Observed once in the Pi 1.11.0 image without network: a SYSTEM.md in the shared directory changes the system prompt, a new directory does not."
+
+affected_paths = ["04_Software/adore/executor/launcher.py"]
+
+linked_tests = ["04_Software/tests/test_pi_rpc.py::test_separate_session_leaves_the_job_conversation_unchanged", "04_Software/tests/test_pi_rpc.py::test_session_model_is_declared_to_a_custom_endpoint", "04_Software/tests/test_pi_rpc.py::test_separate_session_does_not_start_without_its_agent_directory"]
+
+
+spec = ""
+
+priority = "high"
+rationale = "Pi reads its system prompt and provider endpoints from this directory, and the implementing session can write the shared one."
+
+created = 2026-12-24
+updated = 2026-12-24

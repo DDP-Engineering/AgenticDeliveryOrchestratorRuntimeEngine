@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import ExitStack
 import json
 import os
@@ -20,12 +20,12 @@ from adore.branding import (
 )
 from adore.execution import SHELL_HEADER, ExecutionPaths, redact_output
 from adore.executor import pi_rpc
-from adore.executor.base import ExecTarget, Executor, GateRun
+from adore.executor.base import ExecTarget, Executor, GateRun, SessionOptions
 from adore.executor.conversation import PiConversation
 from adore.instructions import InstructionDelivery
 from adore.isolation import IsolationError
 from adore.pi_installation import GUARD, ManagedPi
-from adore.pi_providers import pi_provider
+from adore.pi_providers import models_for, pi_provider
 from adore.prompts import PromptCatalog
 from adore.state import StateStore
 from adore.util import (
@@ -156,6 +156,11 @@ class PiExecutor(Executor):
              and Pi installation and writes generated configuration to its
              fresh agent directory.
 
+             A separate session (`SessionOptions`) uses its own tools, model
+             and thinking level on the same target. It gets a new agent
+             directory, no persistent session, no live marker and, with a
+             tool list, no web tools.
+
              Usage is summed over the assistant turns, cached prompt tokens
              included in input. Pi's cost is an executor estimate, not
              provider-billed cost, so no cost is reported; administrator price
@@ -208,6 +213,7 @@ class PiExecutor(Executor):
         instructions: InstructionDelivery | None = None,
         context_key: str = "",
         package_secrets: dict[str, str] | None = None,
+        session: SessionOptions | None = None,
     ) -> GateRun:
         """
         Run one gate through Pi's RPC mode in a container or on the server.
@@ -226,17 +232,22 @@ class PiExecutor(Executor):
         context_key: Current ticket fingerprint, saved only on prompt receipt.
         cancel: Cancellation check polled during the run.
         package_secrets: Known credentials for bounded package-job retention.
+        session: Options of a separate session outside the job's conversation.
         Returns: A GateRun: exit 0 completed, 1 failed, 124 timed out,
                     130 cancelled, otherwise a protocol failure.
         """
         spawn = getattr(execute, "spawn", None)
         native = getattr(execute, "pi_session", None)
+        options = session or SessionOptions()
+        model = options.model or self.model_id
         if spawn is None and native is None:
-            return GateRun(exit_code=126, stderr="Pi requires an RPC process target")
+            return GateRun(exit_code=126, stderr="Pi requires an RPC process target", model=model)
         worktree = Path(worktree)
         io_dir = Path(io_dir)
         io_dir.mkdir(parents=True, exist_ok=True)
-        job_gate = re.fullmatch(
+        # A separate session stays outside the job's conversation even when its
+        # archive is named like a stage attempt.
+        job_gate = session is None and re.fullmatch(
             r"(frame|specify|design|build|validate)-attempt-[1-9][0-9]*", archive_stem)
         conversation = (PiConversation(io_dir, worktree,
                                        getattr(execute, "paths", ExecutionPaths()),
@@ -248,27 +259,38 @@ class PiExecutor(Executor):
         stderr_path = io_dir / STDERR_FILE
         output_path.unlink(missing_ok=True)
         stderr_path.unlink(missing_ok=True)
-        web = self.internet and self.web_search != "none"
+        web = self.internet and self.web_search != "none" and options.tools is None
         argv_builder = execute.pi_argv if native is not None else pi_rpc_argv
         notice = (self.prompts.render("system/server-internet.md")
                   if native is not None else "" if self.internet else
                   self.prompts.render("system/internet-off.md"))
-        argv = argv_builder(self.model_id, self.provider, web=web, notice=notice,
-                            thinking=self.thinking)
+        argv = argv_builder(model, self.provider, web=web, notice=notice,
+                            thinking=options.thinking or self.thinking, tools=options.tools)
         if conversation is not None:
             argv.remove("--no-session")
             argv.extend(["--session", conversation.backend_file,
                          "--session-dir", conversation.backend_file.rsplit("/", 1)[0]])
         placements = []
         if self.models is not None:
-            placements.append((MODELS_FILE, "models.json", self.models,
+            placements.append((MODELS_FILE, "models.json", models_for(self.models, model),
                                "Pi models.json could not be placed in the agent directory: "))
         if web:
             placements.append((WEB_SEARCH_FILE, "web-search.json", web_search_json(self.web_search),
                                "The web search configuration could not be placed in Pi's "
                                "agent directory: "))
+        env = dict(PI_RPC_ENV)
+        if session is not None and native is None:
+            # Earlier stages can write the shared directory, and Pi reads its
+            # system prompt and endpoints from there.
+            env["PI_CODING_AGENT_DIR"] += f"-{uuid4().hex}"
+            created = execute(["mkdir", "-m", "0700", env["PI_CODING_AGENT_DIR"]], timeout=60)
+            if not created.ok:
+                return self._setup_failure(
+                    created, "Pi's agent directory could not be created: ", model)
         for source, target, document, reason in placements if native is None else ():
-            placed = self._place_file(execute, io_dir, source, target, document, reason)
+            placed = self._place_file(execute, io_dir, source,
+                                      f"{env['PI_CODING_AGENT_DIR']}/{target}", document, reason,
+                                      model)
             if placed is not None:
                 return placed
         # The agent can write this directory: every host write here refuses a
@@ -278,7 +300,7 @@ class PiExecutor(Executor):
             + "# Pi RPC launch; no shell is executed.\n"
             + "# The stage prompt is sent over stdin.\n"
             + "# argv: " + json.dumps(argv, ensure_ascii=True) + "\n"
-            + ("# env: " + json.dumps(PI_RPC_ENV) + "\n" if native is None else "")
+            + ("# env: " + json.dumps(env) + "\n" if native is None else "")
         ).encode("utf-8"))
         target_redact = getattr(execute, "redact", lambda text: text)
         def redact(text: str) -> str:
@@ -311,7 +333,7 @@ class PiExecutor(Executor):
                 return spawn(command, env=env)
 
             result = pi_rpc.run_pi_rpc(
-                spawn_rpc, argv, dict(PI_RPC_ENV), prompt,
+                spawn_rpc, argv, env, prompt,
                 timeout=timeout, cancelled=cancel, instructions=instructions,
                 output_path=output_path, stderr_path=stderr_path,
                 redact=redact,
@@ -348,7 +370,7 @@ class PiExecutor(Executor):
                 except OSError as exc:
                     return GateRun(exit_code=result.exit_code or 1, output=output,
                                    stderr=(evidence + f"\narchive write failed: {exc}").strip(),
-                                   timed_out=result.timed_out)
+                                   timed_out=result.timed_out, model=model)
             if native is not None:
                 questions = execute.read_output(questions_path, optional=True)
             elif package_secrets is not None:
@@ -374,10 +396,11 @@ class PiExecutor(Executor):
                 cost_reported=False,
                 artifact_dirs=artifacts,
                 diagnostics=result.diagnostics,
+                model=model,
             )
 
     def _place_file(self, execute: ExecTarget, io_dir: Path, source: str, target: str,
-                    document: dict, reason: str) -> GateRun | None:
+                    document: dict, reason: str, model: str) -> GateRun | None:
         """
         Put a generated Pi configuration file into Pi's agent directory.
         The models.json and pi-web-access's web-search.json hold no key
@@ -389,22 +412,25 @@ class PiExecutor(Executor):
         execute: Exec seam bound to the run's target.
         io_dir: HOST path of the run's io exchange dir.
         source: File name in the io dir.
-        target: File name in the agent directory.
+        target: Path in the session's agent directory.
         document: JSON document to write.
         reason: Evidence prefix when the copy fails.
+        model: Model id of the launch.
         Returns: None when placed; a failed GateRun otherwise.
         """
         paths = getattr(execute, "paths", ExecutionPaths())
         write_agent_file(
             io_dir / source,
             (json.dumps(document, ensure_ascii=True, indent=1) + "\n").encode("utf-8"))
-        result = execute(["cp", f"{paths.io}/{source}",
-                          f"{CONTAINER_PI_AGENT_DIR}/{target}"], timeout=60)
-        if result.ok:
-            return None
+        result = execute(["cp", f"{paths.io}/{source}", target], timeout=60)
+        return None if result.ok else self._setup_failure(result, reason, model)
+
+    @staticmethod
+    def _setup_failure(result, reason: str, model: str) -> GateRun:
+        """The failed launch of a session whose agent directory is not ready."""
         detail = (result.stderr or result.stdout or "").strip()[:500]
         return GateRun(exit_code=result.exit_code or 1, timed_out=result.timed_out,
-                       stderr=(reason + detail).strip())
+                       stderr=(reason + detail).strip(), model=model)
 
     def cancel_grace_seconds(self, execute: ExecTarget) -> float | None:
         """
@@ -565,8 +591,8 @@ def web_search_json(search: str) -> dict:
 
 
 def pi_rpc_argv(model: str, provider: str = "", *, web: bool = False, thinking: str = "",
-                notice: str = "", installation: ManagedPi | None = None,
-                windows: bool = False) -> list[str]:
+                notice: str = "", tools: Sequence[str] | None = None,
+                installation: ManagedPi | None = None, windows: bool = False) -> list[str]:
     """
     Fixed command line of a managed Pi RPC launch.
     model: Model id within the provider.
@@ -575,9 +601,14 @@ def pi_rpc_argv(model: str, provider: str = "", *, web: bool = False, thinking: 
     web: Load the pinned pi-web-access extension (internet on only).
     notice: Text appended to Pi's system prompt ("" appends nothing);
                 a stage with internet off passes the loaded offline notice.
-    Returns: `node <cli.js> --mode rpc ... -e <guard> [-e <pi-web-access>]
-                [--append-system-prompt <notice>] [--provider <p>] --model <model>`.
+    tools: Exact tool names; empty disables every tool. None keeps Pi's
+                defaults, or on native Windows the list with its shell.
+    Returns: `node <cli.js> --mode rpc ... -e <guard> [--tools <list> | --no-tools]
+                [-e <pi-web-access>] [--append-system-prompt <notice>]
+                [--provider <p>] --model <model> [--thinking <level>]`.
     """
+    if tools is None and windows:
+        tools = ("read", "powershell", "edit", "write")
     if installation is None:
         node, cli, guard, extension = (
             "node", CONTAINER_PI_CLI, CONTAINER_PI_GUARD, CONTAINER_PI_WEB_ACCESS
@@ -587,7 +618,7 @@ def pi_rpc_argv(model: str, provider: str = "", *, web: bool = False, thinking: 
             str, (installation.node, installation.cli, GUARD, installation.web)
         )
     return [node, cli, *PI_RPC_FLAGS, "-e", guard,
-            *(["--tools", "read,powershell,edit,write"] if windows else []),
+            *([] if tools is None else ["--tools", ",".join(tools)] if tools else ["--no-tools"]),
             *(["-e", extension] if web else []),
             *(["--append-system-prompt", notice] if notice else []),
             *(["--provider", provider] if provider else []), "--model", model,

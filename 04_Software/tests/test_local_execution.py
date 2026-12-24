@@ -497,6 +497,51 @@ def test_native_gate_uses_managed_rpc_and_ignores_hostile_personal_pi(
     assert controller.streams[0][0][-3].replace("\\", "/") == str(history).replace("\\", "/")
 
 
+@pytest.mark.parametrize("system", ["Windows", "Linux"])
+def test_native_command_line_is_fixed_and_own_tools_replace_the_windows_list(
+    tmp_path, monkeypatch, system,
+):
+    """Without options nothing changes; an explicit list leaves no shell or write tool."""
+    from adore.executor.base import NO_TOOLS, READ_ONLY_TOOLS, SessionOptions
+    from adore.executor.launcher import PiExecutor
+    from adore.pi_installation import GUARD, managed_pi
+    from adore.prompts import PromptCatalog
+
+    config, context, _, controller, work = local_fixture(tmp_path, monkeypatch)
+    context["system"] = system
+    controller.streams = []
+    backend = LocalBackend(config, context=context, controller=controller)
+    exchange = Path(config.state.store_root) / "runs/run-1/io"
+    backend.provision("run-1", work, work, exchange, {})
+    target = backend.bind("run-1", {"OPENAI_API_KEY": "provider-secret"})
+    executor = PiExecutor("model", provider="openai", thinking="low", internet=True)
+    pi = managed_pi()
+    notice = ["--append-system-prompt", PromptCatalog().render("system/server-internet.md")]
+    start = [str(pi.node), str(pi.cli), "--mode", "rpc"]
+    isolation = ["--no-approve", "--no-skills", "--no-extensions", "--no-prompt-templates",
+                 "--no-themes", "--no-mcp", "-e", str(GUARD)]
+
+    assert executor.run_gate(target, work, exchange, "Build", timeout=5,
+                             archive_stem="build-attempt-1").ok
+    argv = controller.streams[0][0]
+    windows = ["--tools", "read,powershell,edit,write"] if system == "Windows" else []
+    assert argv[:-4] == [*start, *isolation, *windows, "-e", str(pi.web), *notice,
+                         "--provider", "openai", "--model", "model", "--thinking", "low"]
+    assert [argv[-4], argv[-2]] == ["--session", "--session-dir"]
+    conversation = exchange / "pi-conversation"
+    before = {path.name: path.read_bytes() for path in conversation.iterdir()}
+
+    for tools, flags in ((READ_ONLY_TOOLS, ["--tools", "read,grep,find,ls"]),
+                         (NO_TOOLS, ["--no-tools"])):
+        assert executor.run_gate(
+            target, work, exchange, "Review", timeout=5, archive_stem="build-attempt-2",
+            session=SessionOptions(tools=tools, model="other", thinking="high")).ok
+        assert controller.streams[-1][0] == [
+            *start, "--no-session", *isolation, *flags, *notice,
+            "--provider", "openai", "--model", "other", "--thinking", "high"]
+    assert {path.name: path.read_bytes() for path in conversation.iterdir()} == before
+
+
 def test_local_aegis_file_transport_uses_native_argv(tmp_path):
     """Public AEGIS status uses the same native target without a shell."""
     from adore.aegis import AegisClient
@@ -715,6 +760,24 @@ def test_local_model_challenge_uses_the_managed_rpc_installation(
     assert argv[argv.index("--thinking") + 1] == config.executor.thinking
     if scenario != "keyless-endpoint":
         assert env["OPENAI_API_KEY"] == "fake-key"
+
+
+def test_local_model_challenge_is_not_ready_when_its_scope_stays(tmp_path, monkeypatch):
+    """A good answer does not count while the native scope may still run."""
+    from adore.web.model_connection import probe_model_connection
+
+    config, _, _, controller, _ = local_fixture(tmp_path, monkeypatch)
+    monkeypatch.setattr("adore.local_execution.LocalProcessController", lambda *args: controller)
+
+    def refuse(*_args):
+        raise LocalExecutionError("native scope did not drain")
+
+    controller.recover = refuse
+    (tmp_path / ".env").write_text("OPENAI_API_KEY=fake-key\n", encoding="utf-8")
+    result = probe_model_connection(
+        config, lambda *args, **kwargs: pytest.fail("container call"), tmp_path / ".env")
+    assert result == {"executor": "pi", "model": "model", "ready": False,
+                      "reason": "runtime-error"}
 
 
 def test_local_assisted_setup_and_portable_rules_keep_machine_identity_local(tmp_path, monkeypatch):

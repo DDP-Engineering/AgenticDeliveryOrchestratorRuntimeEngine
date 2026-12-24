@@ -2,9 +2,10 @@
 
 ## Purpose and sources
 
-`04_Software/adore/executor/base.py` defines `Executor`, `ExecTarget` and
-`GateRun`. `launcher.py` implements Pi launch/archival; `pi_rpc.py` owns the
-bounded RPC client; `conversation.py` checks exact private Pi session bindings. Pi is the only executor implementation. The conductor chooses
+`04_Software/adore/executor/base.py` defines `Executor`, `ExecTarget`,
+`SessionOptions` and `GateRun`. `launcher.py` implements Pi launch/archival; `pi_rpc.py` owns the
+bounded RPC client; `conversation.py` checks exact private Pi session bindings;
+`one_shot.py` runs one prompt outside any job. Pi is the only executor implementation. The conductor chooses
 the stage and handles its result; the backend owns resource/process lifetime.
 
 `diagnostics.py` normalizes operational diagnostics at the host capture
@@ -39,6 +40,69 @@ records RPC argv without executing a shell or embedding prompt/secret values.
 Target paths come from `ExecutionPaths`; bound identity is checked before effects.
 See [Execution](Component_Execution.md) and
 [Local execution](Component_Local_Execution.md).
+
+## Separate sessions
+
+`run_gate(..., session=SessionOptions(tools, model, thinking))` starts a session
+apart from the job's implementation work, on the same target and worktree. A
+stage passes no options and keeps the project's model, thinking level and default
+tools.
+
+| Option | Value | Effect |
+|---|---|---|
+| `tools` | `None` | The platform's default: Pi's own on container and Linux, `read,powershell,edit,write` on native Windows |
+| `tools` | a tuple of names | `--tools` with exactly these names, also on Windows |
+| `tools` | an empty tuple | `--no-tools` |
+| `model` | `""` | The project's model; otherwise a model of the same provider |
+| `thinking` | `""` | The project's thinking level |
+
+- `READ_ONLY_TOOLS` is `read`, `grep`, `find`, `ls`. `NO_TOOLS` is the empty tuple.
+- Only plain tool names are accepted; anything else raises `ValueError`. Pi reads
+  `+name` and `-name` as changes to its default tools, which include the shell.
+- A tool list also leaves out the web extension, even with internet access on.
+- For a custom endpoint, the generated `models.json` declares the session's model.
+- In a container the session gets its own new agent directory,
+  `/home/adore/.adore-pi-agent-<id>`. Earlier stages can write the shared one, and Pi
+  reads its system prompt and endpoints from there. A native session always has a new
+  one. If the directory cannot be created, the session fails before Pi starts.
+- The session runs with `--no-session`. It neither opens nor changes
+  `pi-conversation` and publishes no `live.json`, whatever its archive name is.
+- The options are not checked against the provider: the caller validates the model
+  id and whether that model supports the thinking level.
+
+`GateRun.model` is the model given to the launch. The conductor writes it to the
+usage records.
+
+## One prompt outside a job
+
+`one_shot.run_one_shot` sends one prompt to Pi in a temporary environment and
+returns a `OneShotResult(model, reason, session)`. A container project gets a new
+container with empty `repo`, `work` and `io` folders; a native project gets the
+owned scope of `local_probe`. The session receives the provider's credential and the
+variables of `executor.env_keys`, and loads no web tools. A container follows the
+project's network rule, gets no web search key and its image is never pulled. A native
+session uses the host's network, and its environment also holds the web search key
+when internet access is on and the project uses one.
+
+- `reason` is empty only when Pi finished its answer. Otherwise it is one closed
+  word, for example `timeout`, `cancelled`, `image-missing`, `credential-missing`,
+  `sign-in-required` or `runtime-error`.
+- `session` is the `PiRpcResult` with redacted output and token usage, or None when
+  Pi did not start. `output_bytes` bounds the output in memory (64 KiB to 1 MiB).
+- `timeout` bounds the answer. `total_seconds` bounds setup and answer together; its
+  last 10 seconds are kept free for cleanup. The few commands that set up a native
+  scope have their own limits. A ChatGPT token outlives this limit.
+- `cancelled` is checked first, before every container setup command, before Pi starts
+  and while it runs. A ChatGPT token request in progress ends first. Container cleanup
+  ignores a cancel and a spent limit; each of its commands has 8 seconds.
+- The environment is removed before the function returns. When the removal of a
+  container or of its folder cannot be confirmed, `IsolationError` is raised; if both
+  fail, it names the container. When a
+  native scope cannot be released, the result is `runtime-error` and its folder stays
+  for inspection.
+- The module needs no web dependencies. A web worker passes its own `cleanup` context.
+
+The [model connection test](Component_Model_Connection.md) is built on this function.
 
 ## Private conversation contract
 
@@ -162,7 +226,7 @@ image assets under `04_Software/docker/`. The image verifier is
 `02_Tools/build/verify_container_runtime.sh`. The launcher itself uses the shared
 runner, execution target, state lock, prompt and instruction contracts.
 
-Existing `04_Software/tests/test_executor.py`, `test_pi_rpc.py`,
+Existing `04_Software/tests/test_executor.py`, `test_pi_rpc.py`, `test_one_shot.py`,
 `test_pi_installation.py`, `test_native_chatgpt.py`, `test_web_executor_session.py`
 and `test_shared_resources.py` cover injected launch/transport failures, bounded
 usage, cancellation, credentials, literal archive safety and ownership. Current
@@ -172,6 +236,8 @@ with session/browser fixture consumers. They do not depend on planning documents
 ## Limitations
 
 Retained evidence is bounded; truncation is explicit. A job's private Pi
-session is resumed across its stages; probes outside a job start without one. Raw conversations may contain sensitive agent output. RPC
+session is resumed across its stages; separate sessions and probes start without one.
+A separate session with a read tool can still read files in the exchange folder,
+the conversation file included; one with a shell could also write there. Raw conversations may contain sensitive agent output. RPC
 acknowledgement proves instruction receipt, not completed implementation. Lifecycle,
 publication authority and operator cleanup remain conductor responsibilities.

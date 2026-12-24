@@ -6,7 +6,7 @@ Test AI connection and executor model diagnostic start at `04_Software/adore/web
 
 ## Purpose and boundaries
 
-Explicit model access testing through Pi, ADORE's only coding agent; in a container (Pi RPC) and for an installed native Pi it also proves one shell tool call. Complete-job acceptance stays separate. ContainerManager owns isolation; executor-configuration.md owns private credential/evidence persistence; host readiness owns prerequisite evidence.
+Explicit model access testing through Pi, ADORE's only coding agent; in a container (Pi RPC) and for an installed native Pi it also proves one shell tool call. Complete-job acceptance stays separate. ContainerManager owns isolation; executor-configuration.md owns private credential/evidence persistence; host readiness owns prerequisite evidence. The temporary environment, limits, reasons before the reply check and cleanup belong to `executor/one_shot.py` (executor-launcher.md).
 
 ## Public interface
 
@@ -46,7 +46,7 @@ Native ownership/auth route to `local-execution.md`; focused proof is
 - `04_Software/tests/test_local_execution.py`: native integration/negative proof.
 
 
-- `04_Software/adore/web/model_connection.py`, `web/app.py`: probe/API.
+- `04_Software/adore/web/model_connection.py`, `web/app.py`: probe/API; `04_Software/adore/executor/one_shot.py`: shared temporary session.
 - `04_Software/web/src/ModelConnection.tsx`, `App.tsx`, `styles.css`: GUI; `web/src/modelEvidence.ts`: reasons, evidence validation, copy and guidance (`web/tests/modelEvidence.test.mjs`).
 - `04_Software/tests/test_model_connection.py`, `web/e2e/model-connection.spec.ts`: offline proof.
 - `05_SoftwareDocu/Component_Model_Connection.md`: detailed contract.

@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-fdece071"
+
+title = "Keep the launch command of sessions without own options"
+
+status = "active"
+
+requirement = """When a Pi session is started without its own session options, ADORE shall start Pi with the project's model and thinking level and the platform's default tools: Pi's own defaults on container and Linux targets, and read, powershell, edit and write on native Windows."""
+
+verification = "Offline: the complete container, native Linux and native Windows command lines equal fixed expected lists."
+
+affected_paths = ["04_Software/adore/executor/launcher.py", "04_Software/adore/local_execution.py"]
+
+linked_tests = ["04_Software/tests/test_pi_rpc.py::test_container_stage_command_line_is_fixed_without_session_options", "04_Software/tests/test_local_execution.py::test_native_command_line_is_fixed_and_own_tools_replace_the_windows_list"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

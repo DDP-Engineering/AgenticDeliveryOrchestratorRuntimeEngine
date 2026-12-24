@@ -6,7 +6,7 @@ Explicit administrator AI connection testing through Pi, ADORE's only coding age
 
 ## 2. Responsibilities
 
-Bound execution, require one successful shell call and the exact final reply, redact output and clean resources. Readiness has no model endpoint check; this explicit test is the only model-access evidence. This diagnostic changes no job or configuration.
+Send the challenge and require one successful shell call and the exact final reply. `executor/one_shot.run_one_shot` owns the temporary environment, credentials, limits, redaction and cleanup; see [Executor launcher](Component_Executor_Launcher.md#one-prompt-outside-a-job). Readiness has no model endpoint check; this explicit test is the only model-access evidence. This diagnostic changes no job or configuration.
 
 ## 3. Public Interfaces
 
@@ -26,7 +26,7 @@ API evidence adds project_id, SHA-256 revision and UTC checked_at. GUI accepts e
 
 ## 7. Workflow Integration
 
-Settings → Agent and model offers Test AI connection at the panel heading right, alongside the settings and project API keys; Summary shows the current saved model result only inside expanded host-check details. Each explicit click can incur provider charges. The container Pi run is capped at `CONTAINER_TIMEOUT_SECONDS` (60 seconds) and the native gate at 90 seconds; container output keeps `pi_rpc`'s bounded evidence (native operational stdout uses the RPC client's 1 MiB tail bound, native stderr 64 KiB); container setup and the Pi run share a 90-second deadline, followed by cleanup commands capped at 8 seconds each. Cleanup failures become API errors.
+Settings → Agent and model offers Test AI connection at the panel heading right, alongside the settings and project API keys; Summary shows the current saved model result only inside expanded host-check details. Each explicit click can incur provider charges. The container Pi run is capped at `CONTAINER_TIMEOUT_SECONDS` (60 seconds) and the native gate at 90 seconds; the output kept in memory is 64 KiB for a container and 1 MiB for a native run, stderr 64 KiB; setup and the Pi run share a 90-second deadline, whose last 10 seconds are kept free, followed by cleanup commands capped at 8 seconds each. A container cleanup failure becomes an API error; a native scope that cannot be released gives the result `runtime-error`, never ready.
 
 ## 8. Usage
 
@@ -34,7 +34,7 @@ Save executor/model credentials as for normal execution, ensure its local image 
 
 ## 9. Validation And Tests
 
-`tests/test_model_connection.py` fakes the external runtime boundary and injects a fake Pi RPC process through `popen` (`tests/fake_pi_rpc.py`). It covers the happy challenge, missing credential, each failure class, malformed output, nonce/tool violations, models.json placement, the derived egress (`test_probe_runs_under_the_internet_switch`), timeout/cleanup, CSRF/role/lock/corrupt/stale configuration. Browser proof: `web/e2e/model-connection.spec.ts` explicit invocation, cost notice and stale evidence rejection. Existing host-readiness tests prove separation.
+`tests/test_model_connection.py` fakes the external runtime boundary and injects a fake Pi RPC process through `popen` (`tests/fake_pi_rpc.py`). It covers the happy challenge, missing credential, each failure class, malformed output, nonce/tool violations, models.json placement, the derived egress (`test_probe_runs_under_the_internet_switch`), timeout/cleanup, CSRF/role/lock/corrupt/stale configuration. `tests/test_one_shot.py` covers the shared session: cleanup after success, failure, timeout and cancel, own options and the output bound. Browser proof: `web/e2e/model-connection.spec.ts` explicit invocation, cost notice and stale evidence rejection. Existing host-readiness tests prove separation.
 
 ## 10. Limitations
 
@@ -46,7 +46,7 @@ Explicit model connection resolves the selected Git recipe through its bounded r
 
 ## Native execution contract
 
-Native challenges use local_probe and the same fixed Pi argv and account environment as gates, with a 90-second gate bound and verified scope cleanup. The prompt asks for `echo <ADORE_TOOL nonce>` and then the exact reply; `_native_tool_response` requires Pi's successful shell event carrying that nonce (otherwise `tool-call-failed`) and then the completed reply (otherwise `invalid-response`). The current challenge/response parser is the authority for this contract. No login or complete-job claim; container diagnostics keep the fixed RPC command line.
+Native challenges use local_probe (through `run_one_shot`) and the same fixed Pi argv and account environment as gates, with a 90-second gate bound and verified scope cleanup. The prompt asks for `echo <ADORE_TOOL nonce>` and then the exact reply; `_native_tool_response` requires Pi's successful shell event carrying that nonce (otherwise `tool-call-failed`) and then the completed reply (otherwise `invalid-response`). The current challenge/response parser is the authority for this contract. No login or complete-job claim; container diagnostics keep the fixed RPC command line.
 
 See [Local execution](../01_Documentation/Local_Execution.md) and
 [Local execution component](Component_Local_Execution.md). Focused native proof:

@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-e694e9bb"
+
+title = "Remove the temporary environment of a one-prompt session at every end"
+
+status = "active"
+
+requirement = """When a one-prompt session outside a job ends by an answer, a failure, its time limit or a cancel, ADORE shall remove its temporary container or native scope and its temporary folders before it reports the result, and shall never report an answer when that removal is not confirmed."""
+
+verification = "Offline: container and native one-prompt sessions that succeed, fail, time out and are cancelled leave no container, scope or folder; a container or folder whose removal is not confirmed raises IsolationError, and a native scope whose removal fails ends as runtime-error."
+
+affected_paths = ["04_Software/adore/executor/one_shot.py", "04_Software/adore/web/model_connection.py"]
+
+linked_tests = ["04_Software/tests/test_one_shot.py::test_container_session_leaves_nothing_behind", "04_Software/tests/test_one_shot.py::test_native_session_leaves_nothing_behind", "04_Software/tests/test_one_shot.py::test_cancel_during_setup_starts_no_model_and_removes_the_container", "04_Software/tests/test_one_shot.py::test_an_answer_is_not_reported_when_the_removal_is_not_confirmed", "04_Software/tests/test_local_execution.py::test_local_model_challenge_is_not_ready_when_its_scope_stays"]
+
+spec = ""
+
+priority = "high"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24
