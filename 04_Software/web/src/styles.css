@@ -983,6 +983,11 @@ table caption { text-align: left; font-weight: 600; padding: .6rem 0; }
 .job-summary dd { margin:0; min-width:0; overflow-wrap:anywhere; }
 .job-summary code { white-space:pre-wrap; overflow-wrap:anywhere; }
 .job-result h3 { margin-top:0; }
+.job-diagnosis { margin:18px 0; padding:16px; border:1px solid var(--border); border-radius:9px; }
+.job-diagnosis h3 { margin-top:0; }
+.job-diagnosis ul, .job-diagnosis ol { margin:0; padding-left:1.2em; }
+.diagnosis-origin { display:inline-block; padding:2px 8px; border-radius:9px; background:var(--accent-soft); color:var(--accent-deep); font-size:.75rem; font-weight:600; }
+.diagnosis-text { white-space:pre-wrap; overflow-wrap:anywhere; }
 .job-diagnostics { margin-top:24px; padding-top:16px; border-top:1px solid var(--border); }
 .job-diagnostics > summary { font-weight:650; cursor:pointer; }
 .job-diagnostics > summary:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }

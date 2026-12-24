@@ -69,6 +69,12 @@ right-hand panel; they measure consumed work and do not imply stage progress.
 - Job details combines job/branch identity, counters, retained outcome and collapsed operational diagnostics. Missing source coverage
   appears only when relevant; there is no Usage coverage row. There is no separate Artifacts tab
   and no duplicate Original recorded events table.
+- `JobDiagnosis.tsx` stands under the outcome in Job details, also while a retried job works. It
+  shows the [failure diagnosis](Component_Failure_Diagnosis.md) or its state, says when the result
+  belongs to an earlier failure, and offers Diagnose again while the API allows it. It is absent
+  when there is neither a record nor something to start. `diagnosisModel.ts` refuses every other
+  shape. All texts of the model are rendered as plain React text, never as Markdown or a link.
+  The panel reads again every five seconds while a diagnosis waits or runs, or may still start.
 
 ### Agent sessions
 
@@ -111,7 +117,7 @@ and safe execution boundary; navigation cannot apply another project's draft.
 The effective state folder is read-only. Statistics database location is
 informational; metrics output paths are configured in TOML/CLI.
 
-The **Failure diagnosis** switch stands with the recovery settings. Its model,
+The **Failure diagnosis** switch turns the automatic start on and stands with the recovery settings. Its model,
 reasoning effort and time limit appear only while the switch is on, also before it is
 saved. Turning it off drops their unsaved drafts, so a hidden value can neither be
 saved nor block Save. The offered levels follow the model being edited; the server

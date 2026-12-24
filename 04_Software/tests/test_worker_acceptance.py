@@ -159,7 +159,7 @@ def test_cancel_at_full_real_pool_preserves_peer_and_deduplicates_request(tmp_pa
                                     actions=("cancel",), runner=cancel)
             assert control.run_pending() == 1
             assert control.run_pending() == 0
-            return SimpleNamespace(poll=lambda: 0, request_stop=lambda: None,
+            return SimpleNamespace(poll=lambda: 0, request_stop=lambda: None, stop_seconds=0,
                                    kill=lambda: None, close=lambda: None,
                                    process=SimpleNamespace(wait=lambda **_: 0))
 

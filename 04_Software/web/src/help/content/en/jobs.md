@@ -89,15 +89,21 @@ Container jobs keep the image and resource selected when they start, even withou
 
 ### Failure diagnosis {#diagnosis}
 
-A model can explain why a job failed: a category, the likely cause, the evidence for it and suggested next steps. An administrator starts it on the ADORE server with `adore --profile NAME diagnose RUN_ID`. The command prints the result and saves it with the job. This version starts no diagnosis by itself and does not show the result on the job page.
+A model can explain why a job failed: a category, the likely cause, the evidence for it and suggested next steps. The explanation stands under the result on the **Job details** tab, marked **Suggested by the model**.
 
-ADORE sends the project's model provider the error code and failure history, the last journal events, the agent's last message and tool error, the used limits and the names of changed files, at most 64 KiB. Known credentials and recognizable secrets are removed first. The repository, file contents and the ticket's description are not attached. The ticket's title and questions from the agent can appear in the journal events, and the agent's last message or tool error can quote the rest. The provider may charge for this session.
+While **Failure diagnosis** is on in [Settings](/help/settings#groups), ADORE starts one diagnosis after each new failure, as soon as the failure is reported on the ticket. It takes no place from other jobs, and one runs at a time per project. ADORE starts none by itself for a cancelled job, a job that failed before it took the ticket, a closed or deleted ticket or merge request, or a sign-in, key or usage limit that the provider refused. Failures from before you turned it on are left alone too.
 
-The job does not change: **Retry** works during a diagnosis, and its time and tokens do not count toward the job's limits. After a new failure, an older result still names the failure it belongs to.
+**Diagnose again** starts one more, also for an older failure at which the job still stands. Everyone who may use **Retry** can use it.
+
+ADORE sends the project's model provider the error code and failure history, the last journal events, the agent's last message and tool error, the used limits and the names of changed files, at most 64 KiB. Known credentials and recognizable secrets are removed first. The repository, file contents and the ticket's description are not attached. The ticket's title and questions from the agent can appear in the journal events, and the agent's last message or tool error can quote the rest. The provider may charge for each session.
+
+The job does not change: **Retry** works during a diagnosis, and its time and tokens do not count toward the job's limits. After a **Retry**, an older result says that it belongs to an earlier failure.
 
 > The explanation is a suggestion from a model and can be wrong. Check it before you act; ADORE never performs a suggested step.
 
 The project's model answers unless another one is set in [Settings](/help/settings#groups): turn on **Failure diagnosis** under **Recovery after errors** to see the model, reasoning effort and time limit.
+
+In a project that only the command-line loop runs, nothing starts by itself. An administrator starts a diagnosis there on the ADORE server with `adore --profile NAME diagnose RUN_ID`, which also works while the setting is off. This page shows the result.
 
 ## Abandon and start again {#restart}
 

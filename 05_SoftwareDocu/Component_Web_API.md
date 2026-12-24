@@ -126,6 +126,16 @@ Pi acknowledgement and completion are distinct facts.
 See [Instructions](Component_Instructions.md) and
 [Executor launcher](Component_Executor_Launcher.md).
 
+`GET` and `POST /api/v1/jobs/{project_id}/{run_id}/diagnosis` read the
+[failure diagnosis](Component_Failure_Diagnosis.md) of a job and ask for one more. Both answer
+`{project_id, run_id, can_start, diagnosis}`; `diagnosis` is `null` or `status`, `reason`,
+`failure`, `created_at`, `model`, `answer` and `current`, never the usage or another field. `POST`
+needs the project grant and CSRF token that Retry needs. It only saves the request, which the
+project's worker takes up, and writes the audit event `diagnosis-requested`. It answers 409 with
+`diagnosis_disabled`, `diagnosis_no_failure`, `diagnosis_active` or `project_archived`. A record
+that fails the checks gives 503 `diagnosis_corrupt` without its content. A user without the project
+gets 404, as for a project that does not exist.
+
 ## Workers and operation lifecycle
 
 Ordinary engine actions are durable operations dispatched by the worker. Slow

@@ -301,12 +301,28 @@ thinking = ""
 timeout_seconds = 180
 ```
 
-A model can explain why a failed job failed. This version starts a diagnosis only with
-[`adore diagnose <run-id>`](CLI_Reference.md#diagnose-a-failed-run).
+A model can explain why a job failed. The answer is a suggestion that can be wrong; ADORE never
+performs one of its steps. The provider receives the job evidence listed in the
+[CLI reference](CLI_Reference.md#diagnose-a-failed-run) and may charge for the session.
+
+While `enabled` is `true`, the project's web worker starts one diagnosis after each new failure, as
+soon as the failure comment is posted. It uses no job slot, and one runs at a time per project. The
+result is on the [job page](Web_Interface.md#job-details). No diagnosis starts by itself for:
+
+- a failure recorded while `enabled` was `false`;
+- a cancelled job, or a job that failed before it claimed its ticket;
+- `MR_CLOSED`, `MR_DELETED`, `TICKET_CLOSED` and `TICKET_DELETED`;
+- a job that failed because the provider refused the sign-in, the key or more usage, including a
+  rate limit: the same provider could not answer;
+- a job whose ticket and merge request are both gone, so that the failure could not be reported.
+
+A project that is run only by the command-line loop has no web worker. Start the command
+[`adore diagnose <run-id>`](CLI_Reference.md#diagnose-a-failed-run) by hand there. If a web worker
+runs such a project later, it diagnoses the failures that were recorded while `enabled` was `true`.
 
 | Key | Meaning | Default |
 | --- | --- | --- |
-| `enabled` | Reserved for the automatic start, which this version does not have. In Settings it shows the other three fields. `adore diagnose` also works while it is `false`. | `false` |
+| `enabled` | Start a diagnosis after each new failure and allow **Diagnose again** on the job page. In Settings it also shows the other three fields. `adore diagnose` works while it is `false` too. | `false` |
 | `model` | Model of the project's own provider that explains the failure. Empty means `[executor] model`. | `""` |
 | `thinking` | Thinking level of that model. Empty means `[executor] thinking`. | `""` |
 | `timeout_seconds` | Time for the answer, 30..1800 seconds. It does not count toward the job's budgets. | `180` |

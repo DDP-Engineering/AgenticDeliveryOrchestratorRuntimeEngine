@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-ef23db5b"
+
+title = "Leave failures from before the switch alone"
+
+status = "active"
+
+requirement = """When `diagnosis.enabled` is turned on, the project's worker shall start no automatic diagnosis of a failure that was recorded while it was off."""
+
+verification = "Offline: a job fails with the switch off; after it is turned on the worker starts nothing for that failure, and starts one for the next failure."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/web/diagnosis_queue.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis_start.py::test_only_failures_recorded_while_the_switch_is_on_start_one", "04_Software/tests/test_diagnosis_start.py::test_a_user_can_ask_for_an_older_failure"]
+
+spec = ""
+
+priority = "normal"
+rationale = "Turning the switch on must not send a history of old failures to the provider."
+
+created = 2026-12-24
+updated = 2026-12-24

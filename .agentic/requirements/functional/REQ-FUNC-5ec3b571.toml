@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-5ec3b571"
+
+title = "Diagnose again on request"
+
+status = "active"
+
+requirement = """While `diagnosis.enabled` is true, when a user who may retry the jobs of a project asks for a diagnosis of its failed job, ADORE shall run one more diagnosis of the job's current failure."""
+
+verification = "Offline: a request replaces a completed record by a waiting one, the worker starts one process for it, and a failure recorded before the switch was turned on is accepted too."
+
+affected_paths = ["04_Software/adore/web/app.py", "04_Software/adore/diagnosis.py", "04_Software/adore/web/diagnosis_queue.py"]
+
+linked_tests = ["04_Software/tests/test_web_diagnosis.py::test_a_member_reads_and_requests_a_diagnosis", "04_Software/tests/test_web_diagnosis.py::test_a_new_request_replaces_an_unavailable_result", "04_Software/tests/test_diagnosis_start.py::test_a_user_can_ask_for_an_older_failure", "04_Software/tests/test_diagnosis_start.py::test_one_diagnosis_runs_at_a_time", "04_Software/web/e2e/jobDiagnosis.spec.ts", "04_Software/tests/test_diagnosis_start.py::test_an_ending_process_leaves_a_newer_request_alone", "04_Software/tests/test_diagnosis_start.py::test_a_request_right_after_the_result_is_not_lost", "04_Software/tests/test_diagnosis_start.py::test_a_stopping_worker_leaves_a_newer_request_to_the_next_one"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

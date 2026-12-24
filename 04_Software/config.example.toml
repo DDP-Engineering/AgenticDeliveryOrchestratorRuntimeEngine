@@ -147,8 +147,9 @@ max_stage_failures = 3
 max_transient_retries = 3
 retry_backoff_seconds = [5, 30, 120]
 
-# `adore diagnose RUN_ID` asks a model why a failed job failed. The command also
-# works while `enabled` is false: this version starts no diagnosis by itself.
+# A model explains why a job failed. With `enabled = true` the web worker asks it once
+# after each new failure and the job page shows the answer; job evidence goes to the
+# model provider. `adore diagnose RUN_ID` does the same by hand, also while it is false.
 # An empty model or thinking level means the project's own value from [executor];
 # the session uses the project's provider.
 [diagnosis]

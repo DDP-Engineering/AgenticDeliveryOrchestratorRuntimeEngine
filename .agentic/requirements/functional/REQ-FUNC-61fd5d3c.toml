@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-61fd5d3c"
+
+title = "Diagnose outside the job slots"
+
+status = "active"
+
+requirement = """While a diagnosis runs, the project's worker shall start jobs up to the project's full limit and keep polling on schedule."""
+
+verification = "Offline: with a running diagnosis and a limit of N the worker starts N jobs and a poll."
+
+affected_paths = ["04_Software/adore/web/supervisor.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis_start.py::test_new_jobs_fill_the_capacity_while_a_diagnosis_runs", "04_Software/tests/test_diagnosis_start.py::test_a_diagnosis_starts_while_all_job_slots_are_taken", "04_Software/tests/test_diagnosis_start.py::test_a_running_diagnosis_does_not_delay_polling", "04_Software/tests/test_diagnosis_start.py::test_an_unexpected_problem_of_the_queue_stops_no_job", "04_Software/tests/test_diagnosis_start.py::test_a_damaged_record_stops_no_other_work"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

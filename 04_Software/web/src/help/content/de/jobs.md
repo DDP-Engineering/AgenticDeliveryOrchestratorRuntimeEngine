@@ -89,15 +89,21 @@ Container-Jobs behalten das beim Start gewählte Image und die Ressource, auch o
 
 ### Fehlerdiagnose {#diagnosis}
 
-Ein Modell kann erklären, warum ein Auftrag fehlgeschlagen ist: eine Kategorie, die wahrscheinliche Ursache, die Belege dafür und vorgeschlagene nächste Schritte. Ein Administrator startet sie auf dem ADORE-Server mit `adore --profile NAME diagnose RUN_ID`. Der Befehl zeigt das Ergebnis an und speichert es beim Auftrag. Diese Version startet keine Diagnose von selbst und zeigt das Ergebnis nicht auf der Auftragsseite.
+Ein Modell kann erklären, warum ein Auftrag fehlgeschlagen ist: eine Kategorie, die wahrscheinliche Ursache, die Belege dafür und vorgeschlagene nächste Schritte. Die Erklärung steht unter dem Ergebnis im Tab **Jobdetails** und ist mit **Vom Modell vorgeschlagen** gekennzeichnet.
 
-ADORE sendet dem Modellanbieter des Projekts den Fehlercode und den Fehlerverlauf, die letzten Journalereignisse, die letzte Nachricht und den letzten Werkzeugfehler des Agenten, die genutzten Limits und die Namen geänderter Dateien, höchstens 64 KiB. Bekannte Zugangsdaten und erkennbare Geheimnisse werden vorher entfernt. Repository, Dateiinhalte und die Beschreibung des Tickets werden nicht beigefügt. Der Titel des Tickets und Fragen des Agenten können in den Journalereignissen stehen, und die letzte Nachricht oder der letzte Werkzeugfehler des Agenten kann den Rest zitieren. Der Anbieter kann diese Sitzung berechnen.
+Ist **Fehlerdiagnose** in den [Einstellungen](/help/settings#groups) eingeschaltet, startet ADORE nach jedem neuen Fehler eine Diagnose, sobald der Fehler im Ticket gemeldet ist. Sie nimmt anderen Aufträgen keinen Platz weg, und je Projekt läuft nur eine zur gleichen Zeit. Von selbst startet ADORE keine bei einem abgebrochenen Auftrag, einem Auftrag, der vor der Übernahme des Tickets fehlschlug, einem geschlossenen oder gelöschten Ticket oder Merge Request sowie bei einer Anmeldung, einem Schlüssel oder einem Nutzungslimit, die der Anbieter abgelehnt hat. Fehler aus der Zeit vor dem Einschalten bleiben ebenfalls unberührt.
 
-Der Auftrag ändert sich nicht: **Wiederholen** funktioniert während einer Diagnose, und ihre Zeit und Token zählen nicht zu den Limits des Auftrags. Nach einem neuen Fehler nennt ein älteres Ergebnis weiterhin den Fehler, zu dem es gehört.
+**Erneut diagnostizieren** startet eine weitere, auch für einen älteren Fehler, bei dem der Auftrag noch steht. Alle, die **Wiederholen** nutzen dürfen, können sie starten.
+
+ADORE sendet dem Modellanbieter des Projekts den Fehlercode und den Fehlerverlauf, die letzten Journalereignisse, die letzte Nachricht und den letzten Werkzeugfehler des Agenten, die genutzten Limits und die Namen geänderter Dateien, höchstens 64 KiB. Bekannte Zugangsdaten und erkennbare Geheimnisse werden vorher entfernt. Repository, Dateiinhalte und die Beschreibung des Tickets werden nicht beigefügt. Der Titel des Tickets und Fragen des Agenten können in den Journalereignissen stehen, und die letzte Nachricht oder der letzte Werkzeugfehler des Agenten kann den Rest zitieren. Der Anbieter kann jede Sitzung berechnen.
+
+Der Auftrag ändert sich nicht: **Wiederholen** funktioniert während einer Diagnose, und ihre Zeit und Token zählen nicht zu den Limits des Auftrags. Nach **Wiederholen** sagt ein älteres Ergebnis, dass es zu einem früheren Fehler gehört.
 
 > Die Erklärung ist ein Vorschlag eines Modells und kann falsch sein. Prüfen Sie sie, bevor Sie handeln; ADORE führt einen vorgeschlagenen Schritt nie aus.
 
 Es antwortet das Modell des Projekts, sofern in den [Einstellungen](/help/settings#groups) kein anderes festgelegt ist: Schalten Sie **Fehlerdiagnose** unter **Wiederherstellung nach Fehlern** ein, um Modell, Denkaufwand und Zeitlimit zu sehen.
+
+In einem Projekt, das nur die Schleife der Befehlszeile ausführt, startet nichts von selbst. Dort startet ein Administrator eine Diagnose auf dem ADORE-Server mit `adore --profile NAME diagnose RUN_ID`, auch bei ausgeschalteter Einstellung. Diese Seite zeigt das Ergebnis.
 
 ## Verwerfen und neu starten {#restart}
 

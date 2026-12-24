@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-268ab3b9"
+
+title = "Refuse a diagnosis that cannot start"
+
+status = "active"
+
+requirement = """If a diagnosis is requested while `diagnosis.enabled` is false, for a job without a recorded failure, or for a job whose diagnosis is already waiting or running, then the API shall refuse the request with HTTP 409 and its reason code."""
+
+verification = "Offline: each case answers 409 with its own code and leaves the saved record unchanged."
+
+affected_paths = ["04_Software/adore/web/app.py", "04_Software/adore/diagnosis.py", "04_Software/web/src/errors.ts"]
+
+linked_tests = ["04_Software/tests/test_web_diagnosis.py::test_a_request_that_cannot_start_is_refused", "04_Software/tests/test_web_diagnosis.py::test_an_unusable_configuration_hides_no_saved_result", "04_Software/web/tests/diagnosis.test.mjs"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

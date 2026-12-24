@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-ec34ee6b"
+
+title = "Diagnose a failed job automatically"
+
+status = "active"
+
+requirement = """While `diagnosis.enabled` is true, when a job has failed and its failure comment is posted, the project's worker shall start one diagnosis of that failure as its own process without user action."""
+
+verification = "Offline: with the switch on, a job that fails in the conductor is diagnosed by the worker after the comment is delivered; while the comment is still waiting for delivery nothing starts."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/diagnosis.py", "04_Software/adore/web/diagnosis_queue.py", "04_Software/adore/web/supervisor.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis_start.py::test_a_failed_job_is_diagnosed_without_user_action", "04_Software/tests/test_diagnosis_start.py::test_the_diagnosis_waits_for_the_failure_comment", "04_Software/tests/test_diagnosis_start.py::test_a_job_another_process_conducts_is_left_alone", "04_Software/tests/test_diagnosis_start.py::test_only_a_refused_launch_is_excluded", "04_Software/tests/test_diagnosis_start.py::test_a_failure_nobody_can_be_told_about_starts_nothing"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

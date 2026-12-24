@@ -70,8 +70,10 @@ tools.
 - The options are not checked against the provider: the caller validates the model
   id and whether that model supports the thinking level.
 
-`GateRun.model` is the model given to the launch. The conductor writes it to the
-usage records.
+`GateRun.failure` is the class of a provider failure from `pi_rpc` (`sign-in`, `credential`,
+`rate-limit` and others), else empty. A used-up plan counts as `rate-limit` there, while the
+message, which failure comments quote, says `provider`. `GateRun.model` is the model given to
+the launch. The conductor writes it to the usage records.
 
 ## One prompt outside a job
 
@@ -90,8 +92,9 @@ when internet access is on and the project uses one.
 - `session` is the `PiRpcResult` with redacted output and token usage, or None when
   Pi did not start. `output_bytes` bounds the output in memory (64 KiB to 1 MiB).
 - `timeout` bounds the answer. `total_seconds` bounds setup and answer together; its
-  last 10 seconds are kept free for cleanup. The few commands that set up a native
-  scope have their own limits. A ChatGPT token outlives this limit.
+  last 10 seconds are kept free for cleanup. After a cancel or timeout Pi gets 2 seconds to
+  abort and 2 to exit. The few commands that set up a native scope have their own limits.
+  A ChatGPT token outlives this limit.
 - `cancelled` is checked first, before every container setup command, before Pi starts
   and while it runs. A ChatGPT token request in progress ends first. Container cleanup
   ignores a cancel and a spent limit; each of its commands has 8 seconds.

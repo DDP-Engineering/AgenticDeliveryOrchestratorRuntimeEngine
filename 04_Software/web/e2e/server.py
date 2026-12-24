@@ -415,10 +415,10 @@ def main() -> None:
             Raises HTTPException: For missing authorization or unsupported fixture mode.
             """
             if request.headers.get("X-ADORE-E2E") != "local-test" or mode not in {
-                "seed", "reset", "mutate", "corrupt", "legacy-timestamp", "direct",
+                "seed", "reset", "mutate", "corrupt", "legacy-timestamp", "direct", "diagnosis",
             }:
                 raise HTTPException(403, "test runner header and supported mode required")
-            if mode in {"seed", "reset", "direct"}:
+            if mode in {"seed", "reset", "direct", "diagnosis"}:
                 for name in ("alpha", "beta"):
                     reset_simulated_starts(name)
             roots = [StateStore(home / "state" / name) for name in ("alpha", "beta")]
@@ -559,6 +559,20 @@ def main() -> None:
                             roots[0].journal(run_id, "reset", stage="publishing")
                             if status == "retried":
                                 roots[0].journal(run_id, "operator-retry", stage="done")
+            if mode == "diagnosis":
+                run = roots[0].load("ux-failed")
+                run.outcome = "BUDGET_EXHAUSTED: iteration budget reached (40/40)"
+                roots[0].save(run)
+                roots[0].journal("ux-failed", "immediate-failure", ts=stamp,
+                                 code="BUDGET_EXHAUSTED", evidence="limit")
+                markup = "<img src=x onerror=\"window.diagnosisSentinel=true\"> [open](https://x.invalid)"
+                assert roots[0].save_diagnosis("ux-failed", {
+                    "schema": 1, "failure": {"at": stamp, "code": "BUDGET_EXHAUSTED"},
+                    "created_at": stamp, "model": "gpt-offline", "status": "completed",
+                    "reason": "", "usage": None, "answer": {
+                        "category": "budget", "confidence": "high", "cause": markup,
+                        "evidence": ["https://x.invalid/evidence", markup],
+                        "next_steps": [{"action": "raise_budget", "text": markup}]}})
             return ids
 
         original_alpha = profiles.config_path("alpha").read_text(encoding="utf-8")

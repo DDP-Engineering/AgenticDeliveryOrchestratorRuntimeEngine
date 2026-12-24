@@ -16,7 +16,7 @@ from adore.profiles import ProfileStore
 from adore.state import RunState, StateError, StateStore
 from adore.web import commands
 from adore.web.ownership import OwnershipError, process_birth
-from adore.web.processes import ProcessTree, assert_ancestry, stop_trees
+from adore.web.processes import STOP_TIME, ProcessTree, assert_ancestry, stop_trees
 from adore.web.store import WebStore
 from adore.web.supervisor import ProjectWorker, Supervisor, child_time_limit
 import pytest
@@ -170,6 +170,51 @@ def test_process_tree_reports_exit_and_contains_blocked_descendants(tmp_path):
             stop_trees([child], grace=0)
 
 
+_FOLLOWER = """
+import sys, time
+from pathlib import Path
+from threading import Event
+from adore.web.processes import follow_owner
+stop = Event()
+follow_owner(stop)
+Path(sys.argv[1]).with_suffix(".ready").touch()
+stopped = stop.wait(60)
+if sys.argv[2] == "cleans-up" and stopped:
+    time.sleep(0.5)
+    Path(sys.argv[1]).touch()
+else:
+    time.sleep(60)
+"""
+
+
+@pytest.mark.parametrize("end", ["asked", "owner-gone"])
+def test_a_child_with_a_stop_time_cleans_up_before_it_ends(tmp_path, end):
+    """It is told to stop also when its owner disappears, and nobody kills it meanwhile."""
+    marker = tmp_path / "clean"
+    child = ProcessTree([sys.executable, "-c", _FOLLOWER, str(marker), "cleans-up"],
+                        {**os.environ, STOP_TIME: "20"})
+    eventually(marker.with_suffix(".ready").exists)
+    if end == "owner-gone":
+        child.process.stdin.close()
+        eventually(lambda: child.poll() is not None)
+    started = time.monotonic()
+    stop_trees([child], grace=0)
+    assert marker.exists() and child.process.returncode is not None
+    assert time.monotonic() - started < 15
+
+
+def test_a_child_that_ignores_its_stop_time_is_killed(tmp_path):
+    """The time is a limit, not a permission to stay."""
+    marker = tmp_path / "clean"
+    child = ProcessTree([sys.executable, "-c", _FOLLOWER, str(marker), "stays"],
+                        {**os.environ, STOP_TIME: "1"})
+    eventually(marker.with_suffix(".ready").exists)
+    started = time.monotonic()
+    stop_trees([child], grace=0)
+    assert child.process.returncode is not None and not marker.exists()
+    assert 1 <= time.monotonic() - started < 10
+
+
 def test_stop_request_racing_exit_still_confirms_shutdown():
     """
     A stop byte written as the child exits stays buffered when its flush hits the
@@ -267,7 +312,7 @@ def test_supervisor_starts_distinct_project_and_configuration_processes(tmp_path
         assert supervisor.children[alpha.project_id] is not alpha_child
     finally:
         stop_trees([*supervisor.children.values(),
-                    *(child for child, _ in supervisor.retiring.values())])
+                    *(child for child, *_ in supervisor.retiring.values())])
 
 
 def test_corrupt_dispatch_or_state_blocks_process_launch(tmp_path):
@@ -386,6 +431,7 @@ def test_discovery_restore_rename_archive_delete_preserves_project_identity(tmp_
 
     class Child:
         """Nonblocking process-boundary fake for identity discovery events."""
+        stop_seconds = 0
         def __init__(self):
             self.code = None
             self.stopped = False
@@ -398,9 +444,17 @@ def test_discovery_restore_rename_archive_delete_preserves_project_identity(tmp_
         def close(self):
             pass
 
-    clock = [0.0]
-    supervisor = Supervisor(profiles, web, spawn=lambda *args: Child(), clock=lambda: clock[0])
+    clock, stop_times = [0.0], {}
+
+    def spawn(argv, environment):
+        role = argv[argv.index("--role") + 1]
+        stop_times[role] = environment.get(STOP_TIME)
+        return Child()
+
+    supervisor = Supervisor(profiles, web, spawn=spawn, clock=lambda: clock[0])
     supervisor.tick()
+    # Only a project's worker has something to clean up; the launcher waits 15 seconds.
+    assert stop_times == {"project": "11", "configuration": None}
     first = supervisor.children[alpha.project_id]
     configuration = supervisor.children["configuration"]
     profiles.rename("alpha", "renamed")
@@ -695,6 +749,7 @@ def test_shutdown_attempts_every_scope_despite_control_failure():
 
     class Child:
         """Fail one scope at each boundary and observe all subsequent attempts."""
+        stop_seconds = 0
         def __init__(self, name, fail=False):
             self.name, self.fail = name, fail
             self.process = SimpleNamespace(wait=self.wait)
@@ -715,6 +770,40 @@ def test_shutdown_attempts_every_scope_despite_control_failure():
         stop_trees([Child("A", fail=True), Child("B")], grace=0)
     assert calls == [(name, phase) for phase in ("stop", "kill", "wait", "close")
                      for name in ("A", "B")]
+
+
+def test_a_renamed_project_waits_only_until_its_old_worker_ended(tmp_path):
+    """The stop time is a limit, not a pause."""
+    profiles = ProfileStore(tmp_path / "home")
+    alpha = profiles.create("alpha")
+
+    class Child:
+        """A worker that needs a moment to end."""
+        stop_seconds = 11
+        code = None
+        killed = False
+        def poll(self):
+            return self.code
+        def request_stop(self):
+            pass
+        def kill(self):
+            self.killed = True
+        def close(self):
+            pass
+
+    clock = [0.0]
+    supervisor = Supervisor(profiles, WebStore(profiles.home / "web.db"),
+                            spawn=lambda *args: Child(), clock=lambda: clock[0])
+    supervisor.tick()
+    first = supervisor.children[alpha.project_id]
+    profiles.rename("alpha", "renamed")
+    supervisor.tick()
+    clock[0] = 5
+    supervisor.tick()
+    assert alpha.project_id not in supervisor.children and not first.killed
+    first.code = 0
+    supervisor.tick()
+    assert supervisor.children[alpha.project_id] is not first
 
 
 def test_failed_project_scope_cleanup_preserves_other_worker_processes(tmp_path):

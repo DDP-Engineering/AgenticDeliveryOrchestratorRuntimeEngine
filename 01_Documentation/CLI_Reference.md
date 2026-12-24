@@ -147,6 +147,11 @@ conductors can advance different jobs of the same project.
 category, cause, evidence and suggested next steps. ADORE never performs a step; check the
 explanation before acting on it.
 
+The web worker starts the same command by itself after each new failure while
+[`[diagnosis] enabled`](Configuration_Reference.md#failure-diagnosis) is `true`. Start it by hand
+for a project that is run only by the command-line loop, or while the setting is off. The job page
+shows the result in both cases.
+
 - The run must be failed with a recorded error code. A run stopped by a limit works too. An
   unknown run, or one without a recorded failure, is refused before any model request.
 - The command reads the run without its lock and changes neither its state nor its worktree.
@@ -168,7 +173,9 @@ the command prints `diagnosis not available` with a reason such as `timeout`, `i
 `usage-limit` or `invalid-answer`, saves that result and exits 1. `cleanup-unconfirmed` means that
 the temporary container, native session or folder may still exist; the message names the container
 or says which part remained. Folders are in the system's temporary directory and start with
-`adore-diagnosis-` (container) or `adore-local-probe-` (native).
+`adore-diagnosis-` (container) or `adore-local-probe-` (native). The names of the containers start
+with `adore-diagnosis-` too. A diagnosis that the web worker started ends as `cancelled` and removes
+them when the worker stops; only a killed worker or a power loss can leave one behind.
 
 ## Metrics and Reports
 

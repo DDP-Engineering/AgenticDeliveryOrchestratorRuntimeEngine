@@ -25,7 +25,7 @@ from adore.executor.launcher import (
     OUTPUT_FILE,
     PiExecutor,
 )
-from adore.executor.pi_rpc import PiRpcResult, run_pi_rpc
+from adore.executor.pi_rpc import PiRpcResult, _name_failure, run_pi_rpc
 from adore.prompts import PromptCatalog
 import pytest
 
@@ -695,10 +695,23 @@ def test_pi_executor_failure_reaches_the_existing_failure_path(tmp_path: Path) -
         SpawnTarget(fake), worktree, io_dir, PROMPT, timeout=30)
     assert not run.ok and not run.timed_out
     assert run.stderr.startswith("Pi run failed (credential): ")
+    assert run.failure == "credential"
     assert "sk-inval****0000" in (io_dir / OUTPUT_FILE).read_text(encoding="utf-8")
     assert "sk-inval" not in run.output + run.stderr
 
 
+
+
+@pytest.mark.parametrize("message", [
+    "You have hit your ChatGPT usage limit (plus plan). Try again in ~42 min.",
+    "usage_limit_reached",
+])
+def test_a_used_up_plan_is_a_reached_limit(message: str) -> None:
+    """Its message names no status code. The text for the ticket stays as it was."""
+    result = PiRpcResult("failed", 1)
+    _name_failure(result, message)
+    assert result.failure == "rate-limit"
+    assert result.message == f"Pi run failed (provider): {message}"
 
 
 def test_pi_usage_event_passes_validation_and_reaches_statistics(tmp_path: Path) -> None:

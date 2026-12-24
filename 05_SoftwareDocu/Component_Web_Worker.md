@@ -84,13 +84,35 @@ Portable tools are inspected and smoke-checked without deployment script tests.
 ## 10. Limits And Recovery
 
 Stop requests all children together, allows two seconds grace and five seconds
-forced root drain per boundary. Windows Job drain adds at most five seconds per
+forced root drain per boundary. A diagnosis gets 8 seconds instead, to remove its container or
+native session, and a project worker 11, so that the launcher's 15 seconds are kept. These are limits: the
+worker of a renamed project is replaced as soon as the old one ended. Windows Job drain adds at most five seconds per
 scope; unknown drain keeps ownership records. Commands have a six-hour ceiling,
 while conductors enforce each project's own configured execution budgets.
 A crashed owner is recovered only after all exact participant births are dead.
 Queued requests and recovery evidence remain durable; uncertain effects are never
 replayed automatically. Configuration-candidate execution is owned by its separate
 consumer contract. There is no multi-host dispatch.
+
+## Failure diagnoses
+
+A project worker has one child more, `diagnosis`: the command `adore --profile NAME diagnose RUN`
+for a failed job. It runs next to the job, command and poll children, takes no job slot and is
+started last in a tick. At most one runs per project.
+
+`adore/web/diagnosis_queue.py` names the next job from the files of the jobs alone. `DiagnosisQueue`
+looks at a job again only when its `state.json` or `diagnosis.json` changed, so a long history costs
+two `stat` calls per job. A job that a run child, another owner or a held run lock still conducts is
+left for later. A `running` record without a process of this worker comes from an earlier one: it is
+saved as `cancelled`, and the next start waits `STOP_SECONDS`, the time in which the earlier process
+ends. A job whose files cannot be read is logged once, tried again after a minute and stops no
+other job. If the record of the oldest waiting failure cannot be written, the project's automatic
+diagnoses wait until it can; every attempt is logged, and requests of users still start.
+
+The worker ends a diagnosis past `time_limit(config)`: first a request to stop, then a kill after
+`STOP_SECONDS`. When a process leaves no result, the worker saves the reason and logs the last output.
+No problem of a diagnosis stops the dispatch of jobs; it is logged. The marks, the record and the
+one attempt per failure belong to [Failure diagnosis](Component_Failure_Diagnosis.md#automatic-start-and-requests).
 
 ## Manual admission results
 

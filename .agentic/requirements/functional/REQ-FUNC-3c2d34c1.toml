@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-3c2d34c1"
+
+title = "Run one diagnosis per project at a time"
+
+status = "active"
+
+requirement = """While a diagnosis of a project runs, the project's worker shall keep every other diagnosis of that project waiting."""
+
+verification = "Offline: two jobs fail; the second diagnosis starts only after the first process ended."
+
+affected_paths = ["04_Software/adore/web/diagnosis_queue.py", "04_Software/adore/web/supervisor.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis_start.py::test_one_diagnosis_runs_at_a_time", "04_Software/tests/test_diagnosis_start.py::test_the_next_diagnosis_waits_for_an_abandoned_one"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

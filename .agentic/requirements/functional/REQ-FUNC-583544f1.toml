@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-583544f1"
+
+title = "Skip failures a diagnosis cannot help with"
+
+status = "active"
+
+requirement = """If a job was cancelled, failed before it was claimed, failed with `MR_CLOSED`, `MR_DELETED`, `TICKET_CLOSED` or `TICKET_DELETED`, or failed because the provider refused its sign-in, key or usage, then the project's worker shall start no automatic diagnosis of it."""
+
+verification = "Offline: each listed case leaves a job for which the worker starts nothing, also when its failure comment cannot be posted; another provider error does start one. Both workflows and the launcher pass the provider's failure class on."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/executor/pi_rpc.py", "04_Software/adore/orchestrator.py", "04_Software/adore/executor/launcher.py", "04_Software/adore/executor/base.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis_start.py::test_an_excluded_failure_starts_nothing", "04_Software/tests/test_diagnosis_start.py::test_only_a_refused_launch_is_excluded", "04_Software/tests/test_pi_rpc.py::test_a_used_up_plan_is_a_reached_limit", "04_Software/tests/test_pi_rpc.py::test_pi_executor_failure_reaches_the_existing_failure_path"]
+
+spec = ""
+
+priority = "normal"
+rationale = "These causes are already clear, or the same provider cannot answer."
+
+created = 2026-12-24
+updated = 2026-12-24

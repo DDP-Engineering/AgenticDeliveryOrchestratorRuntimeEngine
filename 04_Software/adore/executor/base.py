@@ -79,6 +79,8 @@ class GateRun:
              FRESH executor session, so nothing is ever continued. `diagnostics`
              optionally carries host-normalized operational streams for safe viewing.
              `model` is the model id given to the launch ("" when unknown).
+             `failure` is the class of a provider failure, as `pi_rpc` names
+             it; "" for every other end.
     """
 
     exit_code: int
@@ -97,6 +99,7 @@ class GateRun:
     artifact_dirs: list[str] = field(default_factory=list)
     diagnostics: dict[str, str] | None = None
     model: str = ""
+    failure: str = ""
 
     @property
     def ok(self) -> bool:

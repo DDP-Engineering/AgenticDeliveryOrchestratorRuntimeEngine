@@ -58,6 +58,14 @@ from adore.config import (
     validate_config,
 )
 from adore.config_edit import ConfigEditLockedError, config_edit_lock
+from adore.diagnosis import (
+    OPEN_STATUSES,
+    DiagnosisRefused,
+    is_current,
+    read_diagnosis,
+    recorded_failure,
+    request_diagnosis,
+)
 from adore.executor_recipes import RecipeStore, effective_recipe_config, recipe_status
 from adore.forge import ForgeError, ForgeResponseError
 from adore.forge_labels import ensure_labels, project_labels
@@ -5554,6 +5562,71 @@ def create_app(home: str | Path | None = None,
             raise _error(503, "instruction_storage_unavailable") from exc
         return JSONResponse({"project_id": project_id, "run_id": run_id,
                              "instruction": row}, headers={"Cache-Control": "no-store"})
+
+    def diagnosis_view(item, run_id: str) -> JSONResponse:
+        """
+        The checked diagnosis of one job; its model text stays plain text.
+        item: Authorized project profile.
+        run_id: Checked run identity.
+        Returns: The record, whether it explains the current failure, and whether a user
+                    can start one now.
+        """
+        store = _store_for(profiles, item)
+        try:
+            record, failure = read_diagnosis(store, run_id), recorded_failure(store, run_id)
+        except FileNotFoundError as exc:
+            raise _error(404, "run_not_found") from exc
+        except StateError as exc:
+            raise _error(503, "diagnosis_corrupt") from exc
+        current = record is not None and is_current(record, failure)
+        shown = None if record is None else {
+            **{name: record[name] for name in (
+                "status", "reason", "failure", "created_at", "model", "answer")},
+            "current": current}
+        return JSONResponse(
+            {"project_id": item.project_id, "run_id": run_id, "diagnosis": shown,
+             "can_start": bool(failure) and not item.archived and diagnosis_enabled(item)
+                          and not (current and record["status"] in OPEN_STATUSES)},
+            headers={"Cache-Control": "no-store"})
+
+    def diagnosis_enabled(item) -> bool:
+        """The project's switch; a configuration that cannot be used hides no saved result."""
+        try:
+            return ticket_config(item).diagnosis.enabled
+        except HTTPException:
+            return False
+
+    @app.get("/api/v1/jobs/{project_id}/{run_id}/diagnosis")
+    def job_diagnosis(project_id: str, run_id: str,
+                      user: Annotated[dict, Depends(principal)]) -> JSONResponse:
+        """Read the saved diagnosis of one authorized job."""
+        item, _, _ = selected_job(user, project_id, run_id)
+        result = diagnosis_view(item, run_id)
+        if item not in job_projects(user, project_id):
+            raise JobReadError("job_snapshot_changed", 409)
+        return result
+
+    @app.post("/api/v1/jobs/{project_id}/{run_id}/diagnosis")
+    def start_job_diagnosis(project_id: str, run_id: str,
+                            user: Annotated[dict, Depends(mutation)]) -> JSONResponse:
+        """Save a request for the project's worker, with the project grants of Retry."""
+        item = project(project_id, user)
+        if item.project_id != project_id or not re.fullmatch(
+                r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}", run_id):
+            raise _error(404, "run_not_found")
+        if item.archived:
+            raise _error(409, "project_archived")
+        try:
+            request_diagnosis(ticket_config(item), _store_for(profiles, item), run_id)
+        except DiagnosisRefused as exc:
+            raise _error(409, exc.code) from exc
+        except FileNotFoundError as exc:
+            raise _error(404, "run_not_found") from exc
+        except StateError as exc:
+            raise _error(503, "diagnosis_corrupt") from exc
+        web.audit(user["id"], "diagnosis-requested", item.name,
+                  resource_type="job", resource_id=run_id)
+        return diagnosis_view(item, run_id)
 
     @app.get("/api/v1/jobs/{project_id}/{run_id}/sessions")
     def job_sessions(project_id: str, run_id: str,

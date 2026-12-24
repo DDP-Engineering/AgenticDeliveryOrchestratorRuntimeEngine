@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-15f9deca"
+
+title = "End a running diagnosis with its worker"
+
+status = "active"
+
+requirement = """When the project's worker stops while a diagnosis runs, ADORE shall give the diagnosis process a bounded time to end its session, remove its container or native scope and save the record as unavailable with the reason `cancelled`."""
+
+verification = "Real processes with the fake container runtime: stopping the supervisor during a diagnosis removes the container and leaves an unavailable record with the reason cancelled; a process that does not end in time is killed."
+
+affected_paths = ["04_Software/adore/web/processes.py", "04_Software/adore/web/supervisor.py", "04_Software/adore/cli.py", "04_Software/adore/executor/one_shot.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis_start.py::test_a_stopping_worker_ends_its_diagnosis_and_removes_the_container", "04_Software/tests/test_diagnosis_start.py::test_a_worker_that_stops_records_a_diagnosis_that_could_not", "04_Software/tests/test_web_supervisor.py::test_a_child_with_a_stop_time_cleans_up_before_it_ends", "04_Software/tests/test_web_supervisor.py::test_a_child_that_ignores_its_stop_time_is_killed", "04_Software/tests/test_web_supervisor.py::test_discovery_restore_rename_archive_delete_preserves_project_identity", "04_Software/tests/test_web_supervisor.py::test_a_renamed_project_waits_only_until_its_old_worker_ended"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

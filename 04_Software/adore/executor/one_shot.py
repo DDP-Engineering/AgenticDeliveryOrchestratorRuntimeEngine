@@ -40,6 +40,9 @@ from adore.util import CommandRunner, load_env_file
 OUTPUT_BYTES = 1024 * 1024
 #: Part of the whole time limit that Pi may not use, so that cleanup can start in time.
 RESERVE_SECONDS = 10
+#: Seconds Pi gets to abort and to exit. Nothing of the session is kept, and a worker that
+#: stops has little time.
+GRACE_SECONDS = 2.0
 #: Bound of one setup command without its own limit, and of every cleanup command.
 COMMAND_SECONDS = 8
 #: ChatGPT token failure -> reason.
@@ -254,7 +257,8 @@ class _Attempt:
             raise _Ended("timeout")
         return pi_rpc.run_pi_rpc(
             spawn, argv, env, self.prompt, timeout=max(1.0, min(self.timeout, remaining)),
-            cancelled=self.cancelled, redact=redact, stdout_tail_bytes=self.output_bytes, **files)
+            cancelled=self.cancelled, abort_grace=GRACE_SECONDS, exit_grace=GRACE_SECONDS,
+            redact=redact, stdout_tail_bytes=self.output_bytes, **files)
 
     def run_native(self) -> pi_rpc.PiRpcResult:
         """Run Pi in an owned native scope with a temporary workspace."""

@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-fbf4faa2"
+
+title = "Return only a checked diagnosis record"
+
+status = "active"
+
+requirement = """If a saved diagnosis does not have the closed record shape, then the API shall answer HTTP 503 with a reason code and without its content."""
+
+verification = "Offline: a record with an unknown field or a wrong type answers 503 and none of its text."
+
+affected_paths = ["04_Software/adore/web/app.py", "04_Software/adore/diagnosis.py"]
+
+linked_tests = ["04_Software/tests/test_web_diagnosis.py::test_an_unchecked_record_never_leaves_the_server", "04_Software/tests/test_web_diagnosis.py::test_a_result_is_returned_as_checked_text"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

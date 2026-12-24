@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-3406d031"
+
+title = "Show the diagnosis on the job page"
+
+status = "active"
+
+requirement = """The job page shall show the diagnosis under the failure cause, marked as suggested by the model, as waiting, as running, as a result with cause, confidence, evidence, next steps, model and time, or as not available with its reason, in English, French, German and Romanian."""
+
+verification = "Browser: every state is shown in all four languages; a next step is text and never a control."
+
+affected_paths = ["04_Software/web/src/JobDiagnosis.tsx", "04_Software/web/src/diagnosisCopy.ts", "04_Software/web/src/diagnosisModel.ts", "04_Software/web/src/JobDetails.tsx"]
+
+linked_tests = ["04_Software/web/e2e/jobDiagnosis.spec.ts", "04_Software/web/tests/diagnosis.test.mjs"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-e10b3ea9"
+
+title = "Attempt one automatic diagnosis per failure"
+
+status = "active"
+
+requirement = """When the project's worker starts again during or after the automatic diagnosis of a failure, it shall start no second automatic diagnosis of that failure."""
+
+verification = "Offline: a new worker over the same state starts nothing for a failure whose record is running, completed or unavailable."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/web/diagnosis_queue.py", "04_Software/adore/web/supervisor.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis_start.py::test_a_new_worker_starts_no_second_attempt", "04_Software/tests/test_diagnosis_start.py::test_a_new_failure_gets_its_own_attempt", "04_Software/tests/test_diagnosis_start.py::test_a_damaged_record_stops_no_other_work"]
+
+spec = ""
+
+priority = "normal"
+rationale = "A restart loop must not repeat model costs."
+
+created = 2026-12-24
+updated = 2026-12-24

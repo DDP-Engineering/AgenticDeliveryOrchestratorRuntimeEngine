@@ -16,6 +16,9 @@ from adore.util import automatic_environment, background_process_options, strict
 from adore.web.ownership import OwnershipError, process_birth
 
 ANCESTRY = "ADORE_WORKER_ANCESTRY"
+#: Seconds a child gets between the request to stop and the kill. Without it a child is
+#: killed at once. The child must call `follow_owner`.
+STOP_TIME = "ADORE_STOP_SECONDS"
 
 
 def assert_ancestry(raw: str | None = None) -> list[dict]:
@@ -60,6 +63,23 @@ def child_environment(environment: dict[str, str]) -> dict[str, str]:
     return result
 
 
+def follow_owner(stop: Event) -> None:
+    """
+    Set the event when the owner of this process asks it to stop or disappears.
+    Without a stop time the process has no owner that waits, and its input is left alone.
+    """
+    if not os.environ.pop(STOP_TIME, ""):
+        return
+
+    def wait() -> None:
+        """The wrapper never writes; it closes the pipe."""
+        with suppress(OSError):
+            os.read(sys.stdin.fileno(), 1)
+        stop.set()
+
+    Thread(target=wait, daemon=True).start()
+
+
 class ProcessTree:
     """Own one gated worker and all descendants within an OS process scope."""
 
@@ -67,9 +87,11 @@ class ProcessTree:
         """
         Establish containment before releasing the trusted wrapper.
         argv: Fixed argument vector, without shell interpretation.
-        environment: Non-secret ownership transport and service environment.
+        environment: Non-secret ownership transport and service environment; `STOP_TIME`
+                    in it gives this tree a bounded time to stop by itself.
         Raises OSError/RuntimeError: Launch or containment was refused.
         """
+        self.stop_seconds = float(environment.get(STOP_TIME) or 0)
         self.output = bytearray()
         self.output_lock = Lock()
         self.closed = False
@@ -205,6 +227,7 @@ def stop_trees(children: list[ProcessTree], *, grace: float = 2.0,
                timeout: float = 5.0) -> None:
     """
     Stop all scopes concurrently, then force them under shared deadlines.
+    grace: Seconds until the kill, or the longest stop time of a child when that is more.
     Note: Unconfirmed processes keep durable ownership and recovery evidence.
     """
     failures = []
@@ -218,7 +241,7 @@ def stop_trees(children: list[ProcessTree], *, grace: float = 2.0,
 
     for child in children:
         attempt(child.request_stop)
-    deadline = time.monotonic() + grace
+    deadline = time.monotonic() + max([grace, *(child.stop_seconds for child in children)])
     while time.monotonic() < deadline:
         live = []
         for child in children:
@@ -245,6 +268,7 @@ def main() -> int:
         return 1
     assert_ancestry()
     stop = Event()
+    stop_seconds = os.environ.pop(STOP_TIME, "")
 
     def read_stop() -> None:
         """EOF also stops children when the controlling process disappears."""
@@ -255,9 +279,12 @@ def main() -> int:
     for name in ("SIGTERM", "SIGINT", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: stop.set())
-    process = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL,
-                               stdout=sys.stderr, stderr=sys.stderr,
-                               env=child_environment(dict(os.environ)),
+    environment = child_environment(dict(os.environ))
+    if stop_seconds:
+        environment[STOP_TIME] = stop_seconds
+    process = subprocess.Popen(sys.argv[1:],
+                               stdin=subprocess.PIPE if stop_seconds else subprocess.DEVNULL,
+                               stdout=sys.stderr, stderr=sys.stderr, env=environment,
                                **background_process_options())
     try:
         while process.poll() is None and not stop.wait(0.1):
@@ -266,6 +293,10 @@ def main() -> int:
         print(json.dumps(code), flush=True)
         return code
     finally:
+        if stop_seconds and process.poll() is None:
+            process.stdin.close()
+            with suppress(subprocess.TimeoutExpired):
+                process.wait(timeout=float(stop_seconds))
         if os.name != "nt":
             # Our dedicated session contains the actual child and its ordinary
             # subprocesses. Killing the wrapper too prevents late dispatch.

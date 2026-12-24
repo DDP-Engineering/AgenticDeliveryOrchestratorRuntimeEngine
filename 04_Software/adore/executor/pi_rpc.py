@@ -70,6 +70,7 @@ _FAILURE_CLASSES: tuple[tuple[str, re.Pattern[str]], ...] = (
         r"connection error|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|fetch failed",
         re.I)),
 )
+_USAGE_LIMIT = re.compile(r"usage.?limit", re.I)
 
 
 @dataclass
@@ -156,6 +157,18 @@ def _classify(error: str) -> str:
         if pattern.search(error):
             return name
     return "provider"
+
+
+def _name_failure(result: PiRpcResult, error: str) -> None:
+    """
+    Set the failure class and the message of a provider error.
+    A used-up plan names no status code. It is a reached limit too, but the message, which
+    the failure comment quotes, keeps the class `provider`.
+    """
+    name = _classify(error)
+    used_up = name == "provider" and _USAGE_LIMIT.search(error)
+    result.failure = "rate-limit" if used_up else name
+    result.message = f"Pi run failed ({name}): {error}"
 
 
 def _records(stream: IO[bytes], limit: int) -> Iterator[tuple[bytes | None, int, bytes]]:
@@ -806,9 +819,8 @@ def _conclude(result: PiRpcResult, stop: str, protocol: str, rejected: str,
         result.outcome, result.exit_code = "cancelled", EXIT_CANCELLED
         result.message = "Pi run cancelled: ADORE aborted it on the cancel request"
     elif rejected:
-        result.failure = _classify(rejected)
         result.outcome, result.exit_code = "failed", EXIT_FAILED
-        result.message = f"Pi run failed ({result.failure}): {rejected}"
+        _name_failure(result, rejected)
     elif settled is None:
         result.outcome, result.exit_code = "protocol-error", failed_code
         result.message = f"Pi protocol failure: Pi exited before the run settled (exit {code})"
@@ -821,9 +833,8 @@ def _conclude(result: PiRpcResult, stop: str, protocol: str, rejected: str,
                           "(over the record limit)")
     elif last["stop"] == "error":
         error = last["error"] or "the run ended with an error"
-        result.failure = _classify(error)
         result.outcome, result.exit_code = "failed", EXIT_FAILED
-        result.message = f"Pi run failed ({result.failure}): {error}"
+        _name_failure(result, error)
     else:
         result.outcome, result.exit_code = "completed", 0
     result.message = clean(result.message)[:MESSAGE_CHARS]

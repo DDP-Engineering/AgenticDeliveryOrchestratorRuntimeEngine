@@ -89,15 +89,21 @@ Les travaux en conteneur conservent l’image et la ressource choisies au démar
 
 ### Diagnostic des échecs {#diagnosis}
 
-Un modèle peut expliquer pourquoi une tâche a échoué : une catégorie, la cause probable, les preuves et les prochaines étapes proposées. Un administrateur le lance sur le serveur ADORE avec `adore --profile NAME diagnose RUN_ID`. La commande affiche le résultat et l’enregistre avec la tâche. Cette version ne lance aucun diagnostic d’elle-même et n’affiche pas le résultat sur la page de la tâche.
+Un modèle peut expliquer pourquoi une tâche a échoué : une catégorie, la cause probable, les preuves et les prochaines étapes proposées. L’explication se trouve sous le résultat dans l’onglet **Détails du travail**, avec la mention **Proposé par le modèle**.
 
-ADORE envoie au fournisseur de modèles du projet le code d’erreur et l’historique des échecs, les derniers événements du journal, le dernier message et la dernière erreur d’outil de l’agent, les limites utilisées et les noms des fichiers modifiés, 64 KiB au maximum. Les identifiants connus et les secrets reconnaissables sont d’abord retirés. Le dépôt, le contenu des fichiers et la description du ticket ne sont pas joints. Le titre du ticket et les questions de l’agent peuvent figurer dans les événements du journal, et le dernier message ou la dernière erreur d’outil de l’agent peut citer le reste. Le fournisseur peut facturer cette session.
+Quand **Diagnostic des échecs** est activé dans les [Paramètres](/help/settings#groups), ADORE lance un diagnostic après chaque nouvel échec, dès que l’échec est signalé sur le ticket. Il ne prend pas la place d’autres tâches, et un seul s’exécute à la fois par projet. ADORE n’en lance aucun de lui-même pour une tâche annulée, une tâche échouée avant d’avoir pris le ticket, un ticket ou une demande de fusion fermés ou supprimés, ni pour une connexion, une clé ou une limite d’utilisation refusées par le fournisseur. Les échecs antérieurs à l’activation sont aussi laissés de côté.
 
-La tâche ne change pas : **Réessayer** fonctionne pendant un diagnostic, et son temps comme ses jetons ne comptent pas dans les limites de la tâche. Après un nouvel échec, un ancien résultat indique toujours l’échec auquel il appartient.
+**Diagnostiquer à nouveau** en lance un de plus, aussi pour un échec plus ancien sur lequel la tâche est encore arrêtée. Toute personne qui peut utiliser **Réessayer** peut l’utiliser.
+
+ADORE envoie au fournisseur de modèles du projet le code d’erreur et l’historique des échecs, les derniers événements du journal, le dernier message et la dernière erreur d’outil de l’agent, les limites utilisées et les noms des fichiers modifiés, 64 KiB au maximum. Les identifiants connus et les secrets reconnaissables sont d’abord retirés. Le dépôt, le contenu des fichiers et la description du ticket ne sont pas joints. Le titre du ticket et les questions de l’agent peuvent figurer dans les événements du journal, et le dernier message ou la dernière erreur d’outil de l’agent peut citer le reste. Le fournisseur peut facturer chaque session.
+
+La tâche ne change pas : **Réessayer** fonctionne pendant un diagnostic, et son temps comme ses jetons ne comptent pas dans les limites de la tâche. Après **Réessayer**, un ancien résultat indique qu’il appartient à un échec précédent.
 
 > L’explication est une suggestion d’un modèle et peut être fausse. Vérifiez-la avant d’agir ; ADORE n’exécute jamais une étape proposée.
 
 Le modèle du projet répond, sauf si un autre est défini dans les [Paramètres](/help/settings#groups) : activez **Diagnostic des échecs** sous **Reprise après erreur** pour voir le modèle, l’effort de raisonnement et la limite de temps.
+
+Dans un projet que seule la boucle en ligne de commande exécute, rien ne démarre tout seul. Un administrateur y lance un diagnostic sur le serveur ADORE avec `adore --profile NAME diagnose RUN_ID`, qui fonctionne aussi quand le réglage est désactivé. Cette page affiche le résultat.
 
 ## Abandonner et recommencer {#restart}
 

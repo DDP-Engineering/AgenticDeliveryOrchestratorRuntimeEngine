@@ -89,15 +89,21 @@ Lucrările în container păstrează imaginea și resursa alese la pornire, chia
 
 ### Diagnosticarea eșecurilor {#diagnosis}
 
-Un model poate explica de ce a eșuat o lucrare: o categorie, cauza probabilă, dovezile și pașii următori propuși. Un administrator pornește diagnosticul pe serverul ADORE cu `adore --profile NAME diagnose RUN_ID`. Comanda afișează rezultatul și îl salvează împreună cu lucrarea. Versiunea aceasta nu pornește singură niciun diagnostic și nu arată rezultatul pe pagina lucrării.
+Un model poate explica de ce a eșuat o lucrare: o categorie, cauza probabilă, dovezile și pașii următori propuși. Explicația apare sub rezultat, în fila **Detalii lucrare**, cu mențiunea **Propus de model**.
 
-ADORE trimite furnizorului de modele al proiectului codul erorii și istoricul eșecurilor, ultimele evenimente din jurnal, ultimul mesaj și ultima eroare de instrument ale agentului, limitele folosite și numele fișierelor modificate, cel mult 64 KiB. Credențialele cunoscute și secretele recognoscibile sunt eliminate înainte. Repository-ul, conținutul fișierelor și descrierea tichetului nu sunt atașate. Titlul tichetului și întrebările agentului pot apărea în evenimentele din jurnal, iar ultimul mesaj sau ultima eroare de instrument a agentului poate cita restul. Furnizorul poate taxa această sesiune.
+Când **Diagnosticarea eșecurilor** este activată în [Setări](/help/settings#groups), ADORE pornește un diagnostic după fiecare eșec nou, imediat ce eșecul este anunțat pe tichet. El nu ocupă locul altor lucrări, iar într-un proiect rulează unul singur odată. ADORE nu pornește singur niciunul pentru o lucrare anulată, o lucrare care a eșuat înainte să preia tichetul, un tichet sau un merge request închis ori șters și nici pentru o autentificare, o cheie sau o limită de utilizare refuzate de furnizor. Eșecurile dinaintea activării sunt și ele lăsate deoparte.
 
-Lucrarea nu se schimbă: **Reîncearcă** funcționează în timpul unui diagnostic, iar timpul și tokenurile lui nu se adună la limitele lucrării. După un eșec nou, un rezultat mai vechi arată în continuare eșecul de care aparține.
+**Diagnostichează din nou** pornește încă unul, inclusiv pentru un eșec mai vechi la care lucrarea este încă oprită. Îl poate folosi oricine are voie să folosească **Reîncearcă**.
+
+ADORE trimite furnizorului de modele al proiectului codul erorii și istoricul eșecurilor, ultimele evenimente din jurnal, ultimul mesaj și ultima eroare de instrument ale agentului, limitele folosite și numele fișierelor modificate, cel mult 64 KiB. Credențialele cunoscute și secretele recognoscibile sunt eliminate înainte. Repository-ul, conținutul fișierelor și descrierea tichetului nu sunt atașate. Titlul tichetului și întrebările agentului pot apărea în evenimentele din jurnal, iar ultimul mesaj sau ultima eroare de instrument a agentului poate cita restul. Furnizorul poate taxa fiecare sesiune.
+
+Lucrarea nu se schimbă: **Reîncearcă** funcționează în timpul unui diagnostic, iar timpul și tokenurile lui nu se adună la limitele lucrării. După **Reîncearcă**, un rezultat mai vechi arată că aparține unui eșec anterior.
 
 > Explicația este o sugestie a unui model și poate fi greșită. Verifică-o înainte să acționezi; ADORE nu execută niciodată un pas propus.
 
 Răspunde modelul proiectului, dacă nu este ales altul în [Setări](/help/settings#groups): activează **Diagnosticarea eșecurilor** din **Recuperare după erori** ca să vezi modelul, efortul de raționament și limita de timp.
+
+Într-un proiect rulat doar de bucla din linia de comandă nu pornește nimic singur. Acolo, un administrator pornește diagnosticul pe serverul ADORE cu `adore --profile NAME diagnose RUN_ID`, care funcționează și când setarea este dezactivată. Pagina aceasta arată rezultatul.
 
 ## Renunță și pornește din nou {#restart}
 

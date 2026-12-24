@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-ad87976f"
+
+title = "Record a diagnosis that ended without a result"
+
+status = "active"
+
+requirement = """If a diagnosis process ends without saving a result, then the project's worker shall save its record as unavailable with the reason `timeout` when the worker ended it at its time limit, `cancelled` when a worker stopped, and `runtime-error` otherwise."""
+
+verification = "Offline: a process that exits without a record, one that passes the time limit and a running record without a process each end as unavailable with their reason."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/web/diagnosis_queue.py", "04_Software/adore/web/supervisor.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis_start.py::test_a_process_that_ends_without_a_result_is_not_shown_as_running", "04_Software/tests/test_diagnosis_start.py::test_a_diagnosis_past_its_time_limit_is_ended", "04_Software/tests/test_diagnosis_start.py::test_a_refused_start_is_recorded", "04_Software/tests/test_diagnosis_start.py::test_a_worker_that_stops_records_a_diagnosis_that_could_not", "04_Software/tests/test_diagnosis_start.py::test_a_job_that_cannot_be_read_now_is_read_again"]
+
+spec = ""
+
+priority = "normal"
+rationale = "The page must not show a diagnosis as running for ever."
+
+created = 2026-12-24
+updated = 2026-12-24

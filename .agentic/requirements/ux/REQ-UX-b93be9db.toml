@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-b93be9db"
+
+title = "Explain the diagnosis in the help"
+
+status = "active"
+
+requirement = """The help shall state what a diagnosis sends to the model provider, what its result is worth, and that projects run only by the command-line loop start it by hand."""
+
+verification = "Web unit test: the help section names all three in the four languages."
+
+affected_paths = ["04_Software/web/src/help/content/en/jobs.md", "04_Software/web/src/help/content/fr/jobs.md", "04_Software/web/src/help/content/de/jobs.md", "04_Software/web/src/help/content/ro/jobs.md", "04_Software/web/src/settingHelp.ts"]
+
+linked_tests = ["04_Software/web/tests/diagnosis.test.mjs", "04_Software/web/tests/help.test.mjs", "04_Software/web/tests/settingHelp.test.mjs"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

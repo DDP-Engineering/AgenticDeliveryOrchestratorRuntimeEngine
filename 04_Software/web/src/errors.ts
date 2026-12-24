@@ -27,6 +27,10 @@ export const errorMessages: Record<Locale, Record<string, string>> = {
   en: {
     instruction_storage_unavailable: "Instructions could not be read or saved. Check storage access and try again.",
     job_not_working: "Instructions can be queued only while the job is working.",
+    diagnosis_disabled: "Failure diagnosis is off for this project. An administrator can turn it on in the project settings.",
+    diagnosis_no_failure: "This job is not stopped at a recorded failure, so there is nothing to diagnose.",
+    diagnosis_active: "A diagnosis of this failure is already waiting or running.",
+    diagnosis_corrupt: "The saved diagnosis is damaged and is not shown. Retry of the job still works.",
     project_capacity_unavailable: "Project capacity cannot be read safely. Inspect the named project data before starting work.",
     capacity_below_occupancy: "The limit is below this project’s occupied slots. New starts already respect the lower limit; existing jobs continue.",
     recipe_invalid: "Choose a valid Dockerfile or a complete source ZIP without credentials (up to 18 MiB).",
@@ -191,6 +195,10 @@ export const errorMessages: Record<Locale, Record<string, string>> = {
   fr: {
     instruction_storage_unavailable: "Les instructions n’ont pas pu être lues ou enregistrées. Vérifiez l’accès au stockage et réessayez.",
     job_not_working: "Les instructions sont acceptées uniquement pendant le travail de la tâche.",
+    diagnosis_disabled: "Le diagnostic des échecs est désactivé pour ce projet. Un administrateur peut l’activer dans les paramètres du projet.",
+    diagnosis_no_failure: "Cette tâche n’est pas arrêtée sur un échec enregistré ; il n’y a rien à diagnostiquer.",
+    diagnosis_active: "Un diagnostic de cet échec est déjà en attente ou en cours.",
+    diagnosis_corrupt: "Le diagnostic enregistré est endommagé et n’est pas affiché. Vous pouvez toujours réessayer la tâche.",
     project_capacity_unavailable: "La capacité du projet est illisible. Vérifiez les données du projet indiquées avant de démarrer.",
     capacity_below_occupancy: "La limite est inférieure aux places occupées du projet. Les nouveaux démarrages respectent déjà la limite réduite ; les tâches continuent.",
     recipe_invalid: "Choisissez un Dockerfile valide ou un ZIP source complet sans identifiants (18 Mio maximum).",
@@ -355,6 +363,10 @@ export const errorMessages: Record<Locale, Record<string, string>> = {
   de: {
     instruction_storage_unavailable: "Anweisungen konnten nicht gelesen oder gespeichert werden. Prüfen Sie den Speicherzugriff.",
     job_not_working: "Anweisungen können nur während der Bearbeitung des Jobs eingereiht werden.",
+    diagnosis_disabled: "Die Fehlerdiagnose ist für dieses Projekt ausgeschaltet. Ein Administrator kann sie in den Projekteinstellungen einschalten.",
+    diagnosis_no_failure: "Dieser Auftrag steht nicht bei einem gespeicherten Fehler; es gibt nichts zu diagnostizieren.",
+    diagnosis_active: "Eine Diagnose dieses Fehlers wartet oder läuft bereits.",
+    diagnosis_corrupt: "Die gespeicherte Diagnose ist beschädigt und wird nicht angezeigt. Der Auftrag lässt sich weiterhin wiederholen.",
     project_capacity_unavailable: "Die Projektkapazität kann nicht sicher gelesen werden. Prüfen Sie die genannten Projektdaten.",
     capacity_below_occupancy: "Das Limit liegt unter den belegten Projektplätzen. Neue Starts beachten das kleinere Limit bereits; laufende Aufträge bleiben aktiv.",
     recipe_invalid: "Wählen Sie eine gültige Dockerfile oder ein vollständiges Quell-ZIP ohne Zugangsdaten (bis 18 MiB).",
@@ -519,6 +531,10 @@ export const errorMessages: Record<Locale, Record<string, string>> = {
   ro: {
     instruction_storage_unavailable: "Instrucțiunile nu au putut fi citite sau salvate. Verifică accesul la stocare și încearcă din nou.",
     job_not_working: "Instrucțiunile pot fi puse în așteptare doar cât timp lucrarea rulează.",
+    diagnosis_disabled: "Diagnosticarea eșecurilor este dezactivată pentru acest proiect. Un administrator o poate activa în setările proiectului.",
+    diagnosis_no_failure: "Lucrarea nu este oprită la un eșec înregistrat, deci nu există nimic de diagnosticat.",
+    diagnosis_active: "Un diagnostic al acestui eșec așteaptă deja sau rulează.",
+    diagnosis_corrupt: "Diagnosticul salvat este deteriorat și nu este afișat. Lucrarea poate fi reîncercată în continuare.",
     project_capacity_unavailable: "Capacitatea proiectului nu poate fi citită sigur. Verifică datele proiectului indicate înainte de pornire.",
     capacity_below_occupancy: "Limita este sub locurile ocupate ale proiectului. Pornirile noi respectă deja limita redusă; lucrările existente continuă.",
     recipe_invalid: "Alege un Dockerfile valid sau un ZIP sursă complet, fără credențiale (maximum 18 MiB).",

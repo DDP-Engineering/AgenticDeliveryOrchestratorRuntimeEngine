@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-e0c67690"
+
+title = "Start no diagnosis while the switch is off"
+
+status = "active"
+
+requirement = """While `diagnosis.enabled` is false, the project's worker shall start no diagnosis process."""
+
+verification = "Offline: with the switch off a failed job and a saved request start no process, and the conductor adds nothing to the failure event."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/web/diagnosis_queue.py", "04_Software/adore/web/supervisor.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis_start.py::test_nothing_starts_while_the_switch_is_off", "04_Software/tests/test_diagnosis_start.py::test_only_failures_recorded_while_the_switch_is_on_start_one"]
+
+spec = ""
+
+priority = "normal"
+rationale = "The switch is the permission to send job evidence to the model."
+
+created = 2026-12-24
+updated = 2026-12-24

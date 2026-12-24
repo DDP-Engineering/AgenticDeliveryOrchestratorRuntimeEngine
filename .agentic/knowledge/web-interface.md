@@ -1266,6 +1266,14 @@ Accepted archived pages and EOF retain their exact pagination across hidden view
 Only live cursors or an initial history read not yet accepted resume automatically;
 failed/interrupted initial history remains retryable.
 
+## Failure diagnosis on the job page
+
+`GET`/`POST /api/v1/jobs/{project_id}/{run_id}/diagnosis` (`diagnosis_view`, `start_job_diagnosis` in
+app.py) return the checked record and `can_start`; POST needs the grant and CSRF of Retry, saves only a
+request for the project's worker and is audited with resource type `job`. JobDiagnosis.tsx renders the
+model's text as plain text. Record and rules: failure-diagnosis.md. Focused proof:
+test_web_diagnosis.py, web/tests/diagnosis.test.mjs, e2e/jobDiagnosis.spec.ts.
+
 ## Job instructions inside Agent sessions
 
 REQ-FUNC-6bfce004 / REQ-SEC-a076c292 / REQ-DATA-1d84dc79 / REQ-FUNC-d25eb15e:

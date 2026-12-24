@@ -34,6 +34,8 @@ consumed execution/publication. Restart does not replay uncertain operations.
 | discovery/restart/identity | Supervisor.tick | test_web_supervisor.py |
 | admission/pool/cadence | ProjectWorker.tick | test_web_supervisor.py, test_run_concurrency.py |
 | containment/parent death | ProcessTree, assert_ancestry | test_web_supervisor.py |
+| failure diagnoses | ProjectWorker._diagnose_next, diagnosis_queue.py | test_diagnosis_start.py |
+| time to clean up at stop | STOP_TIME, follow_owner, stop_trees | test_web_supervisor.py |
 | command trust/results | CommandWorker.run_pending | test_web_commands.py, test_web_ownership.py |
 
 ## Key behaviors
@@ -43,6 +45,9 @@ Use one run inventory per dispatch tick for both occupied slots and corrupt stat
 - REQ-FUNC-43e2f999: independent project/run processes and canonical pool.
 - REQ-REL-c240007b: duplicate-home refusal and ancestry fencing.
 - REQ-REL-af360022: bounded tree stop with retained uncertain evidence.
+- REQ-FUNC-61fd5d3c / REQ-FUNC-3c2d34c1: one diagnosis child per project outside the job slots.
+- REQ-REL-15f9deca: a diagnosis (8 s) and its project worker (11 s) may clean up before the kill;
+  every other child is still killed at once. The launcher ends the service after 15 s.
 - REQ-FUNC-e93e4944: stable project discovery/rename/archive/delete and paused Start.
 
 ## Files

@@ -44,7 +44,8 @@ a symbolic link in its place is refused.
   [Failure diagnosis](Component_Failure_Diagnosis.md). It builds no engine and
   takes no lock. It exits 0 only when a completed diagnosis was printed and the
   job still exists. Line breaks in the model's text are indented, so that they
-  cannot imitate another output row.
+  cannot imitate another output row. When a project's worker started it,
+  `follow_owner` cancels the session as soon as that worker stops.
   Handoff queues an exact durable request when that lock is held, then the
   conductor stops at a safe boundary and preserves human-owned work. With an
   idle lock, the CLI completes the transfer directly.

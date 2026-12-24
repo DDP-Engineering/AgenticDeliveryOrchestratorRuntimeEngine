@@ -370,7 +370,8 @@ class PiExecutor(Executor):
                 except OSError as exc:
                     return GateRun(exit_code=result.exit_code or 1, output=output,
                                    stderr=(evidence + f"\narchive write failed: {exc}").strip(),
-                                   timed_out=result.timed_out, model=model)
+                                   timed_out=result.timed_out, model=model,
+                                   failure=result.failure)
             if native is not None:
                 questions = execute.read_output(questions_path, optional=True)
             elif package_secrets is not None:
@@ -397,6 +398,7 @@ class PiExecutor(Executor):
                 artifact_dirs=artifacts,
                 diagnostics=result.diagnostics,
                 model=model,
+                failure=result.failure,
             )
 
     def _place_file(self, execute: ExecTarget, io_dir: Path, source: str, target: str,

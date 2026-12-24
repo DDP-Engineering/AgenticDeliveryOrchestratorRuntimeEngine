@@ -23,7 +23,7 @@ FIELDS = {
 }
 PHASES = {"prepare", "apply", "discard"}
 RESULTS = {"prepared", "applied", "discarded", "rejected", "uncertain"}
-TYPES = {"account", "access", "config", "project", "operation", "policy"}
+TYPES = {"account", "access", "config", "project", "operation", "policy", "job"}
 _SAFE_FIELDS = {
     "exists",
     "disabled",

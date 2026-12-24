@@ -278,8 +278,10 @@ Never remove a live lock file. See [CLI reference](CLI_Reference.md) for exact f
 
 When the reason of a failed job is not clear,
 [`adore diagnose <run-id>`](CLI_Reference.md#diagnose-a-failed-run) asks the project's
-model for a likely cause and next steps. It changes nothing in the job; the result is
-a suggestion to check, not evidence.
+model for a likely cause and next steps. With
+[Failure diagnosis](Configuration_Reference.md#failure-diagnosis) on, the web worker does
+this once after each new failure and the job page shows the answer. It changes nothing in
+the job; the result is a suggestion to check, not evidence.
 
 ## Worker supervision and service maintenance
 

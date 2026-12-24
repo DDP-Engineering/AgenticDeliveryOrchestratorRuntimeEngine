@@ -1,7 +1,8 @@
 """Ask a model why a failed job failed and save its checked answer with the job.
 
 A diagnosis only reads the job. It takes no lock, so the job can be retried or deleted
-at any moment, and it writes one file of its own: `diagnosis.json`.
+at any moment, and it writes one file of its own: `diagnosis.json`. That file is also
+the only state between the job page, the project's worker and the command.
 """
 
 from __future__ import annotations
@@ -73,6 +74,17 @@ RECORDING_BYTES = PERSIST_TOTAL_BYTES + 4096
 
 _FAILURE_EVENTS = frozenset({"stage-failed", "immediate-failure", "failed",
                              "notification-blocked"})
+#: These codes already say everything about a failure. The last one says that ticket and
+#: merge request are both gone, so nobody could be told about the failure.
+_CLEAR_CODES = frozenset({"MR_CLOSED", "MR_DELETED", "TICKET_CLOSED", "TICKET_DELETED",
+                          "NOTIFICATION_UNDELIVERABLE"})
+#: Failure classes (`GateRun.failure`) after which the same provider cannot answer. No class
+#: tells a short rate limit from a used-up plan, so both count.
+_REFUSED = frozenset({"sign-in", "subscription", "credential", "rate-limit"})
+#: Waiting messages that are not about the failure itself.
+_OTHER_MESSAGES = frozenset({"status", "instruction"})
+#: Statuses of a record that has no result yet.
+OPEN_STATUSES = frozenset({"requested", "running"})
 _JOURNAL_EVENTS = 40
 _EVENT_BYTES = 4096
 _SETUP_SECONDS = 60
@@ -88,6 +100,17 @@ _USAGE = ("input", "output", "cache_read", "cache_write", "turns")
 
 class DiagnosisError(RuntimeError):
     """The job cannot be diagnosed now; no model was asked and nothing was saved."""
+
+
+class DiagnosisRefused(DiagnosisError):
+    """
+    A user's request that cannot start.
+    code: `diagnosis_disabled`, `diagnosis_no_failure` or `diagnosis_active`.
+    """
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -130,6 +153,114 @@ def recorded_failure(store: StateStore, run_id: str) -> Failure | None:
     Raises StateError: Unsafe run ID or unreadable job state.
     """
     return _snapshot(store, run_id)[2]
+
+
+def automatic_diagnosis(config: Config, code: str, failure_class: str = "") -> bool:
+    """
+    Whether ADORE diagnoses a failure by itself; asked when the failure is recorded.
+    code: Stable error code of the failure.
+    failure_class: Provider failure of the last session (`GateRun.failure`).
+    Returns: False while the switch is off, for a code that says everything and for a
+                refused sign-in, key or usage, because the same provider cannot answer.
+    """
+    return (config.diagnosis.enabled and code not in _CLEAR_CODES
+            and failure_class not in _REFUSED)
+
+
+def awaits_diagnosis(store: StateStore, run_id: str) -> Failure | None:
+    """
+    The failure that ADORE has yet to diagnose by itself.
+    store: State of the project.
+    run_id: Run identifier.
+    Returns: None when the failure's journal event has no `diagnosis` mark, when a message
+                about it waits for delivery or was given up, or when it has a record already.
+    Raises FileNotFoundError: The job does not exist.
+    Raises StateError: Unreadable job state or diagnosis record.
+    """
+    run, events, failure = _snapshot(store, run_id)
+    if failure is None or any(
+            entry.get("kind") not in _OTHER_MESSAGES for entry in run.notification_outbox):
+        return None
+    marked = False
+    for event in events:
+        if event.get("ts") == failure.at and event.get("code") == failure.code:
+            marked = event.get("diagnosis") is True
+        elif event.get("event") == "notification-undeliverable":
+            marked = False
+    record = read_diagnosis(store, run_id)
+    if not marked or record is not None and is_current(record, failure):
+        return None
+    return failure
+
+
+def request_diagnosis(config: Config, store: StateStore, run_id: str) -> dict[str, Any]:
+    """
+    Ask the project's worker for one more diagnosis of the job's current failure.
+    config: Validated project configuration.
+    store: State of the project; only the diagnosis record is written.
+    run_id: Untrusted run identifier.
+    Returns: The saved record, which replaces an earlier result.
+    Raises DiagnosisRefused: The switch is off, the job has no recorded failure, or its
+                diagnosis already waits or runs.
+    Raises FileNotFoundError: The job does not exist.
+    Raises StateError: Unsafe run ID, unreadable state or unavailable storage.
+    """
+    failure = recorded_failure(store, run_id)
+    if not config.diagnosis.enabled:
+        raise DiagnosisRefused("diagnosis_disabled")
+    if failure is None:
+        raise DiagnosisRefused("diagnosis_no_failure")
+    record = read_diagnosis(store, run_id)
+    if record is not None and record["status"] in OPEN_STATUSES and is_current(record, failure):
+        raise DiagnosisRefused("diagnosis_active")
+    record = _open_record(config, failure, "requested")
+    if not store.save_diagnosis(run_id, record):
+        raise FileNotFoundError(run_id)
+    return record
+
+
+def begin_diagnosis(config: Config, store: StateStore, run_id: str) -> dict[str, Any] | None:
+    """
+    Save that the job's diagnosis runs, before its process starts.
+    This record is the one automatic attempt: a worker that starts again finds it.
+    Returns: The record, for `close_diagnosis`; None when the job is gone or no longer
+                stopped at a recorded failure.
+    Raises StateError: Unreadable state or unavailable storage.
+    """
+    try:
+        failure = recorded_failure(store, run_id)
+    except FileNotFoundError:
+        return None
+    if failure is None:
+        return None
+    record = _open_record(config, failure, "running")
+    return record if store.save_diagnosis(run_id, record) else None
+
+
+def close_diagnosis(store: StateStore, run_id: str, record: dict[str, Any], reason: str) -> bool:
+    """
+    Save why a waiting or running diagnosis has no result.
+    record: The open record. Its result or a newer request may have replaced it; that stays.
+    reason: One of `REASONS`.
+    Returns: Whether the diagnosis was still open.
+    Raises StateError: Unreadable record or unavailable storage.
+    """
+    if read_diagnosis(store, run_id) != record:
+        return False
+    return store.save_diagnosis(run_id, {**record, "status": "unavailable", "reason": reason,
+                                         "created_at": utc_now_iso()})
+
+
+def _open_record(config: Config, failure: Failure, status: str) -> dict[str, Any]:
+    """A record without a result."""
+    return {"schema": RECORD_SCHEMA, "failure": asdict(failure), "created_at": utc_now_iso(),
+            "model": diagnosis_model(config)[0], "status": status, "reason": "",
+            "usage": None, "answer": None}
+
+
+def time_limit(config: Config) -> float:
+    """Seconds after which a diagnosis process counts as stuck: its own limits and a reserve."""
+    return config.diagnosis.timeout_seconds + _SETUP_SECONDS + 3 * _GIT_SECONDS + 60
 
 
 def _snapshot(store: StateStore, run_id: str) -> tuple[RunState, list[dict], Failure | None]:
@@ -175,7 +306,7 @@ def read_diagnosis(store: StateStore, run_id: str) -> dict[str, Any] | None:
     if record is not None:
         try:
             _check_record(record)
-        except ValueError as exc:
+        except (TypeError, ValueError) as exc:
             raise StateError("invalid diagnosis record; inspect or delete "
                              f"{store.diagnosis_path(run_id)}") from exc
     return record
@@ -195,7 +326,7 @@ def diagnose(
 ) -> DiagnosisResult:
     """
     Explain a failed job with one model question and save the result.
-    `[diagnosis] enabled` is not read here: it is for the automatic start.
+    `[diagnosis] enabled` is not read here: it is for the worker and the job page.
     config: Validated project configuration.
     store: State of the project; no lock is taken and only the diagnosis is written.
     run_id: Untrusted run identifier.
@@ -322,7 +453,7 @@ def _check_text(value: object, limit: int, name: str) -> None:
 
 
 def _check_record(record: dict[str, Any]) -> None:
-    """Require the closed record schema; a violation raises ValueError."""
+    """Require the closed record schema; a violation raises ValueError or TypeError."""
     if (set(record) != {"schema", "failure", "created_at", "model", "status", "reason",
                         "usage", "answer"}
             or type(record["schema"]) is not int or record["schema"] != RECORD_SCHEMA):
@@ -342,6 +473,9 @@ def _check_record(record: dict[str, Any]) -> None:
         if not isinstance(record["answer"], dict):
             raise ValueError("answer")
         check_answer(record["answer"])
+    elif record["status"] in OPEN_STATUSES:
+        if (record["reason"], usage, record["answer"]) != ("", None, None):
+            raise ValueError("open record")
     elif (record["status"] != "unavailable" or record["reason"] not in REASONS
             or record["answer"] is not None):
         raise ValueError("status")

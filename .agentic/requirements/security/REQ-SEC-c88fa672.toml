@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-c88fa672"
+
+title = "Show diagnosis text as plain text"
+
+status = "active"
+
+requirement = """The job page shall display every text of a diagnosis as plain text without active markup or links."""
+
+verification = "Browser: markup, a script and a link inside cause, evidence and next steps appear literally and create no element."
+
+affected_paths = ["04_Software/web/src/JobDiagnosis.tsx"]
+
+linked_tests = ["04_Software/web/e2e/jobDiagnosis.spec.ts", "04_Software/web/tests/diagnosis.test.mjs", "04_Software/tests/test_web_diagnosis.py::test_a_result_is_returned_as_checked_text"]
+
+spec = ""
+
+priority = "normal"
+rationale = "The text comes from a model that read untrusted input."
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -201,6 +201,11 @@ A stale working owner becomes an explicit failure only after exclusive ownership
 is proven. Interrupted publication becomes STALE_PUBLISHING and never causes
 automatic duplicate publication or failed-checkpoint pushing.
 
+A failure that deserves a [model diagnosis](Component_Failure_Diagnosis.md#automatic-start-and-requests)
+gets `"diagnosis": true` in its journal event (`stage-failed`, `immediate-failure` or
+`notification-blocked`), only while `[diagnosis] enabled` is on. The conductor starts nothing
+itself. With the switch off the event is the same as before.
+
 Mandatory notifications are durable before forge transport. Undelivered comments
 block further code work and are replayed within bounded recovery. Terminal status
 notification failure does not replace the saved terminal lifecycle/outcome.

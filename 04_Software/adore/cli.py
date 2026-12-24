@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import re
 import sys
+from threading import Event
 import tomllib
 
 from adore import __version__, metrics
@@ -1429,9 +1430,12 @@ def _cmd_diagnose(args: argparse.Namespace) -> int:
     Handle `adore diagnose`: explain a failed run and save the answer with it.
     Reads the run without its lock and never builds the engine, so the run
                 can be retried meanwhile. Works while [diagnosis] enabled is false.
+                A worker that started it ends it as `cancelled` when it stops.
     args: Parsed arguments (run_id).
     Returns: 0 only when a completed diagnosis was printed.
     """
+    from adore.web.processes import follow_owner
+
     config = _load(args)
     if config is None:
         return EXIT_ERROR
@@ -1441,9 +1445,11 @@ def _cmd_diagnose(args: argparse.Namespace) -> int:
               "run `adore config validate`")
         return EXIT_ERROR
     store = _store(config)
+    stop = Event()
+    follow_owner(stop)
     try:
         result = diagnose(config, store, args.run_id, run_command,
-                          _env_file_for_config(args.config))
+                          _env_file_for_config(args.config), cancelled=stop.is_set)
         path = store.diagnosis_path(args.run_id)
     except (DiagnosisError, StateError, PromptError, OSError) as exc:
         _print_text(f"error: {exc}")

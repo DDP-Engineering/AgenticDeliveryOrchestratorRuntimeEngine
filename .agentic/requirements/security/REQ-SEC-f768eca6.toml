@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-f768eca6"
+
+title = "Limit a diagnosis to users of its project"
+
+status = "active"
+
+requirement = """If a user without access to a project asks to read or to start a diagnosis of its job, then the API shall answer HTTP 404 without any content of the diagnosis."""
+
+verification = "Offline: a developer without the grant receives 404 for both requests, the answer holds no model text and nothing is saved; a request without the CSRF token is refused."
+
+affected_paths = ["04_Software/adore/web/app.py"]
+
+linked_tests = ["04_Software/tests/test_web_diagnosis.py::test_a_user_without_the_project_can_neither_read_nor_start", "04_Software/tests/test_web_diagnosis.py::test_a_request_needs_a_session_and_its_token"]
+
+spec = ""
+
+priority = "normal"
+rationale = "Diagnosis text can quote source code and ticket content."
+
+created = 2026-12-24
+updated = 2026-12-24

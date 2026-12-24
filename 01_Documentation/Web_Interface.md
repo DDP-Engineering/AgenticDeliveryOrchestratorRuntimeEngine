@@ -165,6 +165,14 @@ MR/PR link and review rounds. A missing recorded field is shown as unavailable.
 Read the question opens a pending clarification; approval/review links remain
 available near the status when human action is needed.
 
+**Failure diagnosis** stands under the result when a model was asked why the job failed. It is
+marked **Suggested by the model** and shows the likely cause, category, confidence, evidence and
+suggested next steps with the model and time, or says that the diagnosis waits, runs or is not
+available and why. After a Retry, an older result says that it belongs to an earlier failure.
+The text comes from a model and can be wrong. It is plain text: links in it are not active and
+no step is performed. **Diagnose again** starts one more run while the setting is on; everyone
+who may use Retry on the project can use it. Retry and Delete work while a diagnosis runs.
+
 Diagnostic starts collapsed and contains internal IDs, current-stage failures,
 preparation/direct evidence and the latest normalized executor output. It does
 not repeat the Activity table. Normalized operational output and a full session
@@ -191,10 +199,9 @@ Settings separates Repository, Tickets, Implementation, Agent and model, and
 Statistics concerns. Categories begin collapsed. Administrators edit supported
 settings; developers retain authorized non-secret read-only information.
 
-**Failure diagnosis**, with the recovery settings, shows the model, reasoning effort and
-time limit of a diagnosis. This version starts one only with
-[`adore diagnose <run-id>`](CLI_Reference.md#diagnose-a-failed-run) and does not show the
-result in the browser.
+**Failure diagnosis**, with the recovery settings, starts a diagnosis after each new failure and
+shows its model, reasoning effort and time limit. It is off by default and sends job evidence to
+the model provider; see [Failure diagnosis](Configuration_Reference.md#failure-diagnosis).
 
 Review/apply binds the proposed values to the current configuration revision.
 Important changes require monitoring paused, no conflicting work and confirmed

@@ -195,6 +195,15 @@ Previously deleted jobs with unproven occupied refs use bounded fresh branch gen
 
 Non-budget source binding uses type-sensitive canonical JSON; false/0 and true/1 never authorize another attempt after a configuration type change.
 
+## Failures a model may explain
+
+`_diagnosis_mark` adds `"diagnosis": true` to the journal event of a failure (`stage-failed`,
+`immediate-failure`, `notification-blocked`) when `automatic_diagnosis` agrees. `GateRun.failure`
+carries the provider's failure class from the launch. A failure comment that cannot be posted keeps
+the decision of the failure it reported, but a failure is never diagnosed once ticket and merge
+request are both gone. Cancelled jobs and failures before the claim get no mark.
+Rules and reader: `failure-diagnosis.md` (REQ-FUNC-583544f1).
+
 ## Host diagnostic snapshots
 
 Each executor-artifacts journal event may bind the host-normalized GateRun diagnostics to a unique schema-1 file under the run-owned executor-diagnostics directory outside executor IO. The reference includes the cumulative launch number and exact SHA-256; the snapshot binds run, attempt, context, exit/timeout and bounded canonical streams. Missing capture stays unavailable; unsafe locations/content fail closed. No run-state schema or execution/recovery/publication authority changes. The public Retry diagnostic test proves this seam through the injected executor/backend.

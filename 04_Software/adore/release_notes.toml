@@ -14,7 +14,7 @@ version = "Unreleased"
 [[release.entry]]
 category = "new"
 topic = { en = "Failure diagnosis", fr = "Diagnostic des échecs", de = "Fehlerdiagnose", ro = "Diagnosticarea eșecurilor" }
-text = { en = "On the server, adore diagnose asks your model why a job failed and suggests next steps.", fr = "Sur le serveur, adore diagnose demande au modèle pourquoi une tâche a échoué et quoi faire.", de = "Auf dem Server fragt adore diagnose Ihr Modell, warum ein Auftrag fehlschlug und was hilft.", ro = "Pe server, adore diagnose întreabă modelul de ce a eșuat o lucrare și propune pașii următori." }
+text = { en = "A model can explain on the job page why a job failed. Turn it on in the project’s settings.", fr = "Un modèle peut expliquer sur la page d’une tâche son échec. Activez-le dans les paramètres.", de = "Ein Modell kann auf der Auftragsseite Fehler erklären. In den Einstellungen einschalten.", ro = "Un model poate explica pe pagina lucrării de ce a eșuat. Se activează din setările proiectului." }
 
 [[release]]
 version = "0.23.0"

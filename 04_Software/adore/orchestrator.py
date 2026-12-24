@@ -47,6 +47,7 @@ from adore.config import (
     requested_workflow,
     validate_budgets,
 )
+from adore.diagnosis import automatic_diagnosis
 from adore.execution import (
     ContainerBackend,
     ExecutionBackend,
@@ -1657,7 +1658,7 @@ class Orchestrator:
                     if not result.ok or result.timed_out:
                         code = "EXECUTOR_TIMEOUT" if result.timed_out else "EXECUTOR_EXIT"
                         evidence = result.stderr or result.output or f"exit {result.exit_code}"
-                        if not self._stage_failure(run, code, evidence):
+                        if not self._stage_failure(run, code, evidence, failure=result.failure):
                             return
                         failure_context = _sanitize(evidence)
                         continue
@@ -1882,7 +1883,7 @@ class Orchestrator:
             if not result.ok:
                 code = "EXECUTOR_TIMEOUT" if result.timed_out else "EXECUTOR_EXIT"
                 evidence = result.stderr or result.output or f"exit {result.exit_code}"
-                if not self._stage_failure(run, code, evidence):
+                if not self._stage_failure(run, code, evidence, failure=result.failure):
                     return
                 failure_context = _sanitize(evidence)
                 continue
@@ -2050,7 +2051,8 @@ class Orchestrator:
                 token = self.chatgpt_token(timeout + chatgpt.TOKEN_MARGIN_SECONDS)
             except chatgpt.ChatGptError as exc:
                 self.log(f"{run.run_id}: ChatGPT token unavailable ({exc.code})")
-                return GateRun(exit_code=1, stderr=f"ChatGPT sign-in: {exc.sentence()}")
+                return GateRun(exit_code=1, stderr=f"ChatGPT sign-in: {exc.sentence()}",
+                               failure="sign-in")
             execute = self.backend.bind(
                 run.container, {**self._container_env(run), chatgpt.TOKEN_VARIABLE: token},
                 run.execution.get("resource") or None, secrets=(token,))
@@ -2790,9 +2792,11 @@ class Orchestrator:
         evidence: Any,
         *,
         stage: str | None = None,
+        failure: str = "",
     ) -> bool:
         """
         Atomically count one failed attempt and publish its incident.
+        failure: Provider failure class of the attempt (`GateRun.failure`).
         Returns: True only when a fresh remediation attempt remains permitted.
         """
         failed_stage = stage or run.stage
@@ -2809,7 +2813,8 @@ class Orchestrator:
         }
         run.failure_history.append(event)
         self.store.save(run)
-        self.store.journal(run.run_id, "stage-failed", **event)
+        self.store.journal(run.run_id, "stage-failed", **event,
+                           **self._diagnosis_mark(code, failure))
         retry = attempt < limit
         intended = (
             "A fresh executor remediation attempt will be launched."
@@ -2842,6 +2847,7 @@ class Orchestrator:
             "immediate-failure",
             code=code,
             evidence=_sanitize(evidence),
+            **self._diagnosis_mark(code),
         )
         self._terminal_failure(run, code, _sanitize(evidence))
 
@@ -2891,10 +2897,22 @@ class Orchestrator:
             f"possible: {_sanitize(evidence, 500)}"
         )
 
+    def _diagnosis_mark(self, code: str, failure: str = "") -> dict[str, bool]:
+        """Journal field that lets the project's worker diagnose this failure by itself."""
+        return {"diagnosis": True} if automatic_diagnosis(self.config, code, failure) else {}
+
     def _notification_transport_failure(
-        self, run: RunState, code: str, evidence: Any
+        self, run: RunState, code: str, evidence: Any, *, about_failure: bool = False
     ) -> None:
-        """Stop code work when a required forge signaling operation fails."""
+        """
+        Stop code work when a required forge signaling operation fails.
+        about_failure: The message reported a failure, which then decides about a diagnosis.
+        """
+        mark = self._diagnosis_mark(code)
+        if mark and about_failure:
+            reported = next((event for event in reversed(self.store.read_journal(run.run_id))
+                             if event.get("event") in ("stage-failed", "immediate-failure")), {})
+            mark = mark if reported.get("diagnosis") is True else {}
         if run.lifecycle not in {"handed-off", "handoff-pending"}:
             run.lifecycle = "failed"
             run.outcome = f"{code}: {_sanitize(evidence)}"
@@ -2904,6 +2922,7 @@ class Orchestrator:
             "notification-blocked",
             code=code,
             evidence=_sanitize(evidence),
+            **mark,
         )
         with contextlib.suppress(IsolationError):
             self.backend.stop(run.container, expected=run.execution.get("resource") or None)
@@ -3003,6 +3022,7 @@ class Orchestrator:
             "next_attempt_at": utc_now_iso(),
             "last_error": "",
         }
+        about_failure = kind in ("incident", "terminal-failure")
         run.notification_outbox.append(record)
         self.store.save(run)
         try:
@@ -3015,14 +3035,15 @@ class Orchestrator:
                 ]
                 self.store.save(run)
                 self._notification_transport_failure(
-                    run, "NOTIFICATION_UNDELIVERABLE", exc
+                    run, "NOTIFICATION_UNDELIVERABLE", exc, about_failure=about_failure
                 )
                 return None
             record["attempts"] = 1
             record["last_error"] = _sanitize(exc)
             record["next_attempt_at"] = self._next_retry_time(1)
             self.store.save(run)
-            self._notification_transport_failure(run, "NOTIFICATION_DELIVERY", exc)
+            self._notification_transport_failure(
+                run, "NOTIFICATION_DELIVERY", exc, about_failure=about_failure)
             return None
         if kind == "question":
             run.question_comment_id = comment_id

@@ -69,12 +69,19 @@ records. Closing a scope whose exit is confirmed ignores the closed control pipe
 request that raced the exit is not reported as unconfirmed shutdown. Windows Job verification
 is bounded at five seconds per scope.
 
+By default a stopped child is killed at once. `ADORE_STOP_SECONDS` (`STOP_TIME`) in the environment
+of a `ProcessTree` gives it that long to end by itself. The wrapper then keeps a pipe to the child's
+input and closes it at every stop: Stop byte, lost owner, lost ancestor or signal. The child calls
+`follow_owner(event)`, which sets the event when the pipe closes. `stop_trees` waits for the longest
+stop time of its children. The variable reaches only the direct child, which removes it.
+
 ## 9. Validation And Tests
 
 `tests/test_web_supervisor.py` uses actual process trees and offline conductors,
 plus injected Linux launch/kill boundaries. It covers nonzero exits, grandchildren,
 parent crash, unavailable/reused/corrupt ancestors and capacity concurrency.
-Portable launcher changes are inspected and smoke-checked without script tests.
+A child with a stop time cleans up, also after the loss of its owner, and one that ignores it is
+killed. Portable launcher changes are inspected and smoke-checked without script tests.
 
 ## 10. Limitations
 

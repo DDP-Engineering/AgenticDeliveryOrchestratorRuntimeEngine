@@ -64,6 +64,7 @@ See [Configuration](Configuration_Reference.md) and [Operations](Operations_Guid
 | **Send now** / **Queue message** | Send an instruction to the current session now or after current work. |
 | **Maximize** / **Restore** | Expand the conversation and return; Escape also restores. |
 | Job **Job details** | Review saved outcome, branch, review information and diagnostics. |
+| **Diagnose again** | Ask the model once more why the job failed, while Failure diagnosis is on. |
 | `adore --profile <profile> status` | Configuration health, state location and pause status. |
 | `adore --profile <profile> runs` | Job identities, stages and lifecycle states. |
 | `adore --profile <profile> logs <run-id>` | Recorded events for one job. |

@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-c1f70373"
+
+title = "Name a diagnosis of an earlier failure"
+
+status = "active"
+
+requirement = """When a job's current recorded failure is not the diagnosed one, the job page shall say that the diagnosis belongs to an earlier failure."""
+
+verification = "Browser: a retried job shows its old result with that notice; the notice is absent for the current failure."
+
+affected_paths = ["04_Software/web/src/JobDiagnosis.tsx", "04_Software/adore/web/app.py"]
+
+linked_tests = ["04_Software/web/e2e/jobDiagnosis.spec.ts", "04_Software/tests/test_web_diagnosis.py::test_a_diagnosis_of_an_earlier_failure_says_so"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

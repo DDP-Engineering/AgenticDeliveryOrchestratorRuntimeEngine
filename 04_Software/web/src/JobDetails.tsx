@@ -20,12 +20,12 @@ type Props = {
   job: Job; locale: Locale; t: (key: MessageKey) => string; admin: boolean; busy: boolean;
   onClose: () => void; onCommand: (action: "retry" | "cancel" | "restart", job: Job, workflow?: Workflow) => void;
   historyHref: (run: string) => string; onOpenHistory: (run: string) => void;
-  request:<T>(path:string)=>Promise<T>; sessions: (active:boolean,target?:{id:string;sequence:number},toolbarHost?:HTMLElement|null,maximized?:boolean)=>ReactNode; consumption: ReactNode; output: ReactNode; directEvidence?: ReactNode;
+  request:<T>(path:string)=>Promise<T>; sessions: (active:boolean,target?:{id:string;sequence:number},toolbarHost?:HTMLElement|null,maximized?:boolean)=>ReactNode; consumption: ReactNode; output: ReactNode; diagnosis: ReactNode; directEvidence?: ReactNode;
   stageLabel: string; stageName: (stage: string) => string; statusLabel: string;
 };
 
 /** Present only saved job evidence; commands keep their existing worker-owned authorization. */
-export function JobDetails({ job, locale, t, admin, busy, onClose, onCommand, historyHref, onOpenHistory, sessions, request, consumption, output, directEvidence, stageLabel, stageName, statusLabel }: Props) {
+export function JobDetails({ job, locale, t, admin, busy, onClose, onCommand, historyHref, onOpenHistory, sessions, request, consumption, output, diagnosis, directEvidence, stageLabel, stageName, statusLabel }: Props) {
   const copy = jobCopy[locale], text = jobDetailsCopy[locale], budget = budgetCopy[locale];
   const canRestart = commandAllowed(job, "restart");
   const [restartAvailability, setRestartAvailability] = useState<boolean | null>(null);
@@ -161,6 +161,7 @@ export function JobDetails({ job, locale, t, admin, busy, onClose, onCommand, hi
     <section id={`${prefix}-details`} role="tabpanel" tabIndex={0} aria-labelledby={`${prefix}-details-tab`} hidden={selected !== "details"} className="job-detail-content">
       {question&&<section className="job-question"><h3>{text.question}</h3><p className="notice">{text.activeQuestion}</p>{readableQuestion?markdown(readableQuestion):<p>{text.missingQuestion}</p>}</section>}
       {job.outcome&&<section className="job-result"><h3>{text.result}</h3><p>{job.outcome==="merged by human"?text.mergedOutcome:job.outcome==="cancelled"?t("cancelled"):job.outcome}</p></section>}
+      {diagnosis}
       <dl className="job-summary">
         <div><dt>{text.branch}</dt><dd>{job.branch?<code>{job.branch}</code>:text.notRecorded}</dd></div>
         {job.published_commit&&<div><dt>{text.publishedCommit}</dt><dd><code>{job.published_commit}</code></dd></div>}

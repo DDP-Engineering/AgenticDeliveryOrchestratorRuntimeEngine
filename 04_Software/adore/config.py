@@ -466,7 +466,7 @@ class RecoveryConfig:
 class DiagnosisConfig:
     """
     [diagnosis] - a model explains why a failed job failed.
-    `enabled` is for the automatic start only; `adore diagnose` always works.
+    `enabled` is for the web worker and the job page; `adore diagnose` always works.
              An empty `model` or `thinking` means the project's own value.
     """
 

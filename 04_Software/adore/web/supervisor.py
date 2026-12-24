@@ -18,19 +18,32 @@ import time
 
 from adore.capacity import admission_limit, occupied_slots
 from adore.config import load_config, validate_config
+from adore.diagnosis import begin_diagnosis, close_diagnosis, time_limit
 from adore.polling import PollCadence
 from adore.profiles import ProfileError, ProfileStore
 from adore.state import StateError, StateStore
 from adore.util import in_quiet_hours, strict_json_loads
 from adore.web.commands import CommandWorker, _run
+from adore.web.diagnosis_queue import STOP_SECONDS, DiagnosisQueue
 from adore.web.ownership import OwnershipError, WorkerOwner
-from adore.web.processes import ProcessTree, assert_ancestry, stop_trees
+from adore.web.processes import (
+    STOP_TIME,
+    ProcessTree,
+    assert_ancestry,
+    follow_owner,
+    stop_trees,
+)
 from adore.web.store import WebStore
 
 LOG = logging.getLogger(__name__)
 _EXECUTION = ("start", "retry", "restart", "cancel")
 _OWNER = "ADORE_PROJECT_COMMAND_OWNER"
 _CHILD_SECONDS = 21600
+#: Key of a project's one diagnosis process, which uses no job slot.
+_DIAGNOSIS = "diagnosis"
+#: Seconds a project's worker has to stop, including its diagnosis. The launcher ends the
+#: whole service after 15.
+_PROJECT_STOP_SECONDS = STOP_SECONDS + 3
 
 
 def child_time_limit(config) -> float:
@@ -48,7 +61,12 @@ def _environment(profiles: ProfileStore) -> dict[str, str]:
               "PYTHONIOENCODING": "utf-8"}
     result.pop("ADORE_WORKER_CONTEXT", None)
     result.pop(_OWNER, None)
+    result.pop(STOP_TIME, None)
     return result
+
+
+def _state_store(profiles: ProfileStore, profile) -> StateStore:
+    return StateStore(profile.store_root or profiles.default_store_root(profile.name))
 
 
 def _argv(role: str, home: Path, *extra: str) -> list[str]:
@@ -91,7 +109,8 @@ class Supervisor:
         self.names: dict[str, str] = {}
         self.retry_at: dict[str, float] = {}
         self.failures: dict[str, int] = {}
-        self.retiring: dict[str, tuple[ProcessTree, float]] = {}
+        #: Child, time of the next kill, and whether it may still end by itself before.
+        self.retiring: dict[str, tuple[ProcessTree, float, bool]] = {}
         self.owner: WorkerOwner | None = None
 
     def tick(self) -> None:
@@ -110,14 +129,14 @@ class Supervisor:
         for identity, child in list(self.children.items()):
             if identity not in wanted or self.names.get(identity) != wanted[identity]:
                 child.request_stop()
-                self.retiring[identity] = (child, now + 2)
+                self.retiring[identity] = (child, now + max(2, child.stop_seconds), True)
                 del self.children[identity]
             elif child.poll() is not None:
                 try:
                     child.kill()
                     child.close()
                 except (OSError, RuntimeError):
-                    self.retiring[identity] = (child, now + 5)
+                    self.retiring[identity] = (child, now + 5, False)
                     LOG.exception("worker cleanup retained for %s", identity)
                 del self.children[identity]
                 count = min(self.failures.get(identity, 0) + 1, 6)
@@ -126,8 +145,8 @@ class Supervisor:
                 self.web.recover_interrupted(
                     project_id=None if identity == "configuration" else identity,
                     role="configuration" if identity == "configuration" else "project")
-        for identity, (child, deadline) in list(self.retiring.items()):
-            if now < deadline:
+        for identity, (child, deadline, ending) in list(self.retiring.items()):
+            if now < deadline and not (ending and child.poll() is not None):
                 continue
             try:
                 child.kill()
@@ -135,7 +154,7 @@ class Supervisor:
                     continue
                 child.close()
             except (OSError, RuntimeError):
-                self.retiring[identity] = (child, now + 5)
+                self.retiring[identity] = (child, now + 5, False)
                 LOG.exception("worker cleanup retained for %s", identity)
                 continue
             del self.retiring[identity]
@@ -145,9 +164,12 @@ class Supervisor:
                 continue
             try:
                 role = "configuration" if identity == "configuration" else "project"
-                extra = () if role == "configuration" else ("--project-id", identity)
+                extra, environment = (), _environment(self.profiles)
+                if role == "project":
+                    extra = ("--project-id", identity)
+                    environment[STOP_TIME] = str(_PROJECT_STOP_SECONDS)
                 self.children[identity] = self.spawn(
-                    _argv(role, self.profiles.home, *extra), _environment(self.profiles))
+                    _argv(role, self.profiles.home, *extra), environment)
                 self.names[identity] = name
             except (OSError, RuntimeError):
                 self.retry_at[identity] = now + 5
@@ -173,7 +195,7 @@ class Supervisor:
         finally:
             try:
                 stop_trees([*self.children.values(),
-                            *(child for child, _ in self.retiring.values())])
+                            *(child for child, *_ in self.retiring.values())])
                 self.web.recover_interrupted()
                 if self.owner is not None:
                     with suppress(OwnershipError):
@@ -196,6 +218,8 @@ class ProjectWorker:
         self.next_poll = 0.0
         self.next_inventory = 0.0
         self.cadence = PollCadence()
+        self.diagnoses = DiagnosisQueue(clock)
+        self.diagnosed: tuple[str, dict] | None = None
         self.config = None
         self.revision = ""
         self.name = ""
@@ -222,7 +246,7 @@ class ProjectWorker:
             self.config, self.revision = config, revision
             self.next_inventory = 0.0
         config = self.config
-        state = StateStore(profile.store_root or self.profiles.default_store_root(profile.name))
+        state = _state_store(self.profiles, profile)
         now = self.clock()
         # Never dispatch from cached state. Commands bypass the idle interval,
         # including cancellation while polling is paused.
@@ -238,13 +262,20 @@ class ProjectWorker:
             if code is None:
                 # A blocked admission/command has a finite independent budget;
                 # it cannot hold polling or progress in another project.
-                if now - self.started[key] > child_time_limit(config):
+                late = now - self.started[key] - (
+                    time_limit(config) if key == _DIAGNOSIS else child_time_limit(config))
+                if late > 0:
                     child.request_stop()
+                if late > (STOP_SECONDS if key == _DIAGNOSIS else 0):
                     child.kill()
                 continue
             child.kill()
             child.close()
             del self.children[key]
+            if key == _DIAGNOSIS:
+                late = now - self.started[key] > time_limit(config)
+                self._close_diagnosis(state, "timeout" if late else "runtime-error",
+                                      child.tail(2000))
             self.next_run[key] = now + config.polling.poll_interval_seconds
             if key == "poll":
                 self.next_poll = now + self.cadence.next_delay(config.polling, failed=code != 0)
@@ -288,6 +319,9 @@ class ProjectWorker:
             elif not state.is_paused() and capacity:
                 self._launch("poll", _argv("poll", self.profiles.home,
                              "--project-id", self.project_id), environment)
+        if _DIAGNOSIS not in self.children:
+            self._diagnose_next(state, [run.run_id for run in runs], active_owners | {
+                key.removeprefix("run:") for key in self.children if key.startswith("run:")})
         self.web.set_worker_activity(self.owner, "busy" if self.children else "idle")
         self.web.touch_worker(self.owner)
         if not self.children:
@@ -298,6 +332,42 @@ class ProjectWorker:
             )
             self.next_inventory = min(self.next_inventory, now + 2.0)
         return True
+
+    def _diagnose_next(self, state: StateStore, run_ids: list[str], owned: set[str]) -> None:
+        """
+        Start the project's next diagnosis; a problem here never stops its jobs.
+        The record says `running` before the process exists, so that no worker repeats an
+        automatic attempt.
+        """
+        try:
+            run_id = self.diagnoses.next(state, self.config, run_ids, owned)
+            record = run_id and begin_diagnosis(self.config, state, run_id)
+            if not record:
+                return
+            self.diagnosed = run_id, record
+            environment = _environment(self.profiles)
+            environment[STOP_TIME] = str(STOP_SECONDS)
+            self._launch(_DIAGNOSIS, [sys.executable, "-m", "adore", "--profile", self.name,
+                                      "diagnose", run_id], environment)
+        except Exception:  # noqa: BLE001 - an aid must not stop the project's jobs
+            LOG.exception("diagnosis not started for %s", self.project_id)
+            self.diagnoses.not_before = self.clock() + 60
+            self._close_diagnosis(state, "runtime-error")
+
+    def _close_diagnosis(self, state: StateStore, reason: str, output: str = "") -> None:
+        """
+        Save that the last started diagnosis ended, unless it saved its own result.
+        output: Last text of its process, for the worker's log.
+        """
+        if self.diagnosed is None:
+            return
+        (run_id, record), self.diagnosed = self.diagnosed, None
+        try:
+            if close_diagnosis(state, run_id, record, reason):
+                LOG.warning("diagnosis of %s ended without a result (%s): %s",
+                            run_id, reason, output)
+        except (OSError, StateError):
+            LOG.exception("diagnosis record of %s not closed", run_id)
 
     def _launch(self, key: str, argv: list[str], environment: dict[str, str]) -> None:
         """Track process ownership before considering more work next tick."""
@@ -321,7 +391,12 @@ class ProjectWorker:
                     stop.wait(2)
                 stop.wait(interval)
         finally:
-            stop_trees(list(self.children.values()))
+            try:
+                stop_trees(list(self.children.values()))
+            finally:
+                profile = self.profiles.find_by_id(self.project_id) if self.diagnosed else None
+                if profile is not None:
+                    self._close_diagnosis(_state_store(self.profiles, profile), "cancelled")
             self.web.recover_interrupted(project_id=self.project_id, role="run")
             with suppress(OwnershipError):
                 self.web.clear_worker(self.owner)
@@ -386,6 +461,7 @@ def main() -> int:
     if not re.fullmatch(r"[a-f0-9]{32}", args.project_id):
         raise OwnershipError("invalid project worker identity")
     if args.role == "project":
+        follow_owner(stop)
         ProjectWorker(profiles, web, args.project_id).run_forever(stop=stop)
         return 0
     profile = profiles.find_by_id(args.project_id)
