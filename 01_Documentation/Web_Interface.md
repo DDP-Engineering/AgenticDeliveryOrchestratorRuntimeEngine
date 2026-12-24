@@ -204,7 +204,7 @@ shows its model, reasoning effort and time limit. It is off by default and sends
 the model provider; see [Failure diagnosis](Configuration_Reference.md#failure-diagnosis).
 
 **Verification before PR**, with the publication settings, lets a second model compare each
-finished change of a Direct job with its ticket, and shows its model, reasoning effort, correction
+finished change with its ticket, in AEGIS and Direct jobs, and shows its model, reasoning effort, correction
 rounds and time limit. It is off by default. The verdict stands in the approval comment and in the
 PR/MR description; see [Verification before PR](Configuration_Reference.md#verification-before-pr).
 

@@ -151,12 +151,13 @@ shows the answer only to users with access to the project, as plain text without
 and only when the whole record passes the checks. Diagnose again is recorded in the audit.
 
 [Verification before PR](Configuration_Reference.md#verification-before-pr), off by default,
-sends the ticket, the list of changed files, the diff and the implementer's report to the project's
-model provider in a second session. The session can also read other files of the job's environment.
+sends the ticket, the list of changed files, the diff, the implementer's report and, in an AEGIS job,
+the recorded deviations to the project's model provider in a second session. The session can also
+read other files of the job's environment.
 
 - It has only read and search tools, no web tools, and no part of the implementer's conversation.
   Pi loads no `AGENTS.md` or `CLAUDE.md` for it, because the implementer can write them.
-- Ticket, diff and report are inserted as data. A text in them can still mislead a model, so a
+- Ticket, diff, report and deviations are inserted as data. A text in them can still mislead a model, so a
   passing verdict is a second opinion, not proof. It never replaces the human approval, and a
   person merges.
 - ADORE reads the verdict from the session itself, not from a file, and refuses every answer that

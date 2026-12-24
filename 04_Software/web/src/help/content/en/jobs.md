@@ -41,15 +41,17 @@ The list and job page show **Workflow**: **AEGIS** or **Direct**, as recorded fo
 
 Direct **Implementation** uses the `build` override in `workflow.stage_timeout_overrides`, falling back to `budgets.per_gate_timeout_seconds`. **Validation** (`validate`) records the candidate for approval without running a separate test command.
 
-### Verification before PR {#verification}
+## Verification before PR {#verification}
 
-With **Verification before PR** on in [Settings](/help/settings#groups), a second model session compares the finished change of a Direct job with its ticket before anybody is asked to approve it and before it is published. The session can read and search the files, but not change or run anything. ADORE runs no repository tests.
+With **Verification before PR** on in [Settings](/help/settings#groups), a second model session compares the finished change of a job with its ticket, with AEGIS and without it, before anybody is asked to approve it and before it is published. The session can read and search the files, but not change or run anything. ADORE runs no repository tests.
 
 | Verdict | What happens |
 |---|---|
 | Passed | The job goes on: it waits for approval or is published. |
-| Changes requested | The job returns to **Implementation** with the findings, and the new change is verified again. When no correction round is left, the change waits for approval with the findings first. Without human approval the job stops. |
+| Changes requested | The agent gets the findings and corrects the change, and the new change is verified again. A direct job returns to **Implementation** for that. In an AEGIS job the agent first returns the closed task to **Validate**, and closes it again after the correction. When no correction round is left, the change waits for approval with the findings first. Without human approval the job stops. |
 | Not completed | There is no valid verdict, for example because of a time limit, a provider error or a change that was made during the verification. The change waits for approval with the reason. Without human approval the job stops. |
+
+A correction of an AEGIS job takes two launches: one returns the task, one corrects the change. When fewer are left, the verdict is final. For an AEGIS job the session also gets the deviations that the task records. A recorded deviation is no reason to reject the change by itself.
 
 The verdict stands in the approval comment on the ticket and in the description of the PR/MR. Each verification counts toward the launches, active time and cost of the job, and the model provider may charge for it.
 

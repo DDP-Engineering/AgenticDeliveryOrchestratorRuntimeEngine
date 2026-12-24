@@ -12,7 +12,7 @@ verification = "Offline: a cancel request during the session ends in lifecycle c
 
 affected_paths = ["04_Software/adore/orchestrator.py"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_a_job_cancelled_during_its_verification_keeps_no_verdict", "04_Software/tests/test_verification.py::test_the_verifier_can_be_aborted_like_a_stage"]
+linked_tests = ["04_Software/tests/test_verification.py::test_a_job_cancelled_during_its_verification_keeps_no_verdict", "04_Software/tests/test_verification.py::test_the_verifier_can_be_aborted_like_a_stage", "04_Software/tests/test_verification_aegis.py::test_a_job_cancelled_during_its_verification_keeps_no_verdict"]
 
 spec = ""
 

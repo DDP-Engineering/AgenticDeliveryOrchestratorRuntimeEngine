@@ -12,7 +12,7 @@ verification = "Offline: the approval comment starts with the verdict and the fi
 
 affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_a_final_rejection_is_presented_with_its_findings_first", "04_Software/tests/test_verification.py::test_a_correction_without_a_launch_left_does_not_start"]
+linked_tests = ["04_Software/tests/test_verification.py::test_a_final_rejection_is_presented_with_its_findings_first", "04_Software/tests/test_verification.py::test_a_correction_without_a_launch_left_does_not_start", "04_Software/tests/test_verification_aegis.py::test_a_final_rejection_is_presented_with_its_findings_first"]
 
 spec = ""
 

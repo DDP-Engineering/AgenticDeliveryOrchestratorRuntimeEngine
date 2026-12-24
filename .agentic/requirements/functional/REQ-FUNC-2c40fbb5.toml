@@ -2,17 +2,17 @@ schema = 1
 
 id = "REQ-FUNC-2c40fbb5"
 
-title = "Keep Direct delivery unchanged without verification"
+title = "Keep delivery unchanged without verification"
 
 status = "active"
 
-requirement = """While `verifier.enabled` is false, the conductor shall deliver a Direct candidate with the launches, saved evidence, approval comment and MR/PR description that it has without this feature."""
+requirement = """While `verifier.enabled` is false, the conductor shall deliver a candidate that was never verified with the launches, saved evidence, approval comment and MR/PR description that it has without this feature."""
 
-verification = "Offline in both approval modes: one launch, the three known evidence fields, and approval and MR/PR texts equal to the literal expected text."
+verification = "Offline in both approval modes: a Direct job has one launch, the three known evidence fields and the literal expected texts; an AEGIS job has no further launch, its five known evidence fields and the literal expected texts."
 
 affected_paths = ["04_Software/adore/orchestrator.py"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_without_the_option_nothing_changes", "04_Software/tests/test_verification.py::test_a_job_that_already_waits_can_still_be_approved"]
+linked_tests = ["04_Software/tests/test_verification.py::test_without_the_option_nothing_changes", "04_Software/tests/test_verification.py::test_a_job_that_already_waits_can_still_be_approved", "04_Software/tests/test_verification_aegis.py::test_without_the_option_nothing_changes", "04_Software/tests/test_verification_aegis.py::test_a_job_that_already_waits_can_still_be_approved"]
 
 spec = ""
 

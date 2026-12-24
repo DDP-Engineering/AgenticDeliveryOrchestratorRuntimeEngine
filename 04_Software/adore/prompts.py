@@ -38,6 +38,8 @@ FRAGMENTS = (
     "recovery/revalidation-route.md",
     "recovery/integration-conflict.md",
     "recovery/verification-findings.md",
+    "recovery/verification-route.md",
+    "recovery/verification-task.md",
     "recovery/continuation.md",
     "recovery/no-progress.md",
     "review/pipeline.md",
@@ -47,6 +49,7 @@ FRAGMENTS = (
     "system/server-internet.md",
     "diagnosis/question.md",
     "verification/question.md",
+    "verification/task-records.md",
 )
 
 

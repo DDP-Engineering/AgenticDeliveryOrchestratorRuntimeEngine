@@ -25,15 +25,7 @@ from adore.verification import (
 import pytest
 
 from tests.test_diagnosis import git
-from tests.test_orchestrator import (
-    DirectExecutor,
-    FakeAegis,
-    _approved_run,
-    direct_edit,
-    direct_engine,
-    make_engine,
-    task,
-)
+from tests.test_orchestrator import DirectExecutor, direct_edit, direct_engine
 
 RUN_ID = "github-owner-repo-7"
 FIRST, SECOND, THIRD, FOURTH = (letter * 64 for letter in "bcde")
@@ -225,24 +217,6 @@ def test_without_the_option_nothing_changes(job, approval):
         f"<!-- adore:run={RUN_ID} kind=delivery -->")
     names = {event["event"] for event in subject.engine.store.read_journal(RUN_ID)}
     assert not any(name.startswith("verification") for name in names)
-
-
-@pytest.mark.parametrize("approval", [True, False])
-def test_an_aegis_job_is_not_verified(tmp_path, approval):
-    """The option applies to Direct jobs only; an AEGIS job is presented or published as before."""
-    engine, forge, worktrees, *_ = make_engine(tmp_path, executor=VerifyingExecutor())
-    engine.config.verifier.enabled = True
-    engine.config.delivery.require_human_approval = approval
-    run = _approved_run(engine, worktrees)
-    run.lifecycle = "working"
-    engine.store.save(run)
-    engine._conduct_task(run, engine.forge.ticket, FakeAegis([task("done")]), "")
-    saved = engine.store.load(run.run_id)
-    assert saved.lifecycle == ("awaiting-approval" if approval else "in-review")
-    assert saved.iterations == 0
-    body = (forge.ticket_comments[saved.approval_comment_id] if approval
-            else forge.opened[0]["body"])
-    assert "Model verification" not in body
 
 
 # What a verdict leads to
@@ -884,6 +858,73 @@ def test_the_changes_are_read_without_the_configuration_of_the_repository(
     assert b"+secret change" in patch and b"+Subproject commit" in patch
     with pytest.raises(IsolationError):
         manager.candidate_changes("run-1", "--output=x")
+
+
+def test_what_others_merged_meanwhile_is_no_change_of_the_candidate(tmp_path, isolated_git_config):
+    """The candidate is compared with the part of the target that it contains."""
+    clone, root = tmp_path / "clone", tmp_path / "work"
+    clone.mkdir()
+    git(clone, "init", "-q", "-b", "main")
+
+    manager, work = WorktreeManager(clone, root), root / "run-1"
+
+    def commit(where, name, branch):
+        (where / name).write_bytes(b"content\n")
+        git(where, "add", "."), git(where, "commit", "-q", "-m", name)
+        return manager.ref_head(branch)
+    commit(clone, "base.txt", "main")
+    git(clone, "worktree", "add", "-q", "-b", "job", str(work))
+    candidate = commit(work, "feature.txt", "job")
+    target = commit(clone, "other-team.txt", "main")
+    own = [{"status": "A", "path": "feature.txt"}]
+    files, patch = manager.candidate_changes("run-1", target)
+    assert files == own and b"other-team.txt" not in patch
+    # The agent can write a false history into the clone; it hides nothing.
+    grafts = clone / ".git" / "info" / "grafts"
+    grafts.parent.mkdir(exist_ok=True)
+    grafts.write_bytes(f"{target} {candidate}\n".encode())
+    assert manager.candidate_changes("run-1", target)[0] == own
+    git(clone, "checkout", "-q", "--orphan", "unrelated")
+    unrelated = commit(clone, "new root.txt", "unrelated")
+    assert {"status": "D", "path": "new root.txt"} in (
+        manager.candidate_changes("run-1", unrelated)[0])
+
+
+@pytest.mark.parametrize("history", ["two common commits", "shallow"])
+def test_a_history_without_one_certain_common_commit_hides_nothing(
+        tmp_path, isolated_git_config, monkeypatch, history):
+    """Then the candidate is compared with the target itself, which only shows more."""
+    clone, root = tmp_path / "clone", tmp_path / "work"
+    clone.mkdir()
+    git(clone, "init", "-q", "-b", "main")
+    manager, work = WorktreeManager(clone, root), root / "run-1"
+
+    def commit(where, name, day, *, remove=False):
+        monkeypatch.setenv("GIT_COMMITTER_DATE", f"2026-01-{day:02}T00:00:00Z")
+        (where / name).unlink() if remove else (where / name).write_bytes(b"content\n")
+        git(where, "add", "-A"), git(where, "commit", "-q", "-m", name)
+
+    def merge(where, ref, day):
+        monkeypatch.setenv("GIT_COMMITTER_DATE", f"2026-01-{day:02}T00:00:00Z")
+        git(where, "merge", "-q", "--no-edit", ref)
+    commit(clone, "base.txt", 1)
+    git(clone, "branch", "topic")
+    commit(clone, "limit.txt", 2)
+    target = manager.ref_head("main")
+    git(clone, "worktree", "add", "-q", "-b", "job", str(work))
+    git(clone, "checkout", "-q", "topic")
+    commit(clone, "topic.txt", 3)
+    git(clone, "checkout", "-q", "main")
+    commit(work, "feature.txt", 4)
+    pushed = manager.ref_head("job")
+    commit(work, "limit.txt", 5, remove=True)
+    merge(work, "topic", 6)
+    if history == "shallow":
+        (clone / ".git" / "shallow").write_bytes(f"{pushed}\n".encode())
+    else:
+        merge(clone, "topic", 7)
+        target = manager.ref_head("main")
+    assert {"status": "D", "path": "limit.txt"} in manager.candidate_changes("run-1", target)[0]
 
 
 # The verdict

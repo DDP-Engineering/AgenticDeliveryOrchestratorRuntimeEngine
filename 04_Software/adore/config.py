@@ -480,9 +480,9 @@ class DiagnosisConfig:
 @dataclass
 class VerifierConfig:
     """
-    [verifier] - a second model checks a finished Direct candidate before its MR/PR.
+    [verifier] - a second model checks a finished candidate before its MR/PR.
     An empty `model` or `thinking` means the project's own value. `max_rounds` limits how
-             often requested changes return the job to build.
+             often requested changes go back to the implementer.
     """
 
     enabled: bool = False

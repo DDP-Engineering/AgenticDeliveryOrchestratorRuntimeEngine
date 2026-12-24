@@ -30,8 +30,8 @@ only after the caller has durably retained its sanitized text.
 `changed_names(committed, pending)` turns Git output into changed file names, for
 `changed_files` and for the failure diagnosis.
 `candidate_changes(run_id, target)` returns every changed file with its status letter and the
-complete patch of the committed candidate, whatever settings, diff programs, replacement objects or
-ignored submodules the agent wrote. A file marked as binary has no diff.
+complete patch of the committed candidate since the last commit of the target that it contains, whatever
+settings, diff programs, replacement objects, grafts or ignored submodules the agent wrote. A file marked as binary has no diff.
 `ContainerManager.spawn(name, argv, env=...)` starts a streaming `exec -i`
 command with live binary pipes and exactly `exec`'s environment rules (safe
 keys, including Pi's `PI_*` isolation variables, inline; secrets as bare keys

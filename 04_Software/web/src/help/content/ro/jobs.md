@@ -41,15 +41,17 @@ Lista și pagina lucrării arată **Flux de lucru**: **AEGIS** sau **Direct**, c
 
 **Implementare** directă folosește limita `build` din `workflow.stage_timeout_overrides`, cu revenire la `budgets.per_gate_timeout_seconds`. **Validare** (`validate`) înregistrează candidatul pentru aprobare fără o comandă de test separată.
 
-### Verificare înainte de PR {#verification}
+## Verificare înainte de PR {#verification}
 
-Cu **Verificare înainte de PR** activată în [Setări](/help/settings#groups), o a doua sesiune de model compară modificarea terminată a unei lucrări directe cu tichetul, înainte să fie cerută aprobarea și înainte de publicare. Sesiunea poate citi fișiere și căuta în ele, dar nu poate modifica sau rula nimic. ADORE nu rulează testele repository-ului.
+Cu **Verificare înainte de PR** activată în [Setări](/help/settings#groups), o a doua sesiune de model compară modificarea terminată a unei lucrări cu tichetul, cu sau fără AEGIS, înainte să fie cerută aprobarea și înainte de publicare. Sesiunea poate citi fișiere și căuta în ele, dar nu poate modifica sau rula nimic. ADORE nu rulează testele repository-ului.
 
 | Verdict | Ce se întâmplă |
 |---|---|
 | Trecută | Lucrarea continuă: așteaptă aprobarea sau este publicată. |
-| Modificări cerute | Lucrarea revine la **Implementare** cu constatările, iar noua modificare este verificată din nou. Când nu mai rămâne nicio rundă de corectare, modificarea așteaptă aprobarea cu constatările pe primul loc. Fără aprobare umană, lucrarea se oprește. |
+| Modificări cerute | Agentul primește constatările și corectează modificarea, iar noua modificare este verificată din nou. O lucrare directă revine pentru asta la **Implementare**. Într-o lucrare AEGIS, agentul readuce întâi task-ul închis la **Validare** și îl închide din nou după corectare. Când nu mai rămâne nicio rundă de corectare, modificarea așteaptă aprobarea cu constatările pe primul loc. Fără aprobare umană, lucrarea se oprește. |
 | Nefinalizată | Nu există un verdict valid, de exemplu din cauza limitei de timp, a unei erori a furnizorului sau a unei schimbări făcute în timpul verificării. Modificarea așteaptă aprobarea împreună cu motivul. Fără aprobare umană, lucrarea se oprește. |
+
+O corectare la o lucrare AEGIS consumă două lansări: una readuce task-ul, alta corectează modificarea. Dacă au rămas mai puține, verdictul este final. Pentru o lucrare AEGIS, sesiunea primește și abaterile notate în task. O abatere notată nu este, singură, un motiv de respingere a modificării.
 
 Verdictul apare în comentariul de aprobare de pe tichet și în descrierea PR/MR. Fiecare verificare se adună la lansările, timpul activ și costul lucrării, iar furnizorul modelului o poate taxa.
 

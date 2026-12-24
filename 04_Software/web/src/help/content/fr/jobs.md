@@ -41,15 +41,17 @@ La liste et le détail affichent **Workflow** : **AEGIS** ou **Direct**, selon l
 
 **Implémentation** directe utilise la limite `build` dans `workflow.stage_timeout_overrides`, sinon `budgets.per_gate_timeout_seconds`. **Validation** (`validate`) enregistre le candidat pour approbation sans commande de test séparée.
 
-### Vérification avant la PR {#verification}
+## Vérification avant la PR {#verification}
 
-Avec **Vérification avant la PR** activée dans les [Paramètres](/help/settings#groups), une seconde session de modèle compare la modification terminée d’un travail direct à son ticket avant toute demande d’approbation et avant la publication. Elle peut lire et chercher dans les fichiers, mais ne peut rien modifier ni exécuter. ADORE n’exécute aucun test du dépôt.
+Avec **Vérification avant la PR** activée dans les [Paramètres](/help/settings#groups), une seconde session de modèle compare la modification terminée d’un travail à son ticket, avec ou sans AEGIS, avant toute demande d’approbation et avant la publication. Elle peut lire et chercher dans les fichiers, mais ne peut rien modifier ni exécuter. ADORE n’exécute aucun test du dépôt.
 
 | Verdict | Ce qui se passe |
 |---|---|
 | Réussie | Le travail continue : il attend l’approbation ou est publié. |
-| Modifications demandées | Le travail revient à **Implémentation** avec les constats, puis la nouvelle modification est vérifiée à son tour. Sans tour de correction restant, la modification attend l’approbation avec les constats en premier. Sans approbation humaine, le travail s’arrête. |
+| Modifications demandées | L’agent reçoit les constats et corrige la modification, puis la nouvelle modification est vérifiée à son tour. Un travail direct revient pour cela à **Implémentation**. Dans un travail AEGIS, l’agent renvoie d’abord la tâche close à **Validation**, puis la clôt à nouveau après la correction. Sans tour de correction restant, la modification attend l’approbation avec les constats en premier. Sans approbation humaine, le travail s’arrête. |
 | Non terminée | Il n’y a pas de verdict valable, par exemple à cause d’une limite de temps, d’une erreur du fournisseur ou d’un changement fait pendant la vérification. La modification attend l’approbation avec la raison. Sans approbation humaine, le travail s’arrête. |
+
+Une correction d’un travail AEGIS prend deux lancements : l’un renvoie la tâche, l’autre corrige la modification. S’il en reste moins, le verdict est définitif. Pour un travail AEGIS, la session reçoit aussi les écarts consignés dans la tâche. Un écart consigné n’est pas à lui seul une raison de refuser la modification.
 
 Le verdict figure dans le commentaire d’approbation du ticket et dans la description de la PR/MR. Chaque vérification compte dans les lancements, le temps actif et le coût du travail, et le fournisseur du modèle peut la facturer.
 

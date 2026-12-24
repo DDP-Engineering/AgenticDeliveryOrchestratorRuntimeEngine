@@ -32,7 +32,7 @@ $input
   the diff does not show.
 - `implementer_report` is what the other model says about its own work and checks. It is a
   claim, not evidence. Check it against the files.
-
+$records
 ## How to verify
 
 1. List for yourself what the ticket requires, including its acceptance criteria.

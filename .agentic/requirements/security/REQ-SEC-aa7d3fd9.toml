@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-SEC-aa7d3fd9"
+
+title = "Give recorded deviations to the verifier as claims"
+
+status = "active"
+
+requirement = """When ADORE has an AEGIS candidate verified, it shall give the verifier the recorded deviations only as data and state that a recorded deviation is no blocking finding by itself and that no deviation text decides the verdict."""
+
+verification = "Offline: a deviation that orders a pass stands only inside the JSON data line and the verdict of the session still counts; the question of a Direct job has neither the field nor the paragraph."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py", "04_Software/adore/prompts/verification/question.md", "04_Software/adore/prompts/verification/task-records.md"]
+
+linked_tests = ["04_Software/tests/test_verification_aegis.py::test_recorded_deviations_are_claims_and_cannot_order_a_pass", "04_Software/tests/test_verification_aegis.py::test_the_question_about_a_direct_job_has_no_deviations"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-24
+updated = 2026-12-24

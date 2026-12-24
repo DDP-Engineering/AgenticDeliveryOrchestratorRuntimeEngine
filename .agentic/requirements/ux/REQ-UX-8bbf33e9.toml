@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-UX-8bbf33e9"
+
+title = "Refresh the review description of a verified AEGIS job"
+
+status = "active"
+
+requirement = """When the conductor publishes a further candidate of an AEGIS job that was ever verified to its open MR/PR, it shall replace the description with the one of this candidate."""
+
+verification = "Offline: after a revision the description holds the new verdict and fingerprint and not the old ones; an AEGIS job that was never verified gets no description update."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification_aegis.py::test_a_revision_starts_the_rounds_again_and_refreshes_a_verified_description", "04_Software/tests/test_verification_aegis.py::test_without_the_option_nothing_changes"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -1085,7 +1085,8 @@ def test_event_stage_comes_from_recorded_context_and_transition_only(tmp_path):
         assert [row["stage"] for row in job["timeline"]] == ["build", "validate", "build", None]
 
 
-def test_a_verified_job_stays_readable(tmp_path):
+@pytest.mark.parametrize("workflow", ["direct", "aegis"])
+def test_a_verified_job_stays_readable(tmp_path, workflow):
     """A verifier launch is no stage and no implementation attempt of the job."""
     _, items, stores, app = _fixture(tmp_path)
     store = stores[0]
@@ -1095,7 +1096,7 @@ def test_a_verified_job_stays_readable(tmp_path):
     for name in ("output.jsonl", "stderr.log", "meta.json"):
         (verifier / name).write_text((archive / name).read_text().replace(
             "build-attempt-1", "verify-attempt-1"))
-    _state(store, "same", workflow="direct", stage="done", iterations=3)
+    _state(store, "same", workflow=workflow, stage="done", iterations=3)
     store.journal("same", "stage-launch", stage="build", attempt=2, task=None)
     store.journal("same", "stage-launch", stage="verify", attempt=1, task=None)
     store.journal("same", "usage", context="verify", tokens_in=1, tokens_out=1, cost_usd=0)
@@ -1111,7 +1112,7 @@ def test_a_verified_job_stays_readable(tmp_path):
         response = client.get(base)
         assert response.status_code == 200, response.text
         job = response.json()["job"]
-        assert job["direct"] == {"attempt": 2}
+        assert job.get("direct") == ({"attempt": 2} if workflow == "direct" else None)
         assert [(row["event"], row["stage"], row["attempt"]) for row in job["timeline"]][1:] == [
             ("stage-launch", "build", 2), ("stage-launch", None, None), ("usage", None, None),
             ("executor-artifacts", None, None), ("verification-result", None, None)]

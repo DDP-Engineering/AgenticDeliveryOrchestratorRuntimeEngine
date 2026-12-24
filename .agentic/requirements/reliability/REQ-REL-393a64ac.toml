@@ -12,7 +12,7 @@ verification = "Offline for each reason: the approval comment holds `not complet
 
 affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_an_incomplete_verification_is_presented_with_its_reason", "04_Software/tests/test_verification.py::test_no_launch_left_is_not_a_failure_of_the_candidate"]
+linked_tests = ["04_Software/tests/test_verification.py::test_an_incomplete_verification_is_presented_with_its_reason", "04_Software/tests/test_verification.py::test_no_launch_left_is_not_a_failure_of_the_candidate", "04_Software/tests/test_verification_aegis.py::test_an_incomplete_verification_is_no_pass"]
 
 spec = ""
 

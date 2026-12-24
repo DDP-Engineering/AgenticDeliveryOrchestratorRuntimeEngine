@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-e6fb7a3c"
+
+title = "Keep the correction count of an AEGIS job"
+
+status = "active"
+
+requirement = """The conductor shall keep the number of corrections of an AEGIS job whenever the evidence of its candidate is replaced, until a review revision or a pipeline repair starts."""
+
+verification = "Offline: the count is the same after a moved target, a return to validate, a new completion and a restart of the conductor, so a further rejection is final; a revision starts at zero."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification_aegis.py::test_the_rounds_survive_a_moved_target", "04_Software/tests/test_verification_aegis.py::test_a_restart_keeps_the_round_and_the_findings", "04_Software/tests/test_verification_aegis.py::test_corrections_never_exceed_the_configured_rounds", "04_Software/tests/test_verification_aegis.py::test_a_revision_starts_the_rounds_again_and_refreshes_a_verified_description"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-24
+updated = 2026-12-24

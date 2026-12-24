@@ -341,11 +341,11 @@ test("the fields of a section follow its own switch, which itself is always show
  assert.deepEqual(["verifier.model", "diagnosis.model"].map(key => switchedRowVisible(key, verifierOn)), [true, false]);
 });
 
-test("the verifier says in every language that it applies to Direct jobs only", async () => {
+test("the verifier says in every language that it applies to both workflows", async () => {
  const { settingHelp } = await import("../src/settingHelp.ts");
  const { implementationSettingLabel } = await import("../src/settingsCopy.ts");
  for (const locale of ["en", "fr", "de", "ro"]) {
-  assert.match(settingHelp("verifier.enabled", locale), /Direct/, locale);
+  assert.match(settingHelp("verifier.enabled", locale), /AEGIS.* Direct/, locale);
   assert.match(settingHelp("verifier.enabled", locale), /ADORE/, locale);
   for (const name of ["enabled", "model", "thinking", "max_rounds", "timeout_seconds"]) assert.ok(implementationSettingLabel(`verifier.${name}`, locale), `${locale} ${name}`);
  }

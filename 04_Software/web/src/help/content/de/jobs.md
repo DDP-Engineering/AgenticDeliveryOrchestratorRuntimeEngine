@@ -41,15 +41,17 @@ Liste und Jobseite zeigen **Workflow**: **AEGIS** oder **Direkt**, wie für den 
 
 Direkte **Implementierung** nutzt `build` aus `workflow.stage_timeout_overrides`, sonst `budgets.per_gate_timeout_seconds`. **Validierung** (`validate`) speichert den Kandidaten zur Freigabe ohne separaten Testbefehl.
 
-### Prüfung vor dem PR {#verification}
+## Prüfung vor dem PR {#verification}
 
-Ist **Prüfung vor dem PR** in den [Einstellungen](/help/settings#groups) eingeschaltet, vergleicht eine zweite Modellsitzung die fertige Änderung eines direkten Jobs mit dem Ticket, bevor jemand um Freigabe gebeten und bevor sie veröffentlicht wird. Die Sitzung kann Dateien lesen und durchsuchen, aber nichts ändern oder ausführen. ADORE führt keine Repository-Tests aus.
+Ist **Prüfung vor dem PR** in den [Einstellungen](/help/settings#groups) eingeschaltet, vergleicht eine zweite Modellsitzung die fertige Änderung eines Jobs mit dem Ticket, mit und ohne AEGIS, bevor jemand um Freigabe gebeten und bevor sie veröffentlicht wird. Die Sitzung kann Dateien lesen und durchsuchen, aber nichts ändern oder ausführen. ADORE führt keine Repository-Tests aus.
 
 | Urteil | Was geschieht |
 |---|---|
 | Bestanden | Der Auftrag läuft weiter: Er wartet auf Freigabe oder wird veröffentlicht. |
-| Änderungen verlangt | Der Auftrag kehrt mit den Befunden zur **Implementierung** zurück, und die neue Änderung wird erneut geprüft. Ist keine Korrekturrunde übrig, wartet die Änderung mit den Befunden an erster Stelle auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
+| Änderungen verlangt | Der Agent erhält die Befunde und korrigiert die Änderung, und die neue Änderung wird erneut geprüft. Ein direkter Job kehrt dafür zur **Implementierung** zurück. In einem AEGIS-Job führt der Agent die geschlossene Aufgabe zuerst zur **Validierung** zurück und schließt sie nach der Korrektur wieder. Ist keine Korrekturrunde übrig, wartet die Änderung mit den Befunden an erster Stelle auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
 | Nicht abgeschlossen | Es gibt kein gültiges Urteil, etwa wegen eines Zeitlimits, eines Anbieterfehlers oder einer Änderung während der Prüfung. Die Änderung wartet mit dem Grund auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
+
+Eine Korrektur eines AEGIS-Jobs braucht zwei Starts: Einer führt die Aufgabe zurück, einer korrigiert die Änderung. Sind weniger übrig, ist das Urteil endgültig. Bei einem AEGIS-Job erhält die Sitzung auch die in der Aufgabe festgehaltenen Abweichungen. Eine festgehaltene Abweichung ist für sich allein kein Grund, die Änderung abzulehnen.
 
 Das Urteil steht im Freigabekommentar des Tickets und in der Beschreibung des PR/MR. Jede Prüfung zählt zu den Starts, der aktiven Zeit und den Kosten des Auftrags, und der Modellanbieter kann sie berechnen.
 

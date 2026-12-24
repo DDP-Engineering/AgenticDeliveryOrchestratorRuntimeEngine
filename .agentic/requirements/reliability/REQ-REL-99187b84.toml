@@ -8,11 +8,11 @@ status = "active"
 
 requirement = """When a user retries a job that stopped at its verification, the conductor shall verify an unchanged unverified candidate again without a new implementation, and shall give the findings of a rejected candidate to the implementer. If the budget allows no launch, then the job shall keep the candidate and its verdict."""
 
-verification = "Offline: Retry after `VERIFICATION_UNAVAILABLE` starts one verification and no build; Retry after `VERIFICATION_REJECTED` starts one build with the findings, also when the target moved; without a launch left both stay, and human approval turned on then presents the candidate."
+verification = "Offline for each workflow: Retry after `VERIFICATION_UNAVAILABLE` starts one verification and no implementation session; Retry after `VERIFICATION_REJECTED` starts one correction with the findings, also when the target moved; without the launches for it both stay, and human approval turned on then presents the candidate."
 
 affected_paths = ["04_Software/adore/orchestrator.py"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_retry_verifies_an_unverified_candidate_without_a_new_build", "04_Software/tests/test_verification.py::test_retry_gives_the_findings_of_a_rejection_to_the_implementer", "04_Software/tests/test_verification.py::test_retry_verifies_a_candidate_that_a_person_corrected", "04_Software/tests/test_verification.py::test_retry_does_not_pay_twice_for_a_finished_verdict", "04_Software/tests/test_verification.py::test_retry_without_a_launch_left_keeps_the_rejected_candidate"]
+linked_tests = ["04_Software/tests/test_verification.py::test_retry_verifies_an_unverified_candidate_without_a_new_build", "04_Software/tests/test_verification.py::test_retry_gives_the_findings_of_a_rejection_to_the_implementer", "04_Software/tests/test_verification.py::test_retry_verifies_a_candidate_that_a_person_corrected", "04_Software/tests/test_verification.py::test_retry_does_not_pay_twice_for_a_finished_verdict", "04_Software/tests/test_verification.py::test_retry_without_a_launch_left_keeps_the_rejected_candidate", "04_Software/tests/test_verification_aegis.py::test_retry_repeats_only_a_missing_verification", "04_Software/tests/test_verification_aegis.py::test_retry_gives_the_findings_of_a_rejection_to_the_agent", "04_Software/tests/test_verification_aegis.py::test_retry_without_the_launches_left_keeps_the_rejected_candidate", "04_Software/tests/test_verification_aegis.py::test_a_candidate_that_a_person_corrected_is_validated_and_verified"]
 
 spec = ""
 

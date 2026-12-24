@@ -50,6 +50,8 @@ MAX_FINDINGS = 20
 TEXT_CHARS, FILE_CHARS = 2000, 500
 
 _ROUND, _FINDINGS, _RECORD = "verification_round", "verification_findings", "verification"
+#: What this module keeps in `RunState.validation_evidence`; it completes no candidate.
+EVIDENCE_KEYS = frozenset({_ROUND, _FINDINGS, _RECORD})
 _LINE_LIMIT = 2**31 - 1
 _NOT_TEXT = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff]")
 _CUT_MARK = b"\n[ADORE cut the diff here; the list of changed files is complete]\n"
@@ -61,7 +63,8 @@ _WRAP = 100
 
 
 def question(prompts: PromptCatalog, *, iid: int, title: str, description: str,
-             files: list[dict[str, str]], report: str, diff: str, cut: bool) -> str:
+             files: list[dict[str, str]], report: str, diff: str, cut: bool,
+             deviations: list[str] | None = None) -> str:
     """
     Ask for a verdict about one candidate.
     prompts: Loaded prompt catalog.
@@ -70,12 +73,18 @@ def question(prompts: PromptCatalog, *, iid: int, title: str, description: str,
     report: The implementer's own summary and checks.
     diff: Path of the diff file as the session sees it.
     cut: Whether that file lacks the end of the diff.
+    deviations: What the implementer recorded in its AEGIS task as a departure from the plan;
+                None for a job without a task.
     Returns: The prompt; all input is one line of JSON inside it.
     """
-    return prompts.render("verification/question.md", input=_json_line({
-        "ticket": {"number": iid, "title": title, "description": description},
-        "changed_files": files, "diff": {"file": diff, "complete": not cut},
-        "implementer_report": report}))
+    data = {"ticket": {"number": iid, "title": title, "description": description},
+            "changed_files": files, "diff": {"file": diff, "complete": not cut},
+            "implementer_report": report}
+    records = ""
+    if deviations is not None:
+        data["recorded_deviations"] = deviations
+        records = prompts.render("verification/task-records.md")
+    return prompts.render("verification/question.md", input=_json_line(data), records=records)
 
 
 def bounded_patch(patch: bytes) -> tuple[bytes, bool]:
@@ -255,10 +264,14 @@ def corrections_made(evidence: dict[str, Any]) -> int:
 
 
 def begin_correction(evidence: dict[str, Any], record: dict[str, Any]) -> None:
-    """Replace a rejected candidate's evidence by the next round and its open findings."""
-    summary, corrections = evidence.get("summary", ""), corrections_made(evidence) + 1
+    """
+    Replace a rejected candidate's evidence by the next round and its open findings.
+    The report of a Direct job stays until the implementer writes a new one.
+    """
+    report = {name: evidence[name] for name in ("summary",) if name in evidence}
+    corrections = corrections_made(evidence) + 1
     evidence.clear()
-    evidence.update({"summary": summary, _ROUND: corrections, _FINDINGS: {
+    evidence.update({**report, _ROUND: corrections, _FINDINGS: {
         "summary": record["summary"], "findings": record["findings"]}})
 
 
@@ -277,11 +290,23 @@ def close_findings(evidence: dict[str, Any]) -> None:
     evidence.pop(_FINDINGS, None)
 
 
-def correction_prompt(prompts: PromptCatalog, evidence: dict[str, Any]) -> str:
-    """The open findings as literal data for the implementer, or "" without any."""
-    findings = evidence.get(_FINDINGS)
-    return "" if findings is None else prompts.render(
-        "recovery/verification-findings.md", findings=_json_line(findings))
+def has_open_findings(evidence: dict[str, Any]) -> bool:
+    """Whether the implementer has yet to deal with the findings of a verdict."""
+    return _FINDINGS in evidence
+
+
+def correction_prompt(prompts: PromptCatalog, evidence: dict[str, Any],
+                      task_id: str = "") -> str:
+    """
+    The open findings as literal data for the implementer.
+    task_id: AEGIS task that the implementer corrects; "" in a Direct job.
+    Returns: The request to deal with them, or "" without any.
+    """
+    if not has_open_findings(evidence):
+        return ""
+    return prompts.render(
+        "recovery/verification-task.md" if task_id else "recovery/verification-findings.md",
+        findings=_json_line(evidence[_FINDINGS]), task_id=task_id)
 
 
 # Texts for people

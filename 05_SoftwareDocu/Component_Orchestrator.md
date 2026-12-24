@@ -160,7 +160,9 @@ enabled, a [second model](Component_Verification.md) checks that candidate befor
 presented or published. A durable
 completion marker can finish recovery without repeating a successful launch.
 AEGIS completion records the agent's done journal, task identity, deviations and
-bounded log evidence against the clean candidate/target.
+bounded log evidence against the clean candidate/target. The same second model then
+checks that candidate while the task stays at done. Only the agent returns a rejected
+task to validate, over the route that also serves a changed candidate.
 
 ADORE runs no independent repository verification command and does not rerun an
 AEGIS strict suite after agent completion. Agent-selected checks and recorded
@@ -172,7 +174,7 @@ publication authority and routes back through fresh workflow-appropriate work.
 When human approval is required, presentation records the exact candidate and
 requires a fresh approval-label transition. When disabled, complete workflow
 evidence and current candidate/target freshness are still mandatory, and with `[verifier]`
-enabled a Direct candidate needs its own passing verdict. Publication
+enabled a candidate needs its own passing verdict. Publication
 uses host credentials to push the validated candidate and open/update the
 configured draft or ready MR/PR. It adopts a matching existing open review before
 creating one. No Pi session or AEGIS stage runs during publication.
@@ -233,8 +235,8 @@ See [Isolation](Component_Isolation.md) and
 
 Existing offline coverage includes `04_Software/tests/test_orchestrator.py`,
 `test_run_concurrency.py`, `test_preparation_lifecycle.py`, `test_retry_revalidation.py`,
-`test_drift_recovery.py`, `test_web_ownership.py`, `test_shared_resources.py` and
-`test_verification.py`.
+`test_drift_recovery.py`, `test_web_ownership.py`, `test_shared_resources.py`,
+`test_verification.py` and `test_verification_aegis.py`.
 External commands are injected. Specialized components document their trust-boundary
 coverage. No deployment/setup tests are required by this component.
 

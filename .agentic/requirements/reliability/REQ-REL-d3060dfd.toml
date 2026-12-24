@@ -12,14 +12,14 @@ title = "Verify candidate before automatic publication"
 status = "active"
 
 requirement = """
-When automatic publication is selected, ADORE shall publish only after validating the candidate, holding a passing model verification of exactly this Direct candidate while `verifier.enabled` is true, and verifying its fingerprint and target remain unchanged.
+When automatic publication is selected, ADORE shall publish only after validating the candidate, holding a passing model verification of exactly this candidate while `verifier.enabled` is true, and verifying its fingerprint and target remain unchanged.
 """
 
 verification = "Offline fake runner tests exercise matching evidence, drift, errors, retry, and a missing, foreign or failed model verification."
 
 affected_paths = ["04_Software/adore/config.py", "04_Software/adore/orchestrator.py", "04_Software/adore/web/app.py", "04_Software/web/src/settings.ts"]
 
-linked_tests = ["04_Software/tests/test_orchestrator.py", "04_Software/tests/test_verification.py::test_automatic_publication_needs_a_pass_for_this_candidate"]
+linked_tests = ["04_Software/tests/test_orchestrator.py", "04_Software/tests/test_verification.py::test_automatic_publication_needs_a_pass_for_this_candidate", "04_Software/tests/test_verification_aegis.py::test_automatic_publication_needs_a_pass_for_this_candidate", "04_Software/tests/test_verification_aegis.py::test_a_damaged_record_authorizes_nothing", "04_Software/tests/test_verification_aegis.py::test_approval_turned_off_without_a_launch_left_keeps_the_candidate"]
 
 
 spec = ""

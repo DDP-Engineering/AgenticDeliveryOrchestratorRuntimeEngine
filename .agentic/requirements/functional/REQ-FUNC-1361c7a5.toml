@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-1361c7a5"
+
+title = "Return a rejected AEGIS task with its findings"
+
+status = "active"
+
+requirement = """When the verifier requests changes to an AEGIS candidate and fewer than `verifier.max_rounds` corrections were made, the conductor shall have the agent return the closed task to validate and shall give the implementation conversation the findings as literal data at every stage until the task is closed again."""
+
+verification = "Offline in both approval modes: after a rejection the next prompt asks only for the return, the validate prompt holds the findings, and the job ends with a closed task, another fingerprint and a new verdict; a task that the agent returns further to build keeps the findings; the conductor writes nothing to the task journal."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py", "04_Software/adore/prompts/recovery/verification-route.md", "04_Software/adore/prompts/recovery/verification-task.md"]
+
+linked_tests = ["04_Software/tests/test_verification_aegis.py::test_the_agent_returns_a_rejected_task_and_closes_it_again", "04_Software/tests/test_verification_aegis.py::test_a_correction_that_goes_back_to_build_keeps_the_findings", "04_Software/tests/test_verification_aegis.py::test_a_task_that_closes_in_one_session_after_build_is_verified", "04_Software/tests/test_verification_aegis.py::test_a_failed_correction_keeps_the_findings", "04_Software/tests/test_verification_aegis.py::test_corrections_never_exceed_the_configured_rounds", "04_Software/tests/test_verification_aegis.py::test_a_correction_goes_on_when_the_option_was_turned_off"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-24
+updated = 2026-12-24

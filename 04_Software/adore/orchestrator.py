@@ -961,7 +961,8 @@ class Orchestrator:
             self.store.journal(run_id, "operator-retry", stage="done")
             self._enter_review(run)
             return True
-        if (not self.config.delivery.require_human_approval
+        unverified = self._stopped_at_verification(run)
+        if (not self.config.delivery.require_human_approval and not unverified
                 and run.stage in {"done", "publishing"} and run.validation_evidence
                 and not self._valid_automatic_evidence(run)):
             self._fail_immediately(
@@ -972,7 +973,7 @@ class Orchestrator:
         # retry at the same publication.
         resume_publication = (
             run.stage in {"done", "publishing"}
-            and bool(run.validation_evidence)
+            and bool(run.validation_evidence) and not unverified
             and (bool(run.approval_presented_at)
                  or not self.config.delivery.require_human_approval)
         )
@@ -1014,6 +1015,22 @@ class Orchestrator:
         else:
             self._conduct(run, ticket)
         return True
+
+    def _stopped_at_verification(self, run: RunState) -> bool:
+        """
+        Whether Retry has to conduct an AEGIS job at done instead of publishing its candidate.
+        True while its verdict is missing or negative and no person approves it, and while the
+                    task is being corrected or, with the verifier on, returned to validate.
+        """
+        evidence = run.validation_evidence
+        if run.workflow == "direct" or not evidence:
+            return False
+        if not self._task_closed(run):
+            return self._verifies() or verification.corrections_made(evidence) > 0
+        record = verification.saved_record(evidence)
+        return (self._verifies() and not self.config.delivery.require_human_approval
+                and verification.valid_evidence(evidence)
+                and (record is None or record["result"] != verification.PASS))
 
     def _revalidate_native_retry(self, run: RunState) -> None:
         """
@@ -1722,7 +1739,7 @@ class Orchestrator:
                     self._fail_immediately(run, "CANDIDATE_FINGERPRINT", exc)
                     return
                 run.validation_evidence["changed_files"] = changed
-                if self._verifies(run) and not self._verify_candidate(run, ticket):
+                if self._verifies() and not self._verify_candidate(run, ticket):
                     continue
                 self._successful_transition(run, run.stage, "done")
                 if self.config.delivery.require_human_approval:
@@ -1738,19 +1755,20 @@ class Orchestrator:
         except IsolationError as exc:
             self._fail_immediately(run, "CHECKPOINT_FAILED", exc)
 
-    # Verification of a Direct candidate by a second model
+    # Verification of a candidate by a second model
 
-    def _verifies(self, run: RunState) -> bool:
-        """Whether a second model checks this job's candidates."""
-        return run.workflow == "direct" and self.config.verifier.enabled
+    def _verifies(self) -> bool:
+        """Whether a second model checks the candidates of this project."""
+        return self.config.verifier.enabled
 
     def _verify_candidate(self, run: RunState, ticket: Ticket) -> bool:
         """
         Have the stored candidate verified and act on the verdict.
-        run: Direct run at validate with its candidate fingerprint and target commit.
+        run: Direct run at validate, or AEGIS run at done, with its candidate fingerprint and
+                    target commit.
         Returns: True when the candidate goes on to approval or publication. False when the
-                    job returned to build, needs another verification or has ended; the
-                    caller's loop then decides by the run's state.
+                    implementer has to correct it, it needs another verification or the job has
+                    ended; the caller's loop then decides by the run's state.
         """
         evidence = run.validation_evidence
         record = verification.current_record(
@@ -1759,7 +1777,12 @@ class Orchestrator:
         if record is None or record["result"] == verification.NOT_COMPLETED:
             evidence.pop("verification", None)
             self.store.save(run)  # The candidate outlives a conductor that stops now.
-            if self._changed_by_itself(run):
+            try:
+                changed = self._changed_by_itself(run)
+            except IsolationError as exc:
+                self._fail_immediately(run, "GIT_INTEGRATION", exc)
+                return False
+            if changed:
                 record = self._verification_record(run, "changed")
             else:
                 record, detail = self._run_verification(run, ticket)
@@ -1772,7 +1795,7 @@ class Orchestrator:
             return True
         rejected = record["result"] == verification.CHANGES
         if (rejected and record["round"] < self.config.verifier.max_rounds
-                and not self._budget_exceeded(run, measured=0)):
+                and not self._correction_budget(run)):
             self._begin_correction(run, record)
             return False
         if self.config.delivery.require_human_approval:
@@ -1857,11 +1880,14 @@ class Orchestrator:
             files, patch = self.worktrees.candidate_changes(run.run_id, run.candidate_base_ref)
             patch, cut = verification.bounded_patch(patch)
             write_agent_file(diff, patch)
+            evidence, direct = run.validation_evidence, run.workflow == "direct"
             prompt = verification.question(
                 self.prompts, iid=ticket.iid, title=ticket.title,
                 description=ticket.description, files=files,
-                report=run.validation_evidence.get("summary", ""), cut=cut,
-                diff=f"{getattr(execute, 'paths', ExecutionPaths()).io}/{diff.name}")
+                report=evidence.get("summary" if direct else "reported_checks", ""), cut=cut,
+                diff=f"{getattr(execute, 'paths', ExecutionPaths()).io}/{diff.name}",
+                deviations=None if direct else [
+                    _sanitize(item, 1000) for item in evidence["deviations"]])
             with self._watch_cancellation(run, grace=grace):
                 result = self.executor.run_gate(
                     execute, run.worktree, io_dir, prompt, timeout=settings.timeout_seconds,
@@ -1887,12 +1913,24 @@ class Orchestrator:
                     Another session could go on until one passes, so only a person can ask
                     for it. The target was fetched again since, so a reference that was
                     changed only in the shared clone does not count as moved.
+        A changed AEGIS candidate returns to the agent first. Its sessions are no request for a
+                    verification, and it could write the reference after the last fetch. So the
+                    remote is asked, without a fetch: a target that moves on would otherwise
+                    void each following verdict.
+        Raises IsolationError: The target cannot be read.
         """
+        direct = run.workflow == "direct"
         last = next((event for event in reversed(list(self.store.read_journal(run.run_id)))
-                     if event.get("event") in {
-                         "stage-launch", "verification-discarded", "verification-result"}), {})
-        return (last.get("event") == "verification-discarded"
-                and last.get("target") == run.candidate_base_ref)
+                     if event.get("event") in {"verification-discarded", "verification-result"}
+                     or event.get("event") == "stage-launch"
+                     and (direct or event.get("stage") == verification.CONTEXT)), {})
+        if last.get("event") != "verification-discarded":
+            return False
+        if direct or last.get("target") == run.candidate_base_ref:
+            return last.get("target") == run.candidate_base_ref
+        branch = run.base_ref.removeprefix("origin/")
+        return last.get("target") == self._transient(
+            run, "git-ls-remote", lambda: self.worktrees.remote_branch_head(branch))
 
     def _candidate_unchanged(self, run: RunState, record: dict[str, Any]) -> bool:
         """
@@ -1914,10 +1952,27 @@ class Orchestrator:
         self.store.journal(run.run_id, "verification-discarded", **record)
         return False
 
+    def _correction_budget(self, run: RunState) -> str:
+        """
+        The used-up budget that allows no correction, or "".
+        An AEGIS correction takes two sessions: one returns the closed task, one corrects it.
+                    Started with fewer, it would only lose the finished candidate.
+        """
+        return self._budget_exceeded(
+            run, measured=0, launches=1 if run.workflow == "direct" else 2)
+
     def _begin_correction(self, run: RunState, record: dict[str, Any]) -> None:
-        """Return a rejected candidate to build with the findings of its verdict."""
+        """
+        Give a rejected candidate back to the implementer with the findings of its verdict.
+        A Direct job returns to build. The journal of an AEGIS task belongs to the agent, so the
+                    agent is asked to return the task, as after a change of the candidate.
+        """
         verification.begin_correction(run.validation_evidence, record)
-        run.stage = "build"
+        if run.workflow == "direct":
+            run.stage = "build"
+        else:
+            run.validation_evidence["agent_review_required"] = True
+            run.candidate_fingerprint = run.candidate_base_ref = ""
         self.store.save(run)
         self.store.journal(run.run_id, "verification-correction", fingerprint=record["fingerprint"],
                            round=verification.corrections_made(run.validation_evidence))
@@ -1935,16 +1990,27 @@ class Orchestrator:
         """
         record = verification.saved_record(run.validation_evidence)
         if (record is None or record["result"] != verification.CHANGES
-                or not self._verifies(run) or self.config.delivery.require_human_approval
+                or not self._verifies() or self.config.delivery.require_human_approval
                 or self.worktrees.candidate_fingerprint(run.run_id, record["target"])
                 != record["fingerprint"]):
             return False
-        budget = self._budget_exceeded(run, measured=0)
+        budget = self._correction_budget(run)
         if budget:
             self._fail_immediately(run, "BUDGET_EXHAUSTED", budget)
         else:
             self._begin_correction(run, record)
         return True
+
+    @staticmethod
+    def _task_closed(run: RunState) -> bool:
+        """
+        Whether the saved evidence is that of a closed AEGIS task.
+        A task that has to return to validate, and what a verification leaves behind for the
+                    next candidate, are none.
+        """
+        evidence = run.validation_evidence
+        return (bool(set(evidence) - verification.EVIDENCE_KEYS)
+                and not evidence.get("agent_review_required"))
 
     def _conduct_task(
         self, run: RunState, ticket: Ticket, client: AegisClient, thread: str,
@@ -1998,16 +2064,18 @@ class Orchestrator:
                 return
             if task.done:
                 if (not self.config.delivery.require_human_approval
-                        and run.validation_evidence
-                        and not run.validation_evidence.get("agent_review_required")
+                        and self._task_closed(run)
                         and not self._valid_automatic_evidence(run)):
                     self._fail_immediately(
                         run, "PUBLICATION_EVIDENCE_INVALID", "invalid validation evidence"
                     )
                     return
-                if (run.validation_evidence
-                        and not run.validation_evidence.get("agent_review_required")
-                        and run.candidate_fingerprint):
+                if self._verifies() and self._task_closed(run):
+                    # A person, or a process that outlived its session, may have written files.
+                    self._settle_worktree(run, "verification")
+                    if self._correct_stopped_candidate(run):
+                        continue
+                if self._task_closed(run) and run.candidate_fingerprint:
                     try:
                         current = self.worktrees.candidate_fingerprint(run.run_id, run.base_ref)
                         target = self.worktrees.ref_head(run.base_ref)
@@ -2015,7 +2083,7 @@ class Orchestrator:
                         self._fail_immediately(run, "CANDIDATE_FINGERPRINT", exc)
                         return
                     if current != run.candidate_fingerprint or target != run.candidate_base_ref:
-                        run.validation_evidence = {"agent_review_required": True}
+                        run.validation_evidence = self._return_to_validate(run)
                         run.candidate_fingerprint = ""
                         run.candidate_base_ref = ""
                         self.store.save(run)
@@ -2027,7 +2095,9 @@ class Orchestrator:
                         ticket,
                         task,
                         failure_context=self.prompts.render(
-                            "recovery/revalidation-route.md", task_id=task.task_id,
+                            "recovery/verification-route.md"
+                            if verification.has_open_findings(run.validation_evidence)
+                            else "recovery/revalidation-route.md", task_id=task.task_id,
                         ),
                         thread=thread,
                     )
@@ -2060,15 +2130,18 @@ class Orchestrator:
                         run, f"ADORE route {run.active_task_id} to validation"
                     )
                     self._successful_transition(run, "done", "validate")
-                    run.validation_evidence = {}
+                    run.validation_evidence = verification.lasting_evidence(
+                        run.validation_evidence)
                     self.store.save(run)
                     continue
-                if not run.validation_evidence and not self._record_aegis_completion(run, task):
+                if not self._task_closed(run) and not self._record_aegis_completion(run, task):
                     return
                 run.validation_evidence["deviations"] = list(task.deviations)
                 self.store.save(run)
                 if self._cancel_if_requested(run):
                     return
+                if self._verifies() and not self._verify_candidate(run, ticket):
+                    continue
                 if self.config.delivery.require_human_approval:
                     self._present_for_approval(run, ticket)
                 elif self._automatic_publication_ready(run, ticket):
@@ -2434,6 +2507,10 @@ class Orchestrator:
             parts.append(self.prompts.render(
                 "stage/recovery-context.md", context=_sanitize(failure_context),
             ))
+        findings = "" if task.done else verification.correction_prompt(
+            self.prompts, run.validation_evidence, task.task_id)
+        if findings:
+            parts.append(findings)
         if thread:
             parts.append(self.prompts.render("stage/human-thread.md", thread=thread))
         if instructions:
@@ -2627,6 +2704,7 @@ class Orchestrator:
             "source": "agent-aegis-journal", "stage": "done", "task_id": task.task_id,
             "deviations": list(task.deviations),
             "reported_checks": _sanitize("\n".join(task.log[-20:]), _MAX_EVIDENCE),
+            **verification.lasting_evidence(run.validation_evidence, findings=False),
         }
         run.candidate_fingerprint = fingerprint
         run.candidate_base_ref = target
@@ -2700,6 +2778,7 @@ class Orchestrator:
         ) or "- none recorded"
         return (
             f"{self.identity.tag} Candidate ready for ticket #{ticket.iid}.\n\n"
+            f"{self._verdict_lead(run, _VERDICT_COMMENT)}"
             f"- AEGIS task: `{run.active_task_id}`\n"
             "- AEGIS stage: done (reported by the agent)\n"
             f"- Changed files: {diff_files}\n"
@@ -2747,15 +2826,16 @@ class Orchestrator:
         Returns: True only for the current task's complete executor evidence.
         """
         evidence = run.validation_evidence
+        known = set(evidence) - {"verification", "verification_round"}
+        if not verification.valid_evidence(evidence):
+            return False
         if run.workflow == "direct":
-            return (set(evidence) - {"verification", "verification_round"}
-                    == {"summary", "implementation", "changed_files"}
-                    and verification.valid_evidence(evidence)
+            return (known == {"summary", "implementation", "changed_files"}
                     and evidence.get("implementation") == "completed"
                     and isinstance(evidence.get("summary"), str)
                     and type(evidence.get("changed_files")) is int
                     and evidence["changed_files"] >= 0)
-        observed = (set(evidence) == {"source", "stage", "task_id", "deviations", "reported_checks"}
+        observed = (known == {"source", "stage", "task_id", "deviations", "reported_checks"}
                     and evidence.get("source") == "agent-aegis-journal"
                     and evidence.get("stage") == "done"
                     and isinstance(evidence.get("reported_checks"), str))
@@ -2802,18 +2882,31 @@ class Orchestrator:
         if target != run.candidate_base_ref or fingerprint != run.candidate_fingerprint:
             self._invalidate_approval(run, ticket, "candidate or target changed after validation")
             return False
-        if self._verifies(run):
+        if self._verifies():
             record = verification.current_record(evidence, fingerprint, target)
             if record is None or record["result"] != verification.PASS:
                 self._invalidate_approval(
-                    run, ticket, "this candidate has not passed the model verification")
+                    run, ticket, "this candidate has not passed the model verification",
+                    unverified=True)
                 return False
         self.store.journal(run.run_id, "automatic-publication-authorized",
                            fingerprint=run.candidate_fingerprint, target=target)
         return True
 
-    def _invalidate_approval(self, run: RunState, ticket: Ticket, reason: str) -> None:
-        """Clear stale approval and require integration, validation and presentation."""
+    @staticmethod
+    def _return_to_validate(run: RunState) -> dict[str, Any]:
+        """Evidence of an AEGIS job whose agent has to return the closed task to validate."""
+        return {"agent_review_required": True,
+                **verification.lasting_evidence(run.validation_evidence, findings=False)}
+
+    def _invalidate_approval(self, run: RunState, ticket: Ticket, reason: str, *,
+                             unverified: bool = False) -> None:
+        """
+        Clear stale approval and require integration, validation and presentation.
+        unverified: The candidate is fresh and lacks only a passing verdict. An AEGIS task then
+                    stays closed, because its agent has nothing to validate again.
+        """
+        closed = unverified and run.workflow != "direct"
         if not self._reserve_execution(run):
             return
         try:
@@ -2822,15 +2915,18 @@ class Orchestrator:
             self._notification_transport_failure(run, "APPROVAL_INVALIDATION", exc)
             return
         run.lifecycle = "working"
-        run.stage = "validate"
-        run.validation_evidence = (
-            {**{key: value for key, value in run.validation_evidence.items()
-                if key in {"summary", "implementation"}},
-             **verification.lasting_evidence(run.validation_evidence, findings=False)}
-            if run.workflow == "direct" else {"agent_review_required": True}
-        )
-        run.candidate_fingerprint = ""
-        run.candidate_base_ref = ""
+        run.stage = "done" if closed else "validate"
+        if closed:
+            run.validation_evidence.pop("verification", None)
+        else:
+            run.validation_evidence = (
+                {**{key: value for key, value in run.validation_evidence.items()
+                    if key in {"summary", "implementation"}},
+                 **verification.lasting_evidence(run.validation_evidence, findings=False)}
+                if run.workflow == "direct" else self._return_to_validate(run)
+            )
+            run.candidate_fingerprint = ""
+            run.candidate_base_ref = ""
         run.approval_presented_at = ""
         run.approval_label_removed = False
         run.stage_failures = 0
@@ -2840,7 +2936,8 @@ class Orchestrator:
             run,
             "approval-invalidated",
             f"{self.identity.tag} Approval invalidated: {_sanitize(reason)}. "
-            "The target will be integrated and the candidate revalidated before publication. "
+            + ("A second model will verify it before publication. " if closed else
+               "The target will be integrated and the candidate revalidated before publication. ")
             + (f"A fresh `{self.config.delivery.approval_label}` approval is required.\n"
                if self.config.delivery.require_human_approval else "\n")
             + f"{self.identity.make_marker(run.run_id, 'approval-invalidated')}",
@@ -2933,9 +3030,9 @@ class Orchestrator:
                     run.run_id, mr_event, url=run.mr_url, iid=run.mr_iid
                 )
             self.forge.link_ticket(run.mr_iid, ticket.iid)
-            if run.workflow == "direct" and existing_review:
+            if existing_review and (run.workflow == "direct" or self._ever_verified(run)):
                 # Adoption, revision and interrupted publication all need the
-                # current approved evidence, not the branch's previous summary.
+                # current approved evidence, not the branch's previous summary or verdict.
                 self.forge.update_merge_request_body(run.mr_iid, self._mr_body(run, ticket))
             self.store.save(run)
         except ForgeError as exc:
@@ -2945,6 +3042,11 @@ class Orchestrator:
             self._fail_immediately(run, "PUBLICATION_FAILED", exc)
             return
         self._enter_review(run)
+
+    def _ever_verified(self, run: RunState) -> bool:
+        """Whether a published description of this job can hold a verdict."""
+        return any(event.get("event") == "verification-result"
+                   for event in self.store.read_journal(run.run_id))
 
     def _settle_worktree(self, run: RunState, reason: str) -> None:
         """
@@ -3005,6 +3107,7 @@ class Orchestrator:
             )
         return (
             f"Delivery for ticket #{ticket.iid}.\n\n"
+            f"{self._verdict_lead(run, _VERDICT_REVIEW)}"
             f"AEGIS task: `{run.active_task_id}`\n\n"
             f"Candidate fingerprint: `{run.candidate_fingerprint}`\n\n"
             "This MR/PR was opened by ADORE and must be reviewed and merged by a human.\n\n"
@@ -3023,18 +3126,24 @@ class Orchestrator:
         )
 
     @staticmethod
-    def _direct_candidate_body(run: RunState, limit: int) -> str:
+    def _verdict_lead(run: RunState, limit: int) -> str:
+        """
+        What the verifier said about this candidate, as the start of a text for people, or "".
+        The report of the agent is Markdown and could hide or imitate a verdict below it.
+        limit: Largest length of the verdict.
+        """
+        record = verification.current_record(
+            run.validation_evidence, run.candidate_fingerprint, run.candidate_base_ref)
+        return f"{verification.verdict_text(record, limit)}\n\n" if record else ""
+
+    def _direct_candidate_body(self, run: RunState, limit: int) -> str:
         """
         Render what the verifier said about this candidate, if anything, and the agent's report.
-        The report is Markdown of the agent and could hide or imitate a verdict below it.
         limit: Largest length of the verifier's part.
         """
         evidence = run.validation_evidence
-        record = verification.current_record(
-            evidence, run.candidate_fingerprint, run.candidate_base_ref)
-        verdict = f"{verification.verdict_text(record, limit)}\n\n" if record else ""
         return (
-            f"{verdict}"
+            f"{self._verdict_lead(run, limit)}"
             f"Agent summary (including its own checks):\n{evidence.get('summary', '')}\n\n"
             f"Changed files: {evidence.get('changed_files', '?')}\n\n"
             f"Candidate fingerprint: `{run.candidate_fingerprint}`\n\n"
@@ -4556,11 +4665,15 @@ class Orchestrator:
         return count
 
     def _budget_exceeded(self, run: RunState, *, include_launch: bool = True,
-                         measured: int | None = None) -> str:
-        """Return an exhausted budget; completion does not authorize another launch."""
+                         measured: int | None = None, launches: int = 1) -> str:
+        """
+        Return an exhausted budget; completion does not authorize another launch.
+        launches: How many launches the next step takes.
+        """
         budgets = self.config.budgets
-        if include_launch and run.iterations >= budgets.max_iterations:
-            return f"iteration budget reached ({run.iterations}/{budgets.max_iterations})"
+        if include_launch and run.iterations + launches > budgets.max_iterations:
+            needed = f"; the next step takes {launches} launches" if launches > 1 else ""
+            return f"iteration budget reached ({run.iterations}/{budgets.max_iterations}){needed}"
         if run.active_work_seconds(utc_now_iso()) >= budgets.max_wall_clock_seconds:
             return f"active work clock reached {budgets.max_wall_clock_seconds}s"
         if budgets.max_cost_usd > 0:

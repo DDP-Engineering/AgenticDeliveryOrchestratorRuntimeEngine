@@ -158,9 +158,9 @@ model = ""
 thinking = ""
 timeout_seconds = 180                # 30 to 1800; outside the job's budgets
 
-# A second model compares a finished Direct candidate with its ticket before approval or
+# A second model compares a finished candidate with its ticket before approval or
 # publication. Without human approval, only a passing verdict publishes. The change goes to
-# the model provider. ADORE runs no repository tests. AEGIS jobs are not verified yet.
+# the model provider. ADORE runs no repository tests. It applies to AEGIS and Direct jobs.
 # An empty model or thinking level means the project's own value from [executor].
 [verifier]
 enabled = false

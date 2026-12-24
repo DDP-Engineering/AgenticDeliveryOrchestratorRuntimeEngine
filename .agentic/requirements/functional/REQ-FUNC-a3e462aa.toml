@@ -2,11 +2,11 @@ schema = 1
 
 id = "REQ-FUNC-a3e462aa"
 
-title = "Correct a candidate that verification rejected"
+title = "Correct a Direct candidate that verification rejected"
 
 status = "active"
 
-requirement = """When the verifier requests changes and fewer than `verifier.max_rounds` corrections were made, the conductor shall return the job to build and give the implementation conversation the verifier's findings as literal data."""
+requirement = """When the verifier requests changes to a Direct candidate and fewer than `verifier.max_rounds` corrections were made, the conductor shall return the job to build and give the implementation conversation the verifier's findings as literal data."""
 
 verification = "Offline in both approval modes with 0, 1 and 3 rounds: never more corrections than configured; the next build prompt holds the findings and no failure that an earlier attempt has dealt with; a review revision by a person starts the count again."
 

@@ -926,12 +926,17 @@ class WorktreeManager:
     def candidate_changes(self, run_id: str, target: str) -> tuple[list[dict[str, str]], bytes]:
         """
         Read what the committed candidate changes against its target.
+        The target can be newer than what the candidate has integrated, when another job
+                    fetched it meanwhile. The comparison starts at the last commit of the
+                    target that the candidate contains, so work that others merged is not
+                    listed as its deletion. When that commit is not certain, it starts at the
+                    target itself, which only shows more.
         The agent can write the clone's `.git` and every file of the candidate. So this uses
                     plumbing without external drivers, substituted objects or hidden
                     submodules: nothing written there shortens the list. A file that
                     `.gitattributes` marks as binary has no text in the patch.
         run_id: Stable run identifier.
-        target: Exact target commit that the candidate has integrated.
+        target: Exact target commit of the candidate.
         Returns: `status` (Git's letter) and `path` of every changed file, a rename as a
                     deletion and an addition; and the complete patch.
         Raises IsolationError: Invalid target, unreadable names or a Git failure.
@@ -939,16 +944,28 @@ class WorktreeManager:
         if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", target) is None:
             raise IsolationError("invalid candidate target commit")
         worktree = str(self.path_for(run_id))
+        self.scrub_container_worktree_config()
+        # A false history (grafts, a commit graph) could make a commit of the candidate this base.
+        common = self.runner(
+            ["git", "-C", worktree, "--no-replace-objects", "-c", "core.commitGraph=false",
+             "merge-base", "--all", target, "HEAD"],
+            env={**os.environ, "GIT_GRAFT_FILE": "/dev/null"})
+        if common.exit_code not in {0, 1}:
+            raise IsolationError("git merge-base failed", common.argv, common.stderr)
+        shallow = self._run_wt(worktree, "rev-parse", "--is-shallow-repository").stdout.strip()
+        found = common.stdout.split()
+        # With several common commits or a cut history, an older one could hide a change.
+        base = found[0] if len(found) == 1 and shallow == "false" else target
         compare = ("--no-replace-objects", "diff-tree", "-r", "--no-renames", "--no-ext-diff",
                    "--no-textconv", "--no-color", "--ignore-submodules=none")
-        names = self._run_wt(worktree, *compare, "-z", "--name-status", target, "HEAD")
+        names = self._run_wt(worktree, *compare, "-z", "--name-status", base, "HEAD")
         fields = names.stdout_bytes.decode("utf-8", errors="replace").split("\0")
         if fields.pop() or len(fields) % 2:
             raise IsolationError("unreadable list of changed files")
         files = [{"status": status, "path": path}
                  for status, path in zip(fields[::2], fields[1::2], strict=True)]
         patch = self._run_wt(worktree, *compare, "--src-prefix=a/", "--dst-prefix=b/", "-p",
-                             target, "HEAD")
+                             base, "HEAD")
         return files, patch.stdout_bytes
 
     def ref_head(self, ref: str) -> str:

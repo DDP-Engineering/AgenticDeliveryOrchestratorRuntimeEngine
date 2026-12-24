@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-276f6aad"
+
+title = "Start an AEGIS correction only with its launches left"
+
+status = "active"
+
+requirement = """If fewer than two launches of the job remain when the verifier requests changes to an AEGIS candidate, then the conductor shall treat the rejection as final and keep the closed candidate with its verdict."""
+
+verification = "Offline in both approval modes with one launch left: no correction starts; the candidate is presented with its findings, or the job stops with `VERIFICATION_REJECTED`. With two left the correction runs."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification_aegis.py::test_a_correction_needs_a_launch_to_return_and_one_to_correct", "04_Software/tests/test_verification_aegis.py::test_the_last_launches_go_to_the_correction"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -271,7 +271,7 @@ stage_timeout_overrides = { build = 5400, validate = 3600 }
 
 ADORE does not execute a separately configured repository verification command.
 The agent selects and reports checks from the repository instructions. A second model
-can [verify a Direct candidate](#verification-before-pr) by reading it. AEGIS
+can [verify a candidate](#verification-before-pr) by reading it. AEGIS
 completion comes from its task journal; Direct retains the implementation summary.
 Direct implementation uses the build timeout override or the general attempt limit.
 
@@ -346,15 +346,14 @@ timeout_seconds = 900
 ```
 
 A second model session compares a finished change with its ticket before anybody is asked to
-approve it and before it is published. It applies to Direct jobs only for now; AEGIS jobs run as
-before. The session can read and search the job's files, but cannot change or run anything, and
-ADORE runs no repository tests. The change goes to the project's model provider, which may charge
-for the session.
+approve it and before it is published, in AEGIS and Direct jobs. The session can read and search the
+job's files, but cannot change or run anything, and ADORE runs no repository tests. The change goes
+to the project's model provider, which may charge for the session.
 
 | Verdict | With human approval | Without human approval |
 | --- | --- | --- |
 | Passed | The candidate waits for approval with the verdict. | The candidate is published with the verdict in the PR/MR. |
-| Changes requested, a round is left | The job returns to build with the findings, and the new candidate is verified again. | The same. |
+| Changes requested, a round is left | The implementer gets the findings, and the new candidate is verified again. | The same. |
 | Changes requested, no round is left | The candidate waits for approval with the findings first. | The job stops with `VERIFICATION_REJECTED`. |
 | Not completed | The candidate waits for approval with the reason. | The job stops with `VERIFICATION_UNAVAILABLE`. |
 
@@ -364,12 +363,23 @@ ADORE never counts it as passed. A network or rate-limit error is tried once mor
 delay of `retry_backoff_seconds`. When the target branch moved meanwhile, the candidate is verified
 again with the new target.
 
+For a correction, a Direct job returns to build. An AEGIS task is closed when its candidate is
+verified, and ADORE never edits its journal. The agent therefore returns the task to validate in one
+session, and corrects the change, records it and closes the task again in the next one. Such a
+correction takes two launches; when fewer are left, the verdict is final. An agent that does not
+return the closed task stops the job with `REVALIDATION_ROUTE_MISSING` after `max_stage_failures`
+attempts.
+
+The session about an AEGIS candidate also gets the deviations that the task records. A recorded
+deviation is no blocking finding by itself, but it is a statement of the implementer and excuses
+nothing. The verification is no AEGIS stage and does not replace the agent's own validation.
+
 | Key | Meaning | Default |
 | --- | --- | --- |
-| `enabled` | Verify each finished candidate of a Direct job. In Settings it also shows the other four fields. | `false` |
+| `enabled` | Verify each finished candidate. In Settings it also shows the other four fields. | `false` |
 | `model` | Model of the project's own provider that verifies. Empty means `[executor] model`. | `""` |
 | `thinking` | Thinking level of that model. Empty means `[executor] thinking`. | `""` |
-| `max_rounds` | How often a verdict may return the job to build, 0..3. With `0` the first verdict is final. A revision requested on the PR/MR or a pipeline repair starts the count again. | `1` |
+| `max_rounds` | How often a verdict may send the change back for a correction, 0..3. With `0` the first verdict is final. A revision requested on the PR/MR or a pipeline repair starts the count again. | `1` |
 | `timeout_seconds` | Time for one session, 60..3000 seconds. | `900` |
 
 Each session counts as one launch and adds to the active time and cost of the job. When the budget
@@ -377,7 +387,8 @@ allows no further launch, the finished candidate is not failed for that: the ver
 completed. The model and level rules are those of [Failure diagnosis](#failure-diagnosis).
 
 A verdict belongs to one candidate and one target commit. When either changes, it is dropped and
-the integrated candidate is verified again. A candidate that already waited for approval when the
+the integrated candidate is verified again; the agent of an AEGIS job validates it again before that.
+Corrections already made still count. A candidate that already waited for approval when the
 option was turned on can still be approved without a verification.
 
 A stopped job keeps its worktree. **Retry** after `VERIFICATION_UNAVAILABLE` repeats only the
@@ -517,7 +528,7 @@ administrator may change it in **PR/MR and review** through the reviewed setting
 flow when the project has no unfinished jobs. When disabled, ADORE publishes a
 validated candidate automatically after checking its fingerprint and target;
 validation, guarded pushes and the human merge decision remain required. With
-[Verification before PR](#verification-before-pr) on, a Direct candidate is published
+[Verification before PR](#verification-before-pr) on, a candidate is published
 only after its own passing verdict. The
 policy also applies to revisions and explicit publication retries. A project
 already in review stays there. Changing TOML outside the UI takes effect at the

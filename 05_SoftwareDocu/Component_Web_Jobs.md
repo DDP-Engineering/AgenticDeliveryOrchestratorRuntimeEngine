@@ -230,7 +230,8 @@ Snapshots are bounded to 150 KiB JSON, 500 diagnostic records and 64 KiB per str
 
 A session of the [verification](Component_Verification.md) has the stage or context `verify`.
 The timeline shows its events without a stage and without an attempt number, because the
-job stays at Validation; the latest attempt stays the one of the implementation. Its archives
+job stays at its stage: `validate` in a Direct job, `done` in an AEGIS job. The latest attempt
+of a Direct job stays the one of the implementation. Its archives
 `verify-attempt-N` are not offered as agent sessions yet.
 
 Event stage comes from its saved context/destination, never today's job stage
