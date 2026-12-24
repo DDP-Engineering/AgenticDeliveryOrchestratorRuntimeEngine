@@ -53,11 +53,36 @@ Cu **Verificare înainte de PR** activată în [Setări](/help/settings#groups),
 
 O corectare la o lucrare AEGIS consumă două lansări: una readuce task-ul, alta corectează modificarea. Dacă au rămas mai puține, verdictul este final. Pentru o lucrare AEGIS, sesiunea primește și abaterile notate în task. O abatere notată nu este, singură, un motiv de respingere a modificării.
 
-Verdictul apare în comentariul de aprobare de pe tichet și în descrierea PR/MR. Fiecare verificare se adună la lansările, timpul activ și costul lucrării, iar furnizorul modelului o poate taxa.
+Verdictul apare pe pagina lucrării, în comentariul de aprobare de pe tichet și în descrierea PR/MR.
 
 **Reîncearcă** după `VERIFICATION_UNAVAILABLE` repetă doar verificarea. După `VERIFICATION_REJECTED`, agentul primește constatările pentru încă o corectare.
 
 > Un verdict favorabil este părerea unui model și poate fi greșit. Integrarea rămâne decizia unei persoane.
+
+### Verdictul pe pagina lucrării {#verdict}
+
+**Detalii lucrare** arată panoul **Verificare făcută de un model** cât timp rulează o verificare și după ea. Panoul rămâne și dacă opțiunea este dezactivată mai târziu. O lucrare fără verificare nu are acest panou.
+
+- **În curs**: un al doilea model compară modificarea cu tichetul.
+- **Trecută** sau **Modificări cerute**: rezumatul, modelul, ora și corectările făcute înainte de acest rezultat. Întâi vin constatările blocante, apoi observațiile, fiecare cu fișierul, linia, problema și rezultatul așteptat.
+- **Nefinalizată**: motivul pentru care nu există un verdict.
+
+Cât timp agentul corectează modificarea, panoul spune acest lucru și arată verdictul care a dus la corectare. Dacă modificarea s-a schimbat după verdict, panoul spune că rezultatul este pentru un candidat anterior. Constatările sunt text simplu: linkurile și formatarea din ele nu sunt active.
+
+### Costul și alegerea modelului {#verification-cost}
+
+Fiecare verificare este încă o lansare și o sesiune completă de model. Ea citește tichetul, modificarea și fișiere din repository, deci o modificare mare consumă mai multe tokenuri. Se adună la lansările, timpul activ și costul lucrării, iar furnizorul modelului o poate taxa.
+
+| Desfășurarea lucrării | Lucrare directă | Lucrare AEGIS |
+|---|---|---|
+| Trecută din prima | 1 lansare în plus | 1 lansare în plus |
+| O corectare, apoi trecută | 3 lansări în plus | 4 lansări în plus |
+
+O sesiune repetată, de exemplu după o eroare de rețea, adaugă o lansare.
+
+La **Modelul verificării** alege alt model decât cel care face modificarea. Același model trece ușor a doua oară peste propriile greșeli.
+
+> Înainte să activezi opțiunea, verifică **Numărul maxim de lansări ale executorului per lucrare** în Setări. Dacă nu mai rămâne nicio lansare, verificarea nu este finalizată, iar fără aprobare umană lucrarea se oprește.
 
 ## Clarificare {#clarification}
 
@@ -157,7 +182,7 @@ Detaliile înlocuiesc lista din care au fost deschise. Deasupra titlului sunt **
 
 **Sesiunile agentului** deschide sesiunea curentă sau ultima sesiune încheiată. Conversația arată promptul inițial, răspunsurile agentului, mesajele utilizatorului și apelurile/rezultatele instrumentelor care pot fi extinse. Răspunsurile folosesc Markdown lizibil. Mesajele apar direct, cu un singur autor; raționamentul și instrumentele pot fi extinse. Consumul rămâne în panoul din dreapta.
 
-Pi păstrează o conversație de implementare pentru lucrare între etape, continuări și corecții. Procesele pot reporni la checkpointuri; conversația se reia cu contextul și compactarea automată Pi. Selectorul arată în continuare încercările înregistrate, fiecare cu activitatea și consumul propriu. Revizuirile independente folosesc contexte separate când politica repository-ului le cere.
+Pi păstrează o conversație de implementare pentru lucrare între etape, continuări și corecții. Procesele pot reporni la checkpointuri; conversația se reia cu contextul și compactarea automată Pi. Selectorul arată în continuare încercările înregistrate, fiecare cu activitatea și consumul propriu. Revizuirile independente folosesc contexte separate când politica repository-ului le cere. Și o sesiune a [verificării](#verification) este separată. Selectorul o numește **Verificare**, cât timp rulează și după ce s-a încheiat, și îi arată textul fără formatare.
 
 Sesiune, selectorul și activitatea în direct sunt pe același rând, deasupra conversației, aliniate cu lățimea acesteia. Conversația folosește înălțimea disponibilă și se derulează în interior când apar mesaje noi. Butoanele de trimitere sunt în dreapta câmpului pe ecrane late și sub el pe ecrane înguste.
 
@@ -174,6 +199,8 @@ Introdu un **Mesaj pentru agent** la baza conversației curente. **Trimite acum*
 Mesajul apare în conversație cu **În așteptare**, **Primit de agent** sau eroare. Primit confirmă recepția, nu finalizarea lucrului. Erorile de introducere sunt explicate la trimitere: 1–4000 de caractere fără NUL și cel mult 256 de instrucțiuni păstrate pe lucrare.
 
 Instrucțiunile neconfirmate rămân în așteptare pentru o sesiune ulterioară. Primirea confirmată este salvată în lucrare și publicată pe tichet; erorile temporare ale comentariului sunt reîncercate separat.
+
+Modelul care verifică nu primește mesaje. Cât timp rulează, este disponibil doar **Pune mesajul în așteptare**, iar ADORE dă mesajul următoarei sesiuni a agentului. Dacă modificarea trece verificarea, s-ar putea să nu mai existe una. Mesajul rămâne atunci **În așteptare**, iar conversația spune că nicio sesiune nu l-a primit.
 
 ## Bugetele lucrării {#budgets}
 

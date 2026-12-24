@@ -157,7 +157,7 @@ export function readJobDetail(value: unknown, project: string, run: string): Job
   else if ("direct" in job) invalid();
   for (const event of job.timeline!) if (!event || !stamp(event.ts) || !string(event.event) || !event.event ||
     (event.attempt !== undefined && event.attempt !== null && (!count(event.attempt) || event.attempt < 1)) ||
-    event.stage !== null && (!stages.includes(event.stage as typeof stages[number]) ||
+    event.stage !== null && !(event.stage === "verify" && event.event === "stage-launch") && (!stages.includes(event.stage as typeof stages[number]) ||
       job.workflow === "direct" && !["build", "validate", "done"].includes(event.stage)
         && !(event.stage === "publishing" && event.event === "reset"))) invalid();
   return job as Job & { timeline: NonNullable<Job["timeline"]> };

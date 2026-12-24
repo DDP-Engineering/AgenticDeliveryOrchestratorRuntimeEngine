@@ -144,6 +144,18 @@ test("stage failure labels exist in all four locales", async () => {
 const directJob = () => ({...job(), workflow:"direct", timeline:[], direct:{attempt:2}});
 const detailOf = row => readJobDetail({job: row, complete: true, snapshot}, id, "one");
 
+test("a verification is a stage of its launch only, never of the job", async () => {
+  const { workflowStageLabel } = await import("../src/jobCopy.ts");
+  const launch = { ts: null, event: "stage-launch", stage: "verify" };
+  for (const row of [directJob(), { ...job(), timeline: [] }]) {
+    assert.equal(detailOf({ ...row, timeline: [launch] }).timeline[0].stage, "verify");
+    assert.throws(() => detailOf({ ...row, stage: "verify" }));
+    for (const event of ["gate-started", "stage-failed", "verification-result"]) assert.throws(() => detailOf({ ...row, timeline: [{ ...launch, event }] }), event);
+  }
+  const labels = ["en", "fr", "de", "ro"].map(locale => workflowStageLabel("verify", "aegis", key => messages[locale][key]));
+  assert.deepEqual(labels, ["Verification", "Vérification", "Prüfung", "Verificare"]);
+});
+
 test("direct stage labels and timeline use the interface terms in every locale", async () => {
   const {directCopy, workflowStageLabel} = await import("../src/jobCopy.ts");
   for (const locale of ["en", "fr", "de", "ro"]) {

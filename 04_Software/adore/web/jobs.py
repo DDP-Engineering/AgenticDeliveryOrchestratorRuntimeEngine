@@ -312,8 +312,8 @@ def _job_history(run: RunState, raw: bytes | None, updated: str | None,
         if (direct and stage is not None and stage not in {"build", "validate", "done"}
                 and not (stage == "publishing" and name == "reset")):
             raise JobReadError("run_journal_corrupt")
-        launched = name == "stage-launch" and event.get("stage") != CONTEXT
-        if launched:
+        verifying = name == "stage-launch" and event.get("stage") == CONTEXT
+        if name == "stage-launch" and not verifying:
             attempt = event["attempt"]
         elif name == "parked":
             parked = event
@@ -329,8 +329,8 @@ def _job_history(run: RunState, raw: bytes | None, updated: str | None,
             last = instant
         if detail:
             timeline.append({"ts": stamp, "event": _text(name, "run_journal_corrupt"),
-                             "stage": stage,
-                             "attempt": attempt if launched else None})
+                             "stage": CONTEXT if verifying else stage,
+                             "attempt": event["attempt"] if name == "stage-launch" else None})
     history["last_activity_at"] = last.isoformat() if last else None
     if detail:
         history["timeline"] = timeline

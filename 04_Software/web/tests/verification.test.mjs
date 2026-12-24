@@ -1,0 +1,97 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {readVerification,verificationReasons} from "../src/verificationModel.ts";
+import {verificationCopy} from "../src/verificationCopy.ts";
+import {errorMessages} from "../src/errors.ts";
+import {jobDetailsCopy} from "../src/jobDetailsCopy.ts";
+import {messages} from "../src/i18n.ts";
+import {instructionCopy} from "../src/instructionCopy.ts";
+import {conversationCopy} from "../src/conversationCopy.ts";
+import {implementationSettingLabel} from "../src/settingsCopy.ts";
+import {settingHelp} from "../src/settingHelp.ts";
+import {helpOutline,parseHelp} from "../src/help/markdown.ts";
+
+const source=readFileSync(new URL("../../adore/verification.py",import.meta.url),"utf8");
+const finding={severity:"blocking",file:"src/app.py",line:7,problem:"<b>x</b>",expected:"A check."};
+const record={result:"changes_requested",reason:"",summary:"One case is missing.",findings:[finding,{...finding,severity:"note"}],model:"review-model",round:0,at:"2026-12-24T10:00:00+00:00"};
+const unfinished={...record,result:"not_completed",reason:"timeout",summary:"",findings:[]};
+const view=(status,row=record)=>({project_id:"p",run_id:"r",verification:{status,record:row}});
+const read=value=>readVerification(value,"p","r");
+const locales=["en","fr","de","ro"];
+
+test("the page knows exactly the reasons the server can save",()=>{
+  const block=source.match(/^REASONS = \{([\s\S]*?)^\}/m);
+  assert.deepEqual([...block[1].matchAll(/^ {4}"([^"]+)":/gm)].map(match=>match[1]),[...verificationReasons]);
+});
+
+test("a verification is read only for its job and only in its checked shape",()=>{
+  assert.equal(read({project_id:"p",run_id:"r",verification:null}),null);
+  for(const status of ["running","interrupted"])assert.deepEqual(read(view(status,null)),{status,record:null});
+  for(const status of ["current","outdated","correcting","correction_stopped"])assert.deepEqual(read(view(status)),{status,record});
+  assert.equal(read(view("current",unfinished)).record.reason,"timeout");
+  assert.equal(read(view("current",{...record,result:"pass",findings:[]})).record.result,"pass");
+  const found=change=>view("current",{...record,findings:[{...finding,...change}]});
+  for(const bad of [
+    null,{},{...view("current"),project_id:"other"},{...view("current"),run_id:"other"},
+    view("passed"),view("running"),view("interrupted"),view("current",null),view("correcting",null),
+    view("correcting",unfinished),view("correction_stopped",{...record,result:"pass",findings:[]}),
+    view("current",{...record,result:"approved"}),view("current",{...record,reason:"timeout"}),
+    view("current",{...record,summary:""}),view("current",{...record,summary:{html:"x"}}),
+    view("current",{...record,findings:{}}),view("current",{...record,findings:[]}),
+    view("current",{...record,result:"pass"}),view("current",{...record,model:7}),
+    view("current",{...record,round:-1}),view("current",{...record,round:1.5}),view("current",{...record,at:"yesterday"}),
+    view("current",{...unfinished,reason:"interrupted"}),view("current",{...unfinished,reason:""}),
+    view("current",{...unfinished,summary:"x"}),view("current",{...unfinished,findings:[finding]}),
+    found({severity:"fatal"}),found({file:""}),found({line:0}),found({line:"7"}),found({problem:""}),found({expected:null}),
+  ])assert.throws(()=>read(bad),JSON.stringify(bad));
+});
+
+test("every text exists in four languages and always limits what a verdict is worth",()=>{
+  const texts=(value,path="")=>typeof value==="string"?[[path,value]]:Object.entries(value).flatMap(([key,item])=>texts(item,`${path}.${key}`));
+  const english=texts(verificationCopy.en);
+  const events=["verification-result","verification-correction","verification-discarded"];
+  for(const locale of locales){
+    assert.ok(errorMessages[locale].verification_corrupt,locale);
+    const own=texts(verificationCopy[locale]);
+    assert.deepEqual(own.map(([path])=>path),english.map(([path])=>path));
+    for(const [path,value] of own)assert.ok(value.trim(),`${locale}${path}`);
+    assert.match(verificationCopy[locale].hint,/ADORE .*(tests|testele)/i,locale);
+    assert.deepEqual(Object.keys(verificationCopy[locale].reasons).sort(),[...verificationReasons,"interrupted"].sort());
+    for(const name of [...events,"verification-start"])assert.ok(jobDetailsCopy[locale].events[name],`${locale}:${name}`);
+  }
+  assert.ok(!/\bjob/i.test(JSON.stringify([verificationCopy.ro,events.map(name=>jobDetailsCopy.ro.events[name])])));
+});
+
+test("a message during a verification is explained in four languages",()=>{
+  for(const locale of locales){
+    for(const key of ["verifying","undelivered"])assert.ok(instructionCopy[locale][key].length>30,`${locale}:${key}`);
+    if(locale!=="en")for(const key of ["verifying","undelivered"])assert.notEqual(instructionCopy[locale][key],instructionCopy.en[key]);
+    assert.ok(conversationCopy[locale].verifier,locale);
+  }
+  assert.ok(!/\bjob/i.test(instructionCopy.ro.verifying+instructionCopy.ro.undelivered+conversationCopy.ro.verifier));
+});
+
+test("the help explains the option, its cost, the choice of the model and the launch limit",()=>{
+  const words={en:[/tokens/,/more launch\b/,/a model other than the one that implements/,/launch limit/],
+    fr:[/jetons/,/lancement de plus/,/un autre modèle que celui qui réalise/,/limite de lancements/],
+    de:[/Token/,/weiterer Start/,/ein anderes Modell als das, das/,/Limit der Starts/],
+    ro:[/tokenuri/,/lansare în plus/,/alt model decât cel care face/,/limita de lansări/]};
+  for(const locale of locales){
+    const jobs=readFileSync(new URL(`../src/help/content/${locale}/jobs.md`,import.meta.url),"utf8"),copy=verificationCopy[locale];
+    const part=id=>jobs.split(`{#${id}}`)[1].split(/^##/m)[0];
+    assert.deepEqual(helpOutline(parseHelp(jobs)).map(item=>item.id).filter(id=>id.startsWith("ver")),["verification","verdict","verification-cost"]);
+    assert.ok(part("verification").includes("AEGIS"),locale);
+    const panel=part("verdict");
+    for(const name of [copy.title,copy.results.pass,copy.results.changes_requested,copy.results.not_completed.replace(/\s*:$/,""),jobDetailsCopy[locale].details])
+      assert.ok(panel.includes(`**${name}**`),`${locale}: ${name}`);
+    const cost=part("verification-cost"),[tokens,launch,other,limit]=words[locale];
+    for(const text of [tokens,launch,other])assert.match(cost,text,locale);
+    for(const key of ["verifier.model","budgets.max_iterations"])assert.ok(cost.includes(`**${implementationSettingLabel(key,locale)}**`),`${locale}: ${key}`);
+    assert.match(cost,/^\|.*\b3 .*\b4 .*\|$/m);
+    assert.match(settingHelp("verifier.enabled",locale),limit);
+    assert.match(settingHelp("verifier.model",locale),other);
+    assert.ok(part("agent-sessions").includes(`**${messages[locale].verifyStage}**`),locale);
+    for(const name of [conversationCopy[locale].queue,instructionCopy[locale].queued])assert.ok(part("instructions").includes(`**${name}**`),`${locale}: ${name}`);
+  }
+});

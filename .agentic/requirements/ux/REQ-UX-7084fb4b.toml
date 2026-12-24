@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-7084fb4b"
+
+title = "State what a verdict is worth"
+
+status = "active"
+
+requirement = """The verification panel shall state in every state that a verdict is the opinion of a model, which can be wrong, and that ADORE ran no repository tests."""
+
+verification = "Browser: both statements are visible in each state and language."
+
+affected_paths = ["04_Software/web/src/JobVerification.tsx", "04_Software/web/src/verificationModel.ts", "04_Software/web/src/verificationCopy.ts"]
+
+linked_tests = ["04_Software/web/e2e/jobVerification.spec.ts", "04_Software/web/tests/verification.test.mjs"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

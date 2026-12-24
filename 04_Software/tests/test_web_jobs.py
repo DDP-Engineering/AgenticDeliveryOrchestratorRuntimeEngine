@@ -1087,7 +1087,7 @@ def test_event_stage_comes_from_recorded_context_and_transition_only(tmp_path):
 
 @pytest.mark.parametrize("workflow", ["direct", "aegis"])
 def test_a_verified_job_stays_readable(tmp_path, workflow):
-    """A verifier launch is no stage and no implementation attempt of the job."""
+    """A verifier launch is its own entry, and no implementation attempt of the job."""
     _, items, stores, app = _fixture(tmp_path)
     store = stores[0]
     archive = _executor_archive(store)
@@ -1114,14 +1114,15 @@ def test_a_verified_job_stays_readable(tmp_path, workflow):
         job = response.json()["job"]
         assert job.get("direct") == ({"attempt": 2} if workflow == "direct" else None)
         assert [(row["event"], row["stage"], row["attempt"]) for row in job["timeline"]][1:] == [
-            ("stage-launch", "build", 2), ("stage-launch", None, None), ("usage", None, None),
+            ("stage-launch", "build", 2), ("stage-launch", "verify", 1), ("usage", None, None),
             ("executor-artifacts", None, None), ("verification-result", None, None)]
         output = client.get(base + "/executor-output").json()
         assert (output["availability"], output["stage"], output["attempt"]) == (
             "observed", None, 3)
         listed = client.get(base + "/sessions")
         assert listed.status_code == 200, listed.text
-        assert [item["id"] for item in listed.json()["sessions"]] == [archive.name]
+        assert {(item["id"], item["stage"]) for item in listed.json()["sessions"]} == {
+            (archive.name, "build"), (verifier.name, "verify")}
 
 
 @pytest.mark.parametrize("name,detail", [

@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-2cdbd4c2"
+
+title = "Explain the verification panel and its cost in the help"
+
+status = "active"
+
+requirement = """The help shall explain for AEGIS and Direct jobs what a verification does and what its panel shows, name its cost in launches and tokens, recommend a model other than the implementer's, and tell operators to check the launch limit before they turn the option on."""
+
+verification = "Web unit test: the help section names all of it in the four languages."
+
+affected_paths = ["04_Software/web/src/help/content/en/jobs.md", "04_Software/web/src/help/content/fr/jobs.md", "04_Software/web/src/help/content/de/jobs.md", "04_Software/web/src/help/content/ro/jobs.md", "04_Software/web/src/settingHelp.ts"]
+
+linked_tests = ["04_Software/web/tests/verification.test.mjs", "04_Software/web/tests/help.test.mjs"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

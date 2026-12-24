@@ -32,7 +32,7 @@ export const directCopy = {
 export function workflowStageLabel(stage: string, workflow: Workflow, t: (key: MessageKey) => string): string {
   const keys: Record<string, MessageKey> = {frame: "frameStage", specify: "specifyStage", design: "designStage",
     build: workflow === "direct" ? "directImplementationStage" : "buildStage",
-    validate: workflow === "direct" ? "directValidationStage" : "validateStage", done: "done", publishing: "publishingStatus"};
+    validate: workflow === "direct" ? "directValidationStage" : "validateStage", done: "done", publishing: "publishingStatus", verify: "verifyStage"};
   return keys[stage] ? t(keys[stage]) : stage;
 }
 

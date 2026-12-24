@@ -162,7 +162,8 @@ completion marker can finish recovery without repeating a successful launch.
 AEGIS completion records the agent's done journal, task identity, deviations and
 bounded log evidence against the clean candidate/target. The same second model then
 checks that candidate while the task stays at done. Only the agent returns a rejected
-task to validate, over the route that also serves a changed candidate.
+task to validate, over the route that also serves a changed candidate. That session gets no queued
+instruction while the verifier is on or its findings are open; the session that corrects the change gets it.
 
 ADORE runs no independent repository verification command and does not rerun an
 AEGIS strict suite after agent completion. Agent-selected checks and recorded

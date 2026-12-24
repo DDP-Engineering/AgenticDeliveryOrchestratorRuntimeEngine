@@ -75,6 +75,14 @@ right-hand panel; they measure consumed work and do not imply stage progress.
   when there is neither a record nor something to start. `diagnosisModel.ts` refuses every other
   shape. All texts of the model are rendered as plain React text, never as Markdown or a link.
   The panel reads again every five seconds while a diagnosis waits or runs, or may still start.
+- `JobVerification.tsx` stands after it and shows the [verification](Component_Verification.md#job-page):
+  the state or the verdict, the model, the corrections made before, the time and the summary, then the
+  blocking findings and the notes. A line above the verdict says that the agent is correcting, that the
+  correction stopped, or that the result is for an earlier candidate. The panel always says that a model
+  can be wrong and that ADORE ran no repository tests. Every state has a sign and a text besides its
+  color. Without a verification there is no panel. An error stays inside the panel. A damaged or foreign
+  record removes the last result; after another failed read it stays, and without one there is no panel. `verificationModel.ts` refuses every other shape, and all texts are plain React text. The panel
+  reads again when the job changes, and every five seconds only while a verification runs or after an error.
 
 ### Agent sessions
 
@@ -98,6 +106,11 @@ from different attempts into one transcript.
 `InstructionComposer.tsx` provides Message to the agent with Send now and Queue
 message to its right. Empty drafts and historical selections cannot submit.
 Between launches, following the current job keeps Queue message available.
+While the live session is a verifier, Send now is off and a note says who gets a queued message. A
+message that is still queued when the job no longer works says that no session received it.
+
+A session of the verification has the stage `verify` and its own name in the selector. Its author is
+Verifier, and its texts are shown without Markdown, because they repeat ticket, diff and findings.
 The draft remains local until submission; acknowledgement updates the durable
 instruction status. See [Instructions](Component_Instructions.md) for delivery
 semantics and crash boundaries. Green primary buttons and outlined secondary

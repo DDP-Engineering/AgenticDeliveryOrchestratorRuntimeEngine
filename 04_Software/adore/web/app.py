@@ -162,6 +162,7 @@ from adore.web.implementation_settings import (
     set_collection,
     valid_collection,
 )
+from adore.web.job_verification import read_job_verification
 from adore.web.jobs import JobReadError, read_job_budget, read_jobs, read_overview_jobs, sort_jobs
 from adore.web.model_connection import probe_model_connection
 from adore.web.repository_source import (
@@ -5628,6 +5629,18 @@ def create_app(home: str | Path | None = None,
         web.audit(user["id"], "diagnosis-requested", item.name,
                   resource_type="job", resource_id=run_id)
         return diagnosis_view(item, run_id)
+
+    @app.get("/api/v1/jobs/{project_id}/{run_id}/verification")
+    def job_verification(project_id: str, run_id: str,
+                         user: Annotated[dict, Depends(principal)]) -> JSONResponse:
+        """Read the last verification of one authorized job, whatever the setting is now."""
+        item, row, _ = selected_job(user, project_id, run_id)
+        shown = read_job_verification(
+            _store_for(profiles, item), run_id, row["state_revision"])
+        if item not in job_projects(user, project_id):
+            raise JobReadError("job_snapshot_changed", 409)
+        return JSONResponse({"project_id": project_id, "run_id": run_id,
+                             "verification": shown}, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/v1/jobs/{project_id}/{run_id}/sessions")
     def job_sessions(project_id: str, run_id: str,

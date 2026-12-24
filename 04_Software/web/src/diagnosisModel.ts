@@ -16,11 +16,11 @@ export type Diagnosis={failure:{at:string;code:string};created_at:string;model:s
   {status:"unavailable";reason:DiagnosisReason;answer:null});
 export type DiagnosisView={can_start:boolean;diagnosis:Diagnosis|null};
 
-const invalid=():never=>{throw new ApiError("unexpected_response");};
-const object=(value:unknown):Record<string,unknown>=>value!==null&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:invalid();
-const text=(value:unknown)=>typeof value==="string"&&value.trim()!=="";
-const oneOf=(value:unknown,values:readonly string[])=>typeof value==="string"&&values.includes(value);
-const timestamp=(value:unknown)=>typeof value==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)&&Number.isFinite(Date.parse(value));
+export const invalid=():never=>{throw new ApiError("unexpected_response");};
+export const object=(value:unknown):Record<string,unknown>=>value!==null&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:invalid();
+export const text=(value:unknown)=>typeof value==="string"&&value.trim()!=="";
+export const oneOf=(value:unknown,values:readonly string[])=>typeof value==="string"&&values.includes(value);
+export const timestamp=(value:unknown)=>typeof value==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(value)&&Number.isFinite(Date.parse(value));
 
 function checkAnswer(value:unknown):void {
   const answer=object(value);

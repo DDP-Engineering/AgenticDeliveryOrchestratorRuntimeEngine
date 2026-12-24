@@ -163,6 +163,9 @@ read other files of the job's environment.
 - ADORE reads the verdict from the session itself, not from a file, and refuses every answer that
   is not exactly the expected one. Recognizable credentials in it are masked before it is saved
   or posted.
+- The job page shows the verdict only to users with access to the project, as plain text without active
+  links, and only when the whole record passes the checks. The session itself is shown as recorded, under
+  the rules of all [agent sessions](#recorded-agent-session-visibility).
 - The session runs in the job's own container or native account. Processes and tools that the
   implementer left there could disturb it. ADORE checks the candidate again after the session.
 

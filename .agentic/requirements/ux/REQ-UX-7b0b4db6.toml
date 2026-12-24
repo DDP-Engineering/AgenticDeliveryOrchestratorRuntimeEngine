@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-7b0b4db6"
+
+title = "Name an instruction that reached no session"
+
+status = "active"
+
+requirement = """If a job is no longer working and an instruction was not delivered, then the agent sessions shall say at that instruction that no session received it and when it would still be delivered."""
+
+verification = "Browser: a queued message of a finished job shows the text in four languages; a delivered one does not."
+
+affected_paths = ["04_Software/web/src/SessionView.tsx", "04_Software/web/src/instructionCopy.ts"]
+
+linked_tests = ["04_Software/web/e2e/jobVerification.spec.ts", "04_Software/web/tests/verification.test.mjs"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

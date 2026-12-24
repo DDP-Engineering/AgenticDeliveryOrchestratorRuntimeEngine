@@ -68,7 +68,8 @@ tools.
 - The session runs with `--no-context-files`: Pi loads no `AGENTS.md`, `CLAUDE.md` or
   other context file of the worktree or its parents. The implementer can write them.
 - The session runs with `--no-session`. It neither opens nor changes
-  `pi-conversation` and publishes no `live.json`, whatever its archive name is.
+  `pi-conversation` and publishes no `live.json`, whatever its archive name is. The one exception is a
+  verification of the candidate (`verify-attempt-N`), which people can follow like a stage.
 - The options are not checked against the provider: the caller validates the model
   id and whether that model supports the thinking level.
 
@@ -181,7 +182,7 @@ Current exchange lives in the run IO directory. Immutable launches use
 Each archive retains gate description, `output.jsonl`, `stderr.log` and physical
 launch metadata. Reused stems never overwrite accepted history.
 
-For a valid stage-attempt stem, the launcher clears stale output, creates the
+For a valid stage-attempt stem and for `verify-attempt-N`, the launcher clears stale output, creates the
 output file and publishes current `io/live.json` with random launch ID, planned
 archive ID and start time. It holds the IO StateStore's agent-session kernel lock
 through RPC and archive completion. The marker is removed on normal/exceptional

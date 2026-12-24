@@ -121,12 +121,14 @@ export function SessionView({project,run,workflow,locale,admin,request,t,lifecyc
   const date=(value:string)=>new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"medium"}).format(new Date(value));
   const selectedSession=sessions.find(row=>row.id===selected);
   const liveSession=sessions.find(row=>row.live);
+  // Everything in a verifier's session can come from the candidate, so none of it becomes a link.
+  const verifier=selectedSession?.stage==="verify",verifying=liveSession?.stage==="verify";
   const currentView=Boolean(selectedSession?.live||following.current&&!liveSession);
   const end=selectedSession?.end_at?Date.parse(selectedSession.end_at):Infinity;
   const preceding=sessions.filter(row=>row.end_at&&Date.parse(row.end_at)<end).map(row=>Date.parse(row.end_at!));
   const start=selectedSession?.start_at?Date.parse(selectedSession.start_at):preceding.length?Math.max(...preceding):-Infinity;
   const represented=new Set(items.map(item=>item.instruction_id).filter(Boolean));
-  const extra=instructions.filter(row=>!represented.has(row.id)&&(currentView&&!row.delivery||row.delivery&&Date.parse(row.delivery.at)>start&&Date.parse(row.delivery.at)<=end));
+  const extra=instructions.filter(row=>!represented.has(row.id)&&((currentView||lifecycle!=="working")&&!row.delivery||row.delivery&&Date.parse(row.delivery.at)>start&&Date.parse(row.delivery.at)<=end));
   const entries=items.filter(item=>item.kind!=="turn"&&item.kind!=="usage").map((item,index)=>{const instruction=instructions.find(row=>row.id===item.instruction_id);return {item:instruction?{...item,at:instruction.created_at}:item,key:`event-${index}`,instruction};});
   entries.push(...extra.map(row=>({item:{kind:"prompt" as const,text:row.text,at:row.created_at,instruction_id:row.id},key:row.id,instruction:row})));
   if(entries.every(entry=>entry.item.at))entries.sort((a,b)=>Date.parse(a.item.at!)-Date.parse(b.item.at!));
@@ -174,9 +176,10 @@ export function SessionView({project,run,workflow,locale,admin,request,t,lifecyc
       return <li key={key} className="session-tool"><details><summary>{item.tool} {(item.is_error||result?.is_error)&&<span className="error">· {t("failed")}</span>}</summary><pre tabIndex={0}>{item.text}</pre>{result&&<><strong>{copy.tool_result}</strong><pre tabIndex={0}>{result.text}</pre></>}</details></li>;
     }
     return <li key={key} className={`session-message session-${item.kind}`}>
-      <div className="session-message-meta"><strong>{instruction?instruction.user.username:item.kind==="assistant"?chat.agent:item.kind==="prompt"?"ADORE":copy[item.kind]}</strong>{item.at&&<time dateTime={item.at}>{date(item.at)}</time>}{instruction&&<span className="session-delivery">{instruction.last_error?t("failed"):instruction.delivery?chat.received:instructionsText.queued}</span>}</div>
-      {item.kind==="assistant"||item.kind==="prompt"&&!item.instruction_id?markdown(item.text):<pre tabIndex={0}>{instruction?.text||item.text}</pre>}
+      <div className="session-message-meta"><strong>{instruction?instruction.user.username:item.kind==="assistant"?verifier?chat.verifier:chat.agent:item.kind==="prompt"?"ADORE":copy[item.kind]}</strong>{item.at&&<time dateTime={item.at}>{date(item.at)}</time>}{instruction&&<span className="session-delivery">{instruction.last_error?t("failed"):instruction.delivery?chat.received:instructionsText.queued}</span>}</div>
+      {!verifier&&(item.kind==="assistant"||item.kind==="prompt"&&!item.instruction_id)?markdown(item.text):<pre tabIndex={0}>{instruction?.text||item.text}</pre>}
       {instruction?.last_error&&<p role="status">{instructionsText.rejected}</p>}
+      {instruction&&!instruction.delivery&&lifecycle!=="working"&&<p className="field-hint" role="status">{instructionsText.undelivered}</p>}
     </li>;
   };
   const latestSession=()=>{following.current=true;stickToBottom.current=true;if(liveSession)setSelected(liveSession.id);else void refresh(null);};
@@ -196,6 +199,6 @@ export function SessionView({project,run,workflow,locale,admin,request,t,lifecyc
       {pageError&&<p role="alert">{copy.failed} <button className="ghost" onClick={()=>void load(selected,cursor??0,items.length>0)}>{t("retry")}</button></p>}
     </div>
     {newMessages&&<button className="ghost session-new-messages" onClick={()=>{stickToBottom.current=true;setNewMessages(false);chatWindow.current?.scrollTo({top:chatWindow.current.scrollHeight,behavior:"smooth"});}}>{chat.newMessages} ↓</button>}
-    <div className="session-compose-area" ref={composeArea}><InstructionComposer project={project} run={run} locale={locale} lifecycle={lifecycle} active={active} csrf={csrf} request={request} t={t} show={lifecycle==="working"&&currentView} canSendNow={Boolean(selectedSession?.live)} onRows={setInstructions} onSent={()=>{stickToBottom.current=true;setNewMessages(false);}}/></div>
+    <div className="session-compose-area" ref={composeArea}><InstructionComposer project={project} run={run} locale={locale} lifecycle={lifecycle} active={active} csrf={csrf} request={request} t={t} show={lifecycle==="working"&&currentView} canSendNow={Boolean(selectedSession?.live)&&!verifying} verifying={verifying} onRows={setInstructions} onSent={()=>{stickToBottom.current=true;setNewMessages(false);}}/></div>
   </section>;
 }

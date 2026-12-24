@@ -26,6 +26,8 @@ from tests.test_verification import (
     TAMPERED,
     THIRD,
     VerifyingExecutor,
+    message_delivered,
+    message_during_the_verification,
 )
 
 DEVIATION = "build: No mobile layout - the ticket names the desktop only"
@@ -280,6 +282,38 @@ def test_the_agent_returns_a_rejected_task_and_closes_it_again(job, approval):
     assert run.failure_history == [] and run.stage_failures == 0
     correction, = subject.events("verification-correction")
     assert (correction["fingerprint"], correction["round"]) == (FIRST, 1)
+
+
+@pytest.mark.parametrize("void", [False, True])
+def test_a_message_during_the_verification_waits_for_the_correcting_session(job, void):
+    """Neither the verifier nor the session that only returns the task takes it."""
+    subject = job(REJECTED, PASSED, closes=2)
+    if void:  # The target moved, so the result is dropped and the task returned.
+        subject.executor.verdicts[0] = lambda: setattr(
+            subject.worktrees, "target", "c" * 40) or PASSED
+    sessions = message_during_the_verification(subject)
+    assert subject.start().lifecycle == "awaiting-approval"
+    assert sessions == [
+        ("validate-attempt-1", False, True), ("verify-attempt-1", False, False),
+        ("done-attempt-1", False, False), ("validate-attempt-1", True, True),
+        ("verify-attempt-2", False, False)]
+    assert message_delivered(subject)
+
+
+def test_a_message_waits_also_when_the_option_was_turned_off_meanwhile(job):
+    """The findings are open, so the returned task is still corrected."""
+    subject = job(REJECTED)
+    sessions = message_during_the_verification(subject)
+    returns = subject.goes("validate")
+
+    def turned_off(root):
+        subject.engine.config.verifier.enabled = False
+        return GateRun(exit_code=1, stderr="stopped")
+    subject.script(turned_off, returns, subject.closes(SECOND))
+    subject.start()
+    assert [row for row in sessions if row[0] != "verify-attempt-1"][1:] == [
+        ("done-attempt-1", False, False), ("done-attempt-2", False, False),
+        ("validate-attempt-1", True, True)]
 
 
 def test_a_correction_that_goes_back_to_build_keeps_the_findings(job):

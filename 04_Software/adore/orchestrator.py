@@ -1791,6 +1791,8 @@ class Orchestrator:
             evidence["verification"] = record
             self.store.save(run)
             self.store.journal(run.run_id, "verification-result", **record)
+        else:
+            self._journal_saved_verdict(run, record)
         if record["result"] == verification.PASS:
             return True
         rejected = record["result"] == verification.CHANGES
@@ -1805,6 +1807,16 @@ class Orchestrator:
             verification.verdict_text(record, _VERDICT_FAILURE) + detail,
             failure=record["reason"])
         return False
+
+    def _journal_saved_verdict(self, run: RunState, record: dict[str, Any]) -> None:
+        """
+        Journal a verdict that an earlier conductor saved, when it stopped before it did so.
+        The state loses the verdict with a correction; then only the journal can show it.
+        """
+        if not any(event.get("event") == "verification-result"
+                   and record.items() <= event.items()
+                   for event in self.store.read_journal(run.run_id)):
+            self.store.journal(run.run_id, "verification-result", **record)
 
     def _run_verification(self, run: RunState, ticket: Ticket) -> tuple[dict[str, Any], str]:
         """
@@ -1994,6 +2006,7 @@ class Orchestrator:
                 or self.worktrees.candidate_fingerprint(run.run_id, record["target"])
                 != record["fingerprint"]):
             return False
+        self._journal_saved_verdict(run, record)
         budget = self._correction_budget(run)
         if budget:
             self._fail_immediately(run, "BUDGET_EXHAUSTED", budget)
@@ -2341,22 +2354,26 @@ class Orchestrator:
         if refused is not None:
             return refused
         options, cancel_grace = self._cancel_options(run, execute)
-        instructions = InstructionDelivery(
+        # A session that only returns a verified task does nothing with a message.
+        returning = task is not None and task.done and (
+            self._verifies() or verification.has_open_findings(run.validation_evidence))
+        instructions = None if returning else InstructionDelivery(
             InstructionInbox(self.store.run_dir(run.run_id)), self.prompts,
             on_delivery=lambda: self._record_instruction_deliveries(run),
             report=lambda notice: self._instruction_notice(run, notice),
         )
+        messages = "" if instructions is None else instructions.suffix
         self._record_instruction_deliveries(run)
         with self._watch_cancellation(run, grace=cancel_grace):
             result = self.executor.run_gate(
                 execute,
                 run.worktree,
                 self._io_dir(run.run_id),
-                (self._direct_prompt(run, ticket, failure_context, thread, instructions.suffix,
+                (self._direct_prompt(run, ticket, failure_context, thread, messages,
                                      continuing=conversation.resuming
                                      and not conversation.context_changed)
                  if task is None else self._stage_prompt(
-                     run, ticket, task, failure_context, thread, instructions.suffix,
+                     run, ticket, task, failure_context, thread, messages,
                      continuing=conversation.resuming and not conversation.context_changed)),
                 timeout=timeout,
                 archive_stem=f"{run.stage}-attempt-{run.stage_failures + 1}",

@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-6c209290"
+
+title = "Hold instructions during a verification for the next implementation session"
+
+status = "active"
+
+requirement = """When an instruction is queued while a candidate is verified, the conductor shall hand it to the next session that implements or corrects the change, and to neither the verifier nor the session that only returns a closed AEGIS task."""
+
+verification = "Offline: a Direct job delivers it with the correction in build, an AEGIS job with the session at validate; the verifier and the return session get neither text nor inbox; without a later session it stays undelivered."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_message_during_the_verification_goes_to_the_correction", "04_Software/tests/test_verification.py::test_a_message_without_a_later_session_stays_undelivered", "04_Software/tests/test_verification_aegis.py::test_a_message_during_the_verification_waits_for_the_correcting_session", "04_Software/tests/test_verification_aegis.py::test_a_message_waits_also_when_the_option_was_turned_off_meanwhile"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

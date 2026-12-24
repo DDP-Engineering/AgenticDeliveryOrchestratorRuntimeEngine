@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-0bfcab4b"
+
+title = "Never show an abandoned verification as running"
+
+status = "active"
+
+requirement = """If a verification was started and has no result while no conductor owns its working job, or the job left working or was retried since, then the job page shall show it as not completed because it was interrupted."""
+
+verification = "Offline: an open launch is running only while another owner holds the job's lock; without it, after a cancel, a failure and a Retry it is interrupted."
+
+affected_paths = ["04_Software/adore/web/job_verification.py"]
+
+linked_tests = ["04_Software/tests/test_web_verification.py::test_a_verification_runs_only_while_a_conductor_owns_the_job", "04_Software/tests/test_web_verification.py::test_a_verification_that_the_job_left_is_interrupted", "04_Software/web/e2e/jobVerification.spec.ts"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

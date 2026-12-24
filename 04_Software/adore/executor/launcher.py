@@ -253,6 +253,8 @@ class PiExecutor(Executor):
                                        getattr(execute, "paths", ExecutionPaths()),
                                        context_key=context_key)
                         if job_gate else None)
+        # People can follow a verifier like a stage attempt.
+        followed = job_gate or re.fullmatch(r"verify-attempt-[1-9][0-9]*", archive_stem)
         questions_path = worktree / self.questions_file
         questions_path.unlink(missing_ok=True)
         output_path = io_dir / OUTPUT_FILE
@@ -316,7 +318,7 @@ class PiExecutor(Executor):
             # archive completion so the web can resolve the exact handoff.
             live_path = io_dir / "live.json"
             live_path.unlink(missing_ok=True)
-            if job_gate:
+            if followed:
                 stack.enter_context(StateStore(io_dir).run_lock("agent-session"))
                 base = f"{archive_stem}-attempt1"
                 archive_id, suffix = base, 2

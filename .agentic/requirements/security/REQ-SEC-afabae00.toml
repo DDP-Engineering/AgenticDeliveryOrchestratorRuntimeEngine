@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-afabae00"
+
+title = "Show verifier text as inactive text"
+
+status = "active"
+
+requirement = """The job page shall show every text of a verification and of a verifier session as plain text, without active markup, links or images."""
+
+verification = "Browser: markup in summary, file, problem and expected result, and in a recorded verifier session, creates no element and runs nothing."
+
+affected_paths = ["04_Software/web/src/JobVerification.tsx", "04_Software/web/src/verificationModel.ts", "04_Software/web/src/verificationCopy.ts", "04_Software/web/src/SessionView.tsx"]
+
+linked_tests = ["04_Software/web/e2e/jobVerification.spec.ts"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

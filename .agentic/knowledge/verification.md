@@ -31,6 +31,10 @@ differs. ADORE never edits the AEGIS journal. No repository tests run.
 - The session gets `READ_ONLY_TOOLS`, `--no-context-files` and all input as one JSON line.
 - Each session is a launch of the job, journal stage and context `verify`.
 - Records are part of `validation_evidence`; the stored job-state format has no new field.
+- The page derives its state from state and journal (`web/job_verification.py`): "running" needs an open
+  launch and a held run lock, "correcting" needs open findings. A reused verdict is journaled first.
+- An instruction never reaches the verifier nor, while it is on or findings are open, the session that
+  returns the AEGIS task; it stays queued for the correcting session.
 
 ## Change map
 
@@ -41,7 +45,8 @@ differs. ADORE never edits the AEGIS journal. No repository tests run.
 | Answer fields or limits | `check_verdict`, `prompts/verification/question.md` | verdict cases, `test_prompts.py` |
 | Record or binding | `new_record`, `_check_record`, `valid_evidence`, `_changed_by_itself` | binding and damaged-record cases |
 | Texts | `verdict_text`, `_verdict_lead` | literal-text and size cases |
-| Job page tolerance | `web/jobs.py::_event_stage` | `test_web_jobs.py` verified job |
+| Job page tolerance | `web/jobs.py::_event_stage`, `_job_history` | `test_web_jobs.py` verified job |
+| Panel states and record check | `web/job_verification.py`, `JobVerification.tsx`, `verificationCopy.ts` | `test_web_verification.py`, `verification.test.mjs`, `jobVerification.spec.ts` |
 
 ## Key behaviors
 
@@ -57,9 +62,15 @@ differs. ADORE never edits the AEGIS journal. No repository tests run.
 - `REQ-SEC-b6fc2422`, `REQ-SEC-12d4d7e8`, `REQ-SEC-55436df8`, `REQ-SEC-eb84c20f`, `REQ-SEC-80445dfa` -
   strict answer, binding, input as data, trusted source, literal texts.
 - `REQ-DATA-bb52f67f`, `REQ-UX-a4d7fecf` - usage and record; the job page stays readable.
+- `REQ-UX-98dadfd5`, `REQ-UX-1b0de242`, `REQ-UX-cace6f88`, `REQ-UX-7084fb4b`, `REQ-UX-4f74f98e`,
+  `REQ-REL-0bfcab4b` - panel states, correction, earlier candidate, hint, absence, abandoned launch.
+- `REQ-SEC-f7638763`, `REQ-SEC-f5ddeaf0`, `REQ-SEC-afabae00` - damaged record, access, inactive text.
+- `REQ-FUNC-8ddf1f18`, `REQ-FUNC-6c209290`, `REQ-UX-3fabf199`, `REQ-UX-7b0b4db6`, `REQ-UX-2cdbd4c2` - session
+  type, held messages, note, undelivered message, help.
 
 ## Files
 
 - `04_Software/adore/verification.py`, `04_Software/adore/prompts/verification/`,
   `04_Software/adore/prompts/recovery/verification-{findings,route,task}.md`.
+- `04_Software/adore/web/job_verification.py`, `04_Software/web/src/JobVerification.tsx`.
 - `05_SoftwareDocu/Component_Verification.md` - record format and detailed contract.

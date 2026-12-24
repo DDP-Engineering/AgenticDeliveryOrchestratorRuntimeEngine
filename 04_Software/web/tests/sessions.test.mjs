@@ -10,6 +10,15 @@ test("live polling requires a working visible active view and live selection",()
     assert.equal(shouldPollSession(...args),false);
 });
 
+test("a verifier session is one of the job's sessions, live and saved",()=>{
+  const saved={...session,id:"verify-attempt-2-attempt1",stage:"verify"};
+  const live={...saved,id:"live-"+"a".repeat(32),live:true,archive_id:saved.id,start_at:saved.end_at,end_at:null,outcome:null,exit_code:null};
+  assert.deepEqual(readSessions({sessions:[live,session]}).map(row=>row.stage),["verify","build"]);
+  assert.equal(readSessions({sessions:[saved]})[0].id,saved.id);
+  for(const bad of [{...saved,stage:"validate"},{...saved,attempt:1},{...saved,id:"verify-attempt-0-attempt1",attempt:0},{...session,stage:"verify"}])
+    assert.throws(()=>readSessions({sessions:[bad]}),bad.id);
+});
+
 test("unfinished tools and thinking survive cursor pages without text deltas",()=>{
   let state={thinking:false,tools:{}};
   state=applySessionActivity(state,{items:[],thinking:true});

@@ -25,6 +25,13 @@ Only a matching accepted initial prompt consumes this snapshot; later arrivals u
 steer/follow_up from the existing RPC loop. Each command is attempted once per session.
 False, missing or mismatched acknowledgements preserve Queued for the next session.
 
+Two sessions get no instruction, neither in the prompt nor live. The
+[verifier](Component_Verification.md) of a finished candidate only reads and judges. The session that only
+returns a closed AEGIS task to validate changes nothing and is outside the job's conversation; it
+gets none while the verifier is on or its findings are open. The record stays Queued for the next session
+that works on the change. When the candidate passes there may be none, and the page then says that no
+session received the message. A revision or Retry delivers it.
+
 ## 4. Dependencies
 
 Python standard library, StateStore kernel locks and the shipped PromptCatalog.
@@ -58,8 +65,8 @@ keeps its outbox record and cannot undo Pi receipt or fail the active job.
 ## 8. Usage
 
 In Agent sessions, queue text below the live/empty session using Send now or Send when
-finished. Only a working job accepts new text. The four-locale composer polls receipt
-states and fences responses to the requested project/run; the existing saved header,
+finished. During a verification only the second is available. Only a working job accepts
+new text. The four-locale composer polls receipt states and fences responses to the requested project/run; the existing saved header,
 scopes, Jobs/Tickets/Projects and cancellation behavior remain intact.
 
 ## 9. Validation And Tests
@@ -68,6 +75,7 @@ scopes, Jobs/Tickets/Projects and cancellation behavior remain intact.
 links/reparse points, malformed metadata, duplicate keys and receipt matching.
 `test_pi_rpc.py` exercises fake Pi live commands and initial-prompt failure boundaries.
 `test_orchestrator.py` exercises public conduction/restart and fake-forge replay.
+`test_verification.py` and `test_verification_aegis.py` cover a message during a verification.
 `test_web_jobs.py` covers API grants, CSRF, literal payloads and non-working refusal.
 `web/tests/instructions.test.mjs` and LA-03 browser journeys cover identity, copy and UI.
 

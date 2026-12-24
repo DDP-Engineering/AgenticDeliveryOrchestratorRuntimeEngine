@@ -16,8 +16,8 @@ to the implementer differs. The prompts are in `adore/prompts/`:
 | `recovery/verification-route.md` | Asks the agent to return a rejected AEGIS task to validate |
 | `recovery/verification-task.md` | Findings for the agent of an AEGIS job |
 
-The job page shows no verdict yet. ADORE runs no repository tests and the verifier cannot run any, so
-every text says so.
+The verdict is shown on the job page, in the approval comment and in the PR/MR. ADORE runs no
+repository tests and the verifier cannot run any, so every text says so.
 
 ## Place in a job
 
@@ -93,7 +93,9 @@ An AEGIS job stops at `done`, where Retry otherwise resumes the publication.
 
 `_launch_verifier` starts a [separate session](Component_Executor_Launcher.md#separate-sessions) in
 the job's environment: `READ_ONLY_TOOLS`, the verifier's model and level, `timeout_seconds`, archive
-`verify-attempt-N`. It is outside the job's conversation, loads no web tools and no context files.
+`verify-attempt-N`. It is outside the job's conversation, loads no web tools and no context files. It can
+be followed live in Agent sessions, as an [exception](Component_Executor_Launcher.md#separate-sessions)
+among separate sessions, and read there after it ended.
 
 - The question holds one line of JSON: ticket number, title and description, the complete list of
   changed files with Git's status letter, the implementer's report, and the path of the diff. The
@@ -114,6 +116,10 @@ the job's environment: `READ_ONLY_TOOLS`, the verifier's model and level, `timeo
 - `network` and `rate-limit` errors get one more session, after the first delay of
   `[recovery] retry_backoff_seconds`, when the budget allows it.
 - A cancel or handoff request that arrived during the session wins over its answer.
+- The verifier gets no instruction of a user. The message stays queued. In an AEGIS job the session
+  that only returns the closed task does not get it either, while the option is on or findings are open:
+  that session changes nothing and is outside the conversation. The correcting session gets it, see
+  [Instructions](Component_Instructions.md).
 
 Each session is one launch: `iterations` rises, and the journal gets `stage-launch` with stage
 `verify`, then `usage` and `executor-artifacts` with context `verify`. When no launch is left, the
@@ -180,6 +186,38 @@ make a task closed (`_task_closed`).
 | `verification-correction` | `fingerprint` of the rejected candidate, `round` that starts |
 | `verification-discarded` | The record of a void result, about the candidate before the change |
 
+## Job page
+
+`adore/web/job_verification.py` reads what the panel shows; it changes nothing. `read_job_verification(store,
+run_id, state_revision)` returns None, or a `status` and a `record`:
+
+| `status` | Meaning | `record` |
+|---|---|---|
+| `running` | The last `stage-launch` of the journal is a verification without a result, the job works and a conductor holds its lock | None |
+| `interrupted` | The same launch, but nobody conducts the job any more or it was retried since | None |
+| `current` | The verdict or the reason for the candidate that the job has now | The record |
+| `outdated` | The candidate or the target changed after the verdict, or the result was void | The record |
+| `correcting` | Findings are open and the job works | The verdict that led to them |
+| `correction_stopped` | Findings are open, but the job does not work now | The same |
+
+- A record in the job state wins over an open launch, and that over the last record of the journal. During
+  a correction the state has no record; the journal still has the verdict.
+- Only the open findings in the saved evidence say that a correction runs; the conductor writes them when
+  it starts one. The number of rounds does not say it.
+- `correcting` follows the lifecycle of the job, like the rest of the page. After a killed conductor the job
+  counts as working until ADORE finds it abandoned.
+- A conductor can stop after it saved a verdict and before it journaled it. The next one journals it first
+  (`_journal_saved_verdict`), because the state loses the verdict with the correction.
+- Without a record and without an open launch the answer is None, and the page has no panel. The setting is
+  not read, so a saved verdict stays visible after the option was turned off.
+- Every record goes through the checks of `verification.py`. A damaged or foreign one raises
+  `verification_corrupt`, without its content. State and journal are read as one snapshot; when they
+  changed meanwhile, the error is `job_snapshot_changed`.
+- Fingerprint, target and schema do not leave the server.
+
+The route is described in [Web API](Component_Web_API.md), the panel in
+[Web frontend](Component_Web_Frontend.md).
+
 ## Interface
 
 - `saved_record(evidence)` returns the checked record, whichever candidate it is about, or None.
@@ -229,4 +267,7 @@ the list of changed files as complete.
 `tests/test_verification.py` (Direct: effects in both approval modes, rounds, binding, budget, Retry,
 cancel, question, verdict and texts), `tests/test_verification_aegis.py` (the same effects for AEGIS,
 the return of the task, deviations), `tests/test_pi_rpc.py` (final message, session arguments),
-`tests/test_web_jobs.py` (a verified job stays readable). No test asks a real model.
+`tests/test_web_jobs.py` (a verified job stays readable), `tests/test_web_verification.py` (states, damaged
+records and access of the panel), `tests/test_web_executor_session.py` (the session live and saved),
+`web/tests/verification.test.mjs` and `web/e2e/jobVerification.spec.ts` (the panel in four languages). No
+test asks a real model.

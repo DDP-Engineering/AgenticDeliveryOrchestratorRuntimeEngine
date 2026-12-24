@@ -19,7 +19,7 @@ text = { en = "A model can explain on the job page why a job failed. Turn it on 
 [[release.entry]]
 category = "new"
 topic = { en = "Verification before PR", fr = "Vérification avant la PR", de = "Prüfung vor dem PR", ro = "Verificare înainte de PR" }
-text = { en = "A second model can check a job’s change before the PR. ADORE runs no repository tests.", fr = "Un second modèle peut vérifier la modification avant la PR. ADORE n’exécute aucun test.", de = "Ein zweites Modell kann die Änderung vor dem PR prüfen. ADORE führt keine Tests aus.", ro = "Un al doilea model poate verifica modificarea înainte de PR. ADORE nu rulează teste." }
+text = { en = "A second model can check a job’s change. The job page shows its verdict; ADORE runs no tests.", fr = "Un second modèle peut vérifier la modification. Son verdict est sur la page ; aucun test exécuté.", de = "Ein zweites Modell kann die Änderung prüfen. Die Jobseite zeigt das Urteil; ADORE testet nicht.", ro = "Un al doilea model poate verifica modificarea. Verdictul e pe pagina lucrării; ADORE nu testează." }
 
 [[release]]
 version = "0.23.0"

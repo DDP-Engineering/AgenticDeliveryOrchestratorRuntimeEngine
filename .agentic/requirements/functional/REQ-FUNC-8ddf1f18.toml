@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-8ddf1f18"
+
+title = "List verifier sessions as their own type"
+
+status = "active"
+
+requirement = """When a verifier session runs or has ended, the agent sessions of the job shall list it as its own type with its own attempt number and open it live and from the archive under the same access and cost rules as other sessions."""
+
+verification = "Offline: a real launcher run publishes a live verifier session that the API lists and reads, and its archive afterwards; a name of another pattern stays refused. Browser: both are opened from the list and from the activity."
+
+affected_paths = ["04_Software/adore/executor/launcher.py", "04_Software/adore/web/executor_session.py", "04_Software/adore/web/jobs.py", "04_Software/web/src/sessionModel.ts", "04_Software/web/src/SessionView.tsx", "04_Software/web/src/JobDetails.tsx", "04_Software/web/src/jobModel.ts"]
+
+linked_tests = ["04_Software/tests/test_web_executor_session.py::test_a_verifier_session_is_followed_live_and_read_after_it_ended", "04_Software/tests/test_pi_rpc.py::test_a_verifier_is_live_outside_the_job_conversation", "04_Software/web/tests/sessions.test.mjs", "04_Software/web/e2e/jobVerification.spec.ts"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

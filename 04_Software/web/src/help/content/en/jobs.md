@@ -53,11 +53,36 @@ With **Verification before PR** on in [Settings](/help/settings#groups), a secon
 
 A correction of an AEGIS job takes two launches: one returns the task, one corrects the change. When fewer are left, the verdict is final. For an AEGIS job the session also gets the deviations that the task records. A recorded deviation is no reason to reject the change by itself.
 
-The verdict stands in the approval comment on the ticket and in the description of the PR/MR. Each verification counts toward the launches, active time and cost of the job, and the model provider may charge for it.
+The verdict stands on the job page, in the approval comment on the ticket and in the description of the PR/MR.
 
 **Retry** after `VERIFICATION_UNAVAILABLE` repeats only the verification. After `VERIFICATION_REJECTED` the agent gets the findings for one more correction.
 
 > A passing verdict is the opinion of a model and can be wrong. A person still decides whether to merge.
+
+### Verdict on the job page {#verdict}
+
+**Job details** shows the panel **Model verification** while a verification runs and after it. The panel stays when the option is turned off later. A job without a verification has no panel.
+
+- **Running**: a second model compares the change with the ticket.
+- **Passed** or **Changes requested**: the summary, the model, the time and the corrections made before this result. Blocking findings come first, then notes, each with its file, line, problem and expected result.
+- **Not completed**: the reason why there is no verdict.
+
+While the agent corrects the change, the panel says so and shows the verdict that led to the correction. When the change was modified after the verdict, the panel says that the result is for an earlier candidate. Findings are plain text: links and formatting in them are not active.
+
+### Cost and choice of the model {#verification-cost}
+
+Each verification is one more launch and a complete model session. It reads the ticket, the change and files of the repository, so a large change uses more tokens. It counts toward the launches, active time and cost of the job, and the model provider may charge for it.
+
+| Course of the job | Direct job | AEGIS job |
+|---|---|---|
+| Passed at once | 1 more launch | 1 more launch |
+| One correction, then passed | 3 more launches | 4 more launches |
+
+A repeated session, for example after a network error, adds a launch.
+
+For **Verification model**, choose a model other than the one that implements the change. The same model easily misses its own mistakes a second time.
+
+> Before you turn the option on, check **Maximum executor launches per job** in Settings. When no launch is left, the verification is not completed, and without human approval the job stops.
 
 ## Clarification {#clarification}
 
@@ -157,7 +182,7 @@ The detail replaces its originating list while open. Above the title are **Activ
 
 **Agent sessions** opens the current session, or the latest completed session. The conversation shows the initial prompt, agent replies, user messages and expandable tool calls/results. Agent replies use readable Markdown. Messages appear inline with a single author label; reasoning and tools can be expanded. Usage remains in the right-hand Consumption panel.
 
-Pi keeps one implementation conversation for the job across stages, continuations and corrections. Processes can restart at checkpoints; the conversation resumes with its context and Pi's automatic compaction. The selector still shows recorded attempts, with only each attempt's new activity and usage. Independent reviews use separate contexts when the repository's review policy requires them.
+Pi keeps one implementation conversation for the job across stages, continuations and corrections. Processes can restart at checkpoints; the conversation resumes with its context and Pi's automatic compaction. The selector still shows recorded attempts, with only each attempt's new activity and usage. Independent reviews use separate contexts when the repository's review policy requires them. A session of the [verification](#verification) is separate too. The selector lists it as **Verification**, while it runs and after it ended, and shows its text without formatting.
 
 Session, its selector and the live activity indicator share a row directly above the conversation, aligned with its width. The conversation fits the available screen height and scrolls internally as messages arrive. Send now and Queue message sit beside the message box on wide screens, below it on narrow screens.
 
@@ -174,6 +199,8 @@ Enter a **Message to the agent** at the bottom of the current conversation. **Se
 Your message appears in the conversation with **Queued**, **Received by agent** or a failure status. Received confirms receipt, not completed work. Invalid input is explained only when sending: 1–4000 characters without NUL, with at most 256 retained instructions per job.
 
 Unacknowledged instructions remain queued for a later session. Acknowledged delivery is saved in the job and posted to the ticket; temporary comment failures retry independently.
+
+A verifier gets no messages. While it runs, only **Queue message** is available, and ADORE gives the message to the agent's next session. If the change passes, there may be no such session. The message then stays **Queued**, and the conversation says that no session received it.
 
 ## Job budgets {#budgets}
 

@@ -9,6 +9,7 @@ from adore.chatgpt import TOKEN_MARGIN_SECONDS, ChatGptError
 from adore.executor.answer import AnswerError
 from adore.executor.base import READ_ONLY_TOOLS, GateRun, SessionOptions
 from adore.forge import ForgeError
+from adore.instructions import InstructionInbox
 from adore.isolation import IsolationError, WorktreeManager
 from adore.prompts import PromptCatalog
 from adore.verification import (
@@ -130,6 +131,35 @@ class Job:
 
     def published(self):
         return bool(self.worktrees.pushes or self.forge.opened)
+
+
+def message_during_the_verification(subject):
+    """
+    Queue an operator's message while the first verifier runs.
+    Returns: The sessions in their order, as archive name, whether the prompt holds the message
+                and whether the session can get messages while it runs.
+    """
+    sessions, run_gate, verdict = [], subject.executor.run_gate, subject.executor.verdicts[0]
+
+    def answer():
+        InstructionInbox(subject.engine.store.run_dir(RUN_ID)).enqueue(
+            {"id": 7, "username": "operator"}, "KEEP_THE_OLD_NAME", "now")
+        return verdict() if callable(verdict) else verdict
+
+    def recorded(execute, worktree, io_dir, prompt, **kwargs):
+        instructions = kwargs.get("instructions")
+        sessions.append((kwargs["archive_stem"], "KEEP_THE_OLD_NAME" in prompt,
+                         instructions is not None))
+        if instructions is not None:
+            instructions.prompt_accepted()
+        return run_gate(execute, worktree, io_dir, prompt, **kwargs)
+    subject.executor.verdicts[0], subject.executor.run_gate = answer, recorded
+    return sessions
+
+
+def message_delivered(subject):
+    row, = InstructionInbox(subject.engine.store.run_dir(RUN_ID)).read()[0]
+    return row["delivery"] is not None
 
 
 @pytest.fixture
@@ -259,6 +289,25 @@ def test_requested_changes_return_the_job_to_build(job, approval):
     assert run.validation_evidence["verification_round"] == 1
     assert "verification_findings" not in run.validation_evidence
     assert run.failure_history == [] and run.stage_failures == 0
+
+
+def test_a_message_during_the_verification_goes_to_the_correction(job):
+    """The verifier gets neither its text nor the inbox."""
+    subject = job(REJECTED, PASSED, builds=2)
+    sessions = message_during_the_verification(subject)
+    assert subject.start().lifecycle == "awaiting-approval"
+    assert sessions == [("build-attempt-1", False, True), ("verify-attempt-1", False, False),
+                        ("build-attempt-1", True, True), ("verify-attempt-2", False, False)]
+    assert message_delivered(subject)
+
+
+def test_a_message_without_a_later_session_stays_undelivered(job):
+    """A pass needs no implementer; nothing claims that somebody read the message."""
+    subject = job(PASSED)
+    sessions = message_during_the_verification(subject)
+    subject.start()
+    assert subject.approve() == 1 and subject.run.lifecycle == "in-review"
+    assert len(sessions) == 2 and not message_delivered(subject)
 
 
 def test_a_final_rejection_is_presented_with_its_findings_first(job):

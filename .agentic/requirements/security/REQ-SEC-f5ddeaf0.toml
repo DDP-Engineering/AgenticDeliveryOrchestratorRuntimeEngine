@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-f5ddeaf0"
+
+title = "Limit a verification to users of its project"
+
+status = "active"
+
+requirement = """If a user without access to a project asks for a verification or a verifier session of its job, then the API shall answer HTTP 404 without any of its content."""
+
+verification = "Offline: a developer without the grant receives 404 for the verification, the session list and a session; an unauthenticated request receives 401."
+
+affected_paths = ["04_Software/adore/web/app.py"]
+
+linked_tests = ["04_Software/tests/test_web_verification.py::test_a_user_without_the_project_gets_nothing"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -207,7 +207,8 @@ Pi stage argv includes --thinking when configured; blank leaves Pi default. Both
 
 ## Live launch ownership
 
-REQ-FUNC-fe8ecf4c: PiExecutor with a stage-attempt archive stem clears old output,
+REQ-FUNC-fe8ecf4c: PiExecutor with a stage-attempt archive stem, or `verify-attempt-N` of a
+verification (REQ-FUNC-8ddf1f18, REQ-FUNC-bd4e68d6), clears old output,
 acquires StateStore(io_dir).run_lock("agent-session"), then atomically publishes
 schema-1 live.json with UUID id, planned collision-safe archive id and start timestamp.
 The ExitStack holds this crash-released kernel ownership until RPC/archive handling

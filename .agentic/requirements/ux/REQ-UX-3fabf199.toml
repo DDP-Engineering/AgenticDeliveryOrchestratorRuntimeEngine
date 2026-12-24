@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-3fabf199"
+
+title = "Say where an instruction goes while a verifier runs"
+
+status = "active"
+
+requirement = """While a verifier session runs, the message box of the job shall say that the verifier gets no messages and where a message goes, and shall offer only to queue it."""
+
+verification = "Browser: the text stands in four languages, Send now is disabled and Queue message works."
+
+affected_paths = ["04_Software/web/src/SessionView.tsx", "04_Software/web/src/InstructionComposer.tsx", "04_Software/web/src/instructionCopy.ts"]
+
+linked_tests = ["04_Software/web/e2e/jobVerification.spec.ts", "04_Software/web/tests/verification.test.mjs"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

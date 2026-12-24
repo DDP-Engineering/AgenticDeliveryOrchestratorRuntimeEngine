@@ -12,7 +12,7 @@ from adore.web.executor_evidence import _identity, _read, _signature
 from adore.web.jobs import JobReadError, _object, _stamp
 
 _ATTEMPT = re.compile(
-    r"(frame|specify|design|build|validate)-attempt-([1-9][0-9]*)"
+    r"(frame|specify|design|build|validate|verify)-attempt-([1-9][0-9]*)"
     r"-attempt1(?:-([2-9]|[1-9][0-9]+))?")
 _LIVE = re.compile(r"live-[a-f0-9]{32}")
 _TEXT_BYTES = 16 * 1024 * 1024

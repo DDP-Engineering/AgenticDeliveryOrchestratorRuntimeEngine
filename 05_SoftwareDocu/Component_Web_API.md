@@ -136,6 +136,14 @@ project's worker takes up, and writes the audit event `diagnosis-requested`. It 
 that fails the checks gives 503 `diagnosis_corrupt` without its content. A user without the project
 gets 404, as for a project that does not exist.
 
+`GET /api/v1/jobs/{project_id}/{run_id}/verification` reads the
+[verification](Component_Verification.md#job-page) of a job's candidate. It answers
+`{project_id, run_id, verification}`; `verification` is `null` or `status` and `record`, and `record` is
+`null` or `result`, `reason`, `summary`, `findings`, `model`, `round` and `at`. Access, no-store and the
+second check of the grant are those of the job. A record that fails the checks gives 503
+`verification_corrupt` without its content; a job that changed during the read gives 409
+`job_snapshot_changed`.
+
 ## Workers and operation lifecycle
 
 Ordinary engine actions are durable operations dispatched by the worker. Slow

@@ -17,7 +17,7 @@ export function applySessionActivity(previous:SessionActivity,page:Pick<SessionP
   return {tools,thinking:page.thinking??previous.thinking};
 }
 
-const attempt = /^(frame|specify|design|build|validate)-attempt-([1-9][0-9]*)-attempt1(?:-([2-9]|[1-9][0-9]+))?$/;
+const attempt = /^(frame|specify|design|build|validate|verify)-attempt-([1-9][0-9]*)-attempt1(?:-([2-9]|[1-9][0-9]+))?$/;
 const liveId = /^live-[a-f0-9]{32}$/;
 const bounded = (value:unknown):value is string => typeof value === "string" && new TextEncoder().encode(value).length <= 16*1024*1024;
 const invalid = () => new ApiError("unexpected_response");

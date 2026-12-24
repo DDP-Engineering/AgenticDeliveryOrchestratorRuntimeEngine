@@ -28,6 +28,7 @@ from adore.executor.launcher import (
 )
 from adore.executor.pi_rpc import PiRpcResult, _name_failure, run_pi_rpc
 from adore.prompts import PromptCatalog
+from adore.state import StateStore
 import pytest
 
 from tests.diagnosis_fakes import answer_fixture
@@ -669,6 +670,32 @@ def test_separate_session_leaves_the_job_conversation_unchanged(tmp_path, tools,
     assert fake.argv[fake.argv.index("--model") + 1] == "gpt-5.4"
     assert "--tools" not in fake.argv and "--no-tools" not in fake.argv
     assert "--no-context-files" not in fake.argv
+
+
+def test_a_verifier_is_live_outside_the_job_conversation(tmp_path: Path) -> None:
+    """People can follow it while it runs; the job's conversation keeps its bytes."""
+    worktree, io_dir = _dirs(tmp_path)
+    executor = PiExecutor("gpt-5.4", provider="openai")
+    assert executor.run_gate(CopyTarget(FakePi(tmp_path, "run_tool_calls_chatgpt")), worktree,
+                             io_dir, PROMPT, timeout=30, archive_stem="build-attempt-1").ok
+    conversation = io_dir / "pi-conversation"
+    before = {path.name: path.read_bytes() for path in conversation.iterdir()}
+    live = []
+
+    class Target(CopyTarget):
+        def spawn(self, argv, *, env=None):
+            marker = json.loads((io_dir / "live.json").read_text(encoding="utf-8"))
+            live.append((marker["archive_id"], StateStore(io_dir).run_locked("agent-session")))
+            return super().spawn(argv, env=env)
+
+    fake = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    result = executor.run_gate(Target(fake), worktree, io_dir, "Review the candidate", timeout=30,
+                               archive_stem="verify-attempt-1", session=SessionOptions())
+    assert result.ok and live == [("verify-attempt-1-attempt1", True)]
+    assert [Path(folder).name for folder in result.artifact_dirs] == ["verify-attempt-1-attempt1"]
+    assert not (io_dir / "live.json").exists()
+    assert "--no-session" in fake.argv
+    assert {path.name: path.read_bytes() for path in conversation.iterdir()} == before
 
 
 def test_separate_session_ignores_an_unusable_job_conversation(tmp_path: Path) -> None:

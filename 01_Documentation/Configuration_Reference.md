@@ -386,6 +386,20 @@ Each session counts as one launch and adds to the active time and cost of the jo
 allows no further launch, the finished candidate is not failed for that: the verification is not
 completed. The model and level rules are those of [Failure diagnosis](#failure-diagnosis).
 
+| Course of the job | Direct job | AEGIS job |
+| --- | --- | --- |
+| Passed at once | 1 more launch | 1 more launch |
+| One correction, then passed | 3 more launches | 4 more launches |
+
+A repeated session adds one more. Check `[budgets] max_iterations` before you turn the option on: without
+human approval, a job without a launch for its verification stops. A session reads the ticket, the
+change and files of the repository, so a large change uses more tokens. Set `model` to another model than
+the one that implements: the same model easily misses its own mistakes a second time.
+
+The [job page](Web_Interface.md#job-details) shows the running verification and its result, also after the
+option was turned off. The session can be read under Agent sessions. It gets no messages of a user; a
+message that arrives meanwhile waits for the implementer's next session.
+
 A verdict belongs to one candidate and one target commit. When either changes, it is dropped and
 the integrated candidate is verified again; the agent of an AEGIS job validates it again before that.
 Corrections already made still count. A candidate that already waited for approval when the

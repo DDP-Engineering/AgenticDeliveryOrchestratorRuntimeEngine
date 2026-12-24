@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-cace6f88"
+
+title = "Name a verdict for an earlier candidate"
+
+status = "active"
+
+requirement = """If the job's candidate has another fingerprint or target commit than the saved verdict, then the job page shall say that the verdict is for an earlier candidate."""
+
+verification = "Offline: a voided result, a dropped approval and a new implementation return the last verdict as `outdated`; the same candidate returns `current`."
+
+affected_paths = ["04_Software/adore/web/job_verification.py", "04_Software/web/src/JobVerification.tsx", "04_Software/web/src/verificationModel.ts", "04_Software/web/src/verificationCopy.ts"]
+
+linked_tests = ["04_Software/tests/test_web_verification.py::test_a_verdict_for_another_candidate_says_so", "04_Software/tests/test_web_verification.py::test_a_void_result_is_for_an_earlier_candidate", "04_Software/tests/test_web_verification.py::test_a_finished_correction_leaves_an_earlier_verdict", "04_Software/web/e2e/jobVerification.spec.ts"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -416,9 +416,10 @@ def main() -> None:
             """
             if request.headers.get("X-ADORE-E2E") != "local-test" or mode not in {
                 "seed", "reset", "mutate", "corrupt", "legacy-timestamp", "direct", "diagnosis",
+                "verification",
             }:
                 raise HTTPException(403, "test runner header and supported mode required")
-            if mode in {"seed", "reset", "direct", "diagnosis"}:
+            if mode in {"seed", "reset", "direct", "diagnosis", "verification"}:
                 for name in ("alpha", "beta"):
                     reset_simulated_starts(name)
             roots = [StateStore(home / "state" / name) for name in ("alpha", "beta")]
@@ -573,6 +574,41 @@ def main() -> None:
                         "category": "budget", "confidence": "high", "cause": markup,
                         "evidence": ["https://x.invalid/evidence", markup],
                         "next_steps": [{"action": "raise_budget", "text": markup}]}})
+            if mode == "verification":
+                markup = ("<img src=x onerror=\"window.verificationSentinel=true\"> "
+                          "[open](https://x.invalid) https://x.invalid/plain")
+                finding = {"file": f"src/{markup}.py", "line": 7, "problem": f"Problem {markup}",
+                           "expected": f"Expected\n{markup}"}
+                record = {
+                    "schema": 1, "result": "changes_requested", "reason": "",
+                    "summary": f"Summary {markup}", "model": "offline-verifier", "round": 1,
+                    "findings": [{**finding, "severity": "blocking"},
+                                 {**finding, "severity": "note", "problem": "A small remark."}],
+                    "fingerprint": "a" * 64, "target": "b" * 40, "at": stamp}
+                # Jobs of their own: the statistics remember the events of a job by its name, and
+                # no other mode may bring it back without them.
+                for run_id, saved in (("ux-verified", record),
+                                      ("ux-damaged", {**record, "note": "NEVER_SHOWN"})):
+                    roots[0].save(fixture_run(
+                        run_id=run_id, ticket_iid=42, lifecycle="awaiting-approval", stage="done",
+                        created_at=stamp, updated_at=stamp, approval_comment_id=8,
+                        approval_presented_at=stamp, candidate_fingerprint="a" * 64,
+                        candidate_base_ref="b" * 40,
+                        validation_evidence={"verification_round": 1, "verification": saved}))
+                    roots[0].save_ticket(run_id, {"iid": 42, "title": "Actual verified ticket"})
+                    roots[0].journal(run_id, "gate-started", stage="build", executor="pi", ts=stamp)
+                roots[0].journal("ux-verified", "stage-launch", stage="verify", attempt=2, ts=stamp)
+                roots[0].journal("ux-verified", "verification-result", **{**record, "ts": stamp})
+                folder = (roots[0].run_dir("ux-verified") / "io" / "archive"
+                          / "verify-attempt-2-attempt1")
+                folder.mkdir(parents=True)
+                (folder / "meta.json").write_text(json.dumps({
+                    "created_at": stamp, "archive_stem": "verify-attempt-2",
+                    "exit_code": 0, "timed_out": False}), encoding="utf-8")
+                (folder / "output.jsonl").write_text("".join(json.dumps(
+                    {"type": "message_end", "message": {"role": role, "content": text}}) + "\n"
+                    for role, text in (("user", f"Question {markup}"),
+                                       ("assistant", f"Answer {markup}"))), encoding="utf-8")
             return ids
 
         original_alpha = profiles.config_path("alpha").read_text(encoding="utf-8")

@@ -93,6 +93,62 @@ def test_rpc_producer_keeps_literal_live_and_archive_but_masks_operations(tmp_pa
     assert fake.all_exited()
 
 
+def test_a_verifier_session_is_followed_live_and_read_after_it_ended(tmp_path):
+    """The real launcher publishes it as its own type; a user without access gets nothing."""
+    from adore.executor.base import SessionOptions
+    from adore.executor.launcher import PiExecutor
+
+    from tests.test_pi_rpc import CopyTarget, FakePi
+    _, items, stores, app = _fixture(tmp_path)
+    run = stores[0].run_dir("same")
+    worktree = tmp_path / "work"
+    worktree.mkdir()
+    fixture = tmp_path / "verifier.jsonl"
+    fixture.write_text("".join(json.dumps(row) + "\n" for row in [
+        {"dir": "stdin", "record": {"type": "prompt"}},
+        {"dir": "stdout", "record": {"type": "message_end", "message": {
+            "role": "assistant", "content": "candidate looks wrong"}}},
+    ]), encoding="utf-8")
+    fake = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    fake.record = run / "rpc-commands.log"
+    fake.command[3:] = [str(fixture), "--hang"]
+    user = app.state.web_store.create_user("dev", "test-password", "developer")
+    app.state.web_store.set_memberships(user["id"], ["beta"])
+    observed = []
+    with TestClient(app) as client, TestClient(app) as stranger:
+        _login(client)
+        _login(stranger, "dev", "test-password")
+
+        def cancel_when_seen():
+            output = run / "io/output.jsonl"
+            if not output.exists() or not output.stat().st_size:
+                return False
+            [row] = client.get(_url(items[0])).json()["sessions"]
+            assert (row["live"], row["stage"], row["attempt"], row["archive_id"]) == (
+                True, "verify", 2, "verify-attempt-2-attempt1")
+            page = client.get(_url(items[0], "/" + row["id"])).json()
+            observed.extend(item["text"] for item in page["items"])
+            assert stranger.get(_url(items[0])).status_code == 404
+            assert stranger.get(_url(items[0], "/" + row["id"])).status_code == 404
+            return "candidate looks wrong" in observed
+
+        result = PiExecutor("m").run_gate(
+            CopyTarget(fake), worktree, run / "io", "Review", timeout=10,
+            archive_stem="verify-attempt-2", cancel=cancel_when_seen, session=SessionOptions())
+        assert result.exit_code == 130 and observed[-1] == "candidate looks wrong"
+        [row] = client.get(_url(items[0])).json()["sessions"]
+        assert (row["id"], row["stage"], row["attempt"]) == (
+            "verify-attempt-2-attempt1", "verify", 2) and "live" not in row
+        assert client.get(_url(items[0], "/" + row["id"])).json()["items"][-1][
+            "text"] == "candidate looks wrong"
+        assert stranger.get(_url(items[0], "/" + row["id"])).status_code == 404
+        # Other separate sessions stay out of the list and out of reach.
+        _archive(stores[0], "diagnose-attempt-1-attempt1")
+        assert len(client.get(_url(items[0])).json()["sessions"]) == 1
+        assert client.get(_url(items[0], "/diagnose-attempt-1-attempt1")).status_code == 404
+    assert fake.all_exited()
+
+
 def _live(request, store, launch="a" * 32, records=b""):
     """Seed the current launch marker and its owned output."""
     from adore.state import StateStore

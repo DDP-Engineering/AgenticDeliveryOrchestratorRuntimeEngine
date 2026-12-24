@@ -7,6 +7,7 @@ import { jobCopy, directCopy, workflowStageLabel } from "./jobCopy";
 import { SessionView } from "./SessionView";
 import { JobDetails } from "./JobDetails";
 import { JobDiagnosis } from "./JobDiagnosis";
+import { JobVerification } from "./JobVerification";
 import { commandAllowed, IncompleteJobs, readJobDetail, readJobPage, readExecutorOutput, type ExecutorOutput, type Job, type JobPage } from "./jobModel";
 import { recoveryCopy } from "./recoveryCopy";
 import type { Workflow } from "./WorkflowChoice";
@@ -275,6 +276,7 @@ export function JobWorkspace(props: Props) {
       sessions={(active,target,toolbarHost,maximized)=><SessionView key={detailKey} project={visibleDetail.project_id} run={visibleDetail.run_id} workflow={visibleDetail.workflow} locale={locale} admin={props.admin} request={request} t={t} active={active} lifecycle={visibleDetail.lifecycle} csrf={csrf} target={target} toolbarHost={toolbarHost} maximized={maximized} />}
       consumption={consumptionView(visibleDetail, true)}
       diagnosis={<JobDiagnosis key={`diagnosis:${detailKey}`} job={visibleDetail} locale={locale} csrf={csrf} request={request} />}
+      verification={<JobVerification key={`verification:${detailKey}`} job={visibleDetail} locale={locale} request={request} />}
       output={<ExecutorOutputView key={`output:${detailKey}`} job={visibleDetail} locale={locale} request={request} t={t} />} />}
     {!run && <div className={props.summaryHeader ? "panel summary-job-window" : undefined}>
     <section className="panel" aria-label={mode === "overview" ? copy.attention : mode === "history" ? copy.history : t("jobs")}>

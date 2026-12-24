@@ -180,7 +180,9 @@ Questions do not count as failed engineering attempts.
 Agent sessions also supports messages during working jobs. Send now submits at
 the next safe agent boundary; Queue message waits for current work to finish.
 Receipt confirms delivery, not completed work. Unacknowledged instructions can
-remain queued for a later session. Historical conversations are read-only.
+remain queued for a later session. Historical conversations are read-only. A message
+sent during a verification waits for the agent's next session; if the change passes there
+may be none, and the conversation then says that no session received it.
 
 ## Approval and publication
 
@@ -191,7 +193,9 @@ target drift invalidates that approval.
 
 When approval is disabled, candidate and target freshness checks still apply. With
 Verification before PR on, a job also needs a passing verdict for exactly that
-candidate and target.
+candidate and target. Each verification is a launch of the job, and a correction needs
+more: check **Maximum executor launches per job** before turning the option on. Job
+details shows the verdict; its findings are the opinion of a model.
 Guarded progress commits can be pushed when `delivery.publish_checkpoints` is
 on; these are separate from final MR/PR publication and do not authorize merge.
 The agent never commits, pushes, creates reviews or merges on ADORE's behalf.

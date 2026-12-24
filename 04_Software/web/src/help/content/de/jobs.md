@@ -53,11 +53,36 @@ Ist **Prüfung vor dem PR** in den [Einstellungen](/help/settings#groups) einges
 
 Eine Korrektur eines AEGIS-Jobs braucht zwei Starts: Einer führt die Aufgabe zurück, einer korrigiert die Änderung. Sind weniger übrig, ist das Urteil endgültig. Bei einem AEGIS-Job erhält die Sitzung auch die in der Aufgabe festgehaltenen Abweichungen. Eine festgehaltene Abweichung ist für sich allein kein Grund, die Änderung abzulehnen.
 
-Das Urteil steht im Freigabekommentar des Tickets und in der Beschreibung des PR/MR. Jede Prüfung zählt zu den Starts, der aktiven Zeit und den Kosten des Auftrags, und der Modellanbieter kann sie berechnen.
+Das Urteil steht auf der Jobseite, im Freigabekommentar des Tickets und in der Beschreibung des PR/MR.
 
 **Wiederholen** nach `VERIFICATION_UNAVAILABLE` wiederholt nur die Prüfung. Nach `VERIFICATION_REJECTED` erhält der Agent die Befunde für eine weitere Korrektur.
 
 > Ein bestandenes Urteil ist die Meinung eines Modells und kann falsch sein. Über den Merge entscheidet weiterhin eine Person.
+
+### Urteil auf der Jobseite {#verdict}
+
+**Jobdetails** zeigt den Bereich **Prüfung durch ein Modell**, während eine Prüfung läuft und danach. Der Bereich bleibt, wenn die Option später ausgeschaltet wird. Ein Job ohne Prüfung hat keinen solchen Bereich.
+
+- **Läuft**: Ein zweites Modell vergleicht die Änderung mit dem Ticket.
+- **Bestanden** oder **Änderungen verlangt**: Zusammenfassung, Modell, Zeit und die Korrekturen vor diesem Ergebnis. Zuerst kommen die blockierenden Befunde, dann die Hinweise, jeweils mit Datei, Zeile, Problem und erwartetem Ergebnis.
+- **Nicht abgeschlossen**: der Grund, warum es kein Urteil gibt.
+
+Während der Agent die Änderung korrigiert, sagt der Bereich das und zeigt das Urteil, das die Korrektur ausgelöst hat. Wurde die Änderung nach dem Urteil verändert, sagt der Bereich, dass das Ergebnis einem früheren Kandidaten gilt. Befunde sind reiner Text: Links und Formatierung darin sind nicht aktiv.
+
+### Kosten und Wahl des Modells {#verification-cost}
+
+Jede Prüfung ist ein weiterer Start und eine vollständige Modellsitzung. Sie liest das Ticket, die Änderung und Dateien des Repositorys; eine große Änderung verbraucht daher mehr Token. Sie zählt zu den Starts, der aktiven Zeit und den Kosten des Auftrags, und der Modellanbieter kann sie berechnen.
+
+| Verlauf des Jobs | Direkter Job | AEGIS-Job |
+|---|---|---|
+| Sofort bestanden | 1 weiterer Start | 1 weiterer Start |
+| Eine Korrektur, dann bestanden | 3 weitere Starts | 4 weitere Starts |
+
+Eine wiederholte Sitzung, etwa nach einem Netzwerkfehler, kostet einen Start mehr.
+
+Wählen Sie als **Modell der Prüfung** ein anderes Modell als das, das die Änderung umsetzt. Dasselbe Modell übersieht seine eigenen Fehler leicht ein zweites Mal.
+
+> Prüfen Sie vor dem Einschalten **Maximale Executor-Starts je Auftrag** in den Einstellungen. Ist kein Start mehr übrig, wird die Prüfung nicht abgeschlossen, und ohne menschliche Freigabe stoppt der Auftrag.
 
 ## Klärung {#clarification}
 
@@ -157,7 +182,7 @@ Die Detailansicht ersetzt ihre Ursprungsliste. **Aktivität**, **Agentensitzunge
 
 **Agentensitzungen** öffnet die aktuelle oder zuletzt abgeschlossene Sitzung. Die Unterhaltung zeigt die ursprüngliche Anweisung, Agentenantworten, Benutzernachrichten sowie ausklappbare Werkzeugaufrufe und Ergebnisse. Antworten verwenden lesbares Markdown. Nachrichten erscheinen direkt mit einer Autorenzeile; Überlegungen und Werkzeuge lassen sich aufklappen. Der Verbrauch bleibt rechts.
 
-Pi behält ein Implementierungsgespräch für den Job über Phasen, Fortsetzungen und Korrekturen hinweg. Prozesse können an Kontrollpunkten neu starten; das Gespräch wird mit Kontext und automatischer Komprimierung durch Pi fortgesetzt. Die Auswahl zeigt weiterhin gespeicherte Versuche mit jeweils neuer Aktivität und Nutzung. Unabhängige Prüfungen verwenden getrennte Kontexte, wenn die Prüfrichtlinie des Repositorys dies verlangt.
+Pi behält ein Implementierungsgespräch für den Job über Phasen, Fortsetzungen und Korrekturen hinweg. Prozesse können an Kontrollpunkten neu starten; das Gespräch wird mit Kontext und automatischer Komprimierung durch Pi fortgesetzt. Die Auswahl zeigt weiterhin gespeicherte Versuche mit jeweils neuer Aktivität und Nutzung. Unabhängige Prüfungen verwenden getrennte Kontexte, wenn die Prüfrichtlinie des Repositorys dies verlangt. Auch eine Sitzung der [Prüfung vor dem PR](#verification) ist getrennt. Die Auswahl nennt sie **Prüfung**, während sie läuft und nach ihrem Ende, und zeigt ihren Text ohne Formatierung.
 
 Sitzung, Auswahl und Live-Aktivität stehen in einer Zeile direkt über der Unterhaltung und nutzen deren Breite. Die Unterhaltung nutzt die verfügbare Bildschirmhöhe und scrollt bei neuen Nachrichten intern. Die Sendeschaltflächen stehen auf breiten Bildschirmen rechts neben dem Textfeld, auf schmalen darunter.
 
@@ -174,6 +199,8 @@ Eine **Nachricht an den Agenten** unten in der aktuellen Unterhaltung eingeben. 
 Die Nachricht erscheint mit **Wartend**, **Vom Agenten empfangen** oder einem Fehlerstatus. Empfangen bestätigt den Empfang, nicht die erledigte Arbeit. Eingabefehler werden beim Senden erklärt: 1–4000 Zeichen ohne NUL, höchstens 256 gespeicherte Anweisungen pro Job.
 
 Unbestätigte Anweisungen bleiben für eine spätere Sitzung eingereiht. Bestätigter Empfang wird im Job gespeichert und im Ticket veröffentlicht; vorübergehende Kommentarfehler werden unabhängig erneut versucht.
+
+Ein prüfendes Modell erhält keine Nachrichten. Während es läuft, ist nur **Nachricht einreihen** verfügbar, und ADORE übergibt die Nachricht der nächsten Sitzung des Agenten. Besteht die Änderung die Prüfung, gibt es vielleicht keine. Die Nachricht bleibt dann **Wartend**, und die Unterhaltung sagt, dass keine Sitzung sie erhalten hat.
 
 ## Jobbudgets {#budgets}
 

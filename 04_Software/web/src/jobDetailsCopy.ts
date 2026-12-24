@@ -18,7 +18,10 @@ const en = {
     "stage-advanced": "Stage changed", "stage-transition": "Stage changed", resumed: "Work resumed",
     parked: "Clarification was requested", "approval-requested": "Candidate approval requested",
     "candidate-approved": "Candidate approved", "review-opened": "Review opened", completed: "Work completed",
-    cancelled: "Cancellation recorded", failed: "Failure recorded" },
+    cancelled: "Cancellation recorded", failed: "Failure recorded",
+    "verification-start": "Verification started", "verification-result": "Verification ended",
+    "verification-correction": "Correction requested by the verifier",
+    "verification-discarded": "Verification void: the candidate or its target changed" },
 };
 export const jobDetailsCopy: Record<Locale, typeof en> = {
   en,
@@ -40,7 +43,10 @@ export const jobDetailsCopy: Record<Locale, typeof en> = {
       "stage-advanced": "Étape changée", "stage-transition": "Étape changée", resumed: "Travail repris",
       parked: "Une clarification a été demandée", "approval-requested": "Approbation du candidat demandée",
       "candidate-approved": "Candidat approuvé", "review-opened": "Revue ouverte", completed: "Travail terminé",
-      cancelled: "Annulation enregistrée", failed: "Échec enregistré" },
+      cancelled: "Annulation enregistrée", failed: "Échec enregistré",
+      "verification-start": "Vérification démarrée", "verification-result": "Vérification terminée",
+      "verification-correction": "Correction demandée par le vérificateur",
+      "verification-discarded": "Vérification annulée : le candidat ou sa cible a changé" },
   },
   de: {
     details:"Jobdetails", result:"Ergebnis", branch:"Branch", publishedCommit:"Letzter veröffentlichter Commit", review:"Review", diagnostic:"Diagnose", dataMissing:"Nicht verfügbare Daten", currentFailures:"Fehlversuche in der aktuellen Phase", mergedOutcome:"MR/PR von einer Person zusammengeführt", notRecorded:"Nicht aufgezeichnet", sources:{ticket:"Ticket",journal:"Aktivitätsverlauf",title:"Tickettitel",last_activity:"Zeit der letzten Aktivität"},
@@ -60,7 +66,10 @@ export const jobDetailsCopy: Record<Locale, typeof en> = {
       "stage-advanced": "Phase geändert", "stage-transition": "Phase geändert", resumed: "Arbeit fortgesetzt",
       parked: "Klärung wurde angefordert", "approval-requested": "Kandidatenfreigabe angefordert",
       "candidate-approved": "Kandidat freigegeben", "review-opened": "Prüfung geöffnet", completed: "Arbeit abgeschlossen",
-      cancelled: "Abbruch gespeichert", failed: "Fehler gespeichert" },
+      cancelled: "Abbruch gespeichert", failed: "Fehler gespeichert",
+      "verification-start": "Prüfung gestartet", "verification-result": "Prüfung beendet",
+      "verification-correction": "Korrektur vom prüfenden Modell verlangt",
+      "verification-discarded": "Prüfung ungültig: Kandidat oder Ziel hat sich geändert" },
   },
   ro: {
     details:"Detalii lucrare", result:"Rezultat", branch:"Branch", publishedCommit:"Ultimul commit publicat", review:"Review", diagnostic:"Diagnostic", dataMissing:"Date indisponibile", currentFailures:"Încercări eșuate în etapa curentă", mergedOutcome:"MR/PR integrat de o persoană", notRecorded:"Neînregistrat", sources:{ticket:"Tichet",journal:"Istoric de activitate",title:"Titlul tichetului",last_activity:"Ora ultimei activități"},
@@ -80,6 +89,9 @@ export const jobDetailsCopy: Record<Locale, typeof en> = {
       "stage-advanced": "Etapa s-a schimbat", "stage-transition": "Etapa s-a schimbat", resumed: "Lucrul a fost reluat",
       parked: "S-a cerut o clarificare", "approval-requested": "S-a cerut aprobarea candidatului",
       "candidate-approved": "Candidatul a fost aprobat", "review-opened": "A început verificarea umană", completed: "Lucrul s-a încheiat",
-      cancelled: "S-a înregistrat anularea", failed: "S-a înregistrat un eșec" },
+      cancelled: "S-a înregistrat anularea", failed: "S-a înregistrat un eșec",
+      "verification-start": "A început verificarea", "verification-result": "Verificarea s-a încheiat",
+      "verification-correction": "Verificatorul a cerut o corectare",
+      "verification-discarded": "Verificare anulată: candidatul sau ținta lui s-a schimbat" },
   },
 };
