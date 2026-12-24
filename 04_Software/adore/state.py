@@ -34,6 +34,9 @@ from adore.util import (
 STATE_FILE = "state.json"
 TICKET_FILE = "ticket.json"
 CLARIFICATION_BYTES = 64 * 1024
+DIAGNOSIS_FILE = "diagnosis.json"
+#: Larger than any record whose answer passed its length limits.
+DIAGNOSIS_BYTES = 128 * 1024
 JOURNAL_FILE = "journal.jsonl"
 PAUSE_FILE = "paused"
 #: ADORE's durable run-state schema, numbered from 1 alongside the AEGIS JSON
@@ -781,8 +784,90 @@ class StateStore:
         if self.before_write is not None:
             self.before_write()
         target = self.run_dir(run_id)
-        if target.is_dir():
-            shutil.rmtree(target)
+        for attempt in range(3):
+            try:
+                if target.is_dir():
+                    shutil.rmtree(target)
+                return
+            except OSError as exc:
+                # A diagnosis can publish its file while the folder is being emptied.
+                if exc.errno != errno.ENOTEMPTY or attempt == 2:
+                    raise
+
+    # -- diagnosis --------------------------------------------------------------
+
+    def save_diagnosis(self, run_id: str, record: dict[str, Any]) -> bool:
+        """
+        Replace the job's diagnosis record without holding the job's lock.
+        The job may be deleted at any moment, so no folder is created here and
+                    the temporary file stays outside the job's folder.
+        run_id: Stable run identifier.
+        record: Closed record built by `adore.diagnosis`.
+        Returns: False when the job no longer exists; nothing is saved then.
+        Raises StateError: Unsafe run ID or unavailable storage.
+        """
+        path = self.diagnosis_path(run_id)
+        if self.before_write is not None:
+            self.before_write()
+        try:
+            descriptor, temporary = tempfile.mkstemp(prefix=".diagnosis-", dir=self.root)
+        except FileNotFoundError:
+            return False
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+                json.dump(record, handle, ensure_ascii=False, indent=2)
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+
+            def publish() -> bool:
+                """Refence every delayed replacement and look for the job again."""
+                if self.before_write is not None:
+                    self.before_write()
+                if not self.exists(run_id):
+                    return False
+                os.replace(temporary, path)
+                return True
+
+            try:
+                return _sharing_io(publish, path)
+            except FileNotFoundError:
+                return False
+        finally:
+            Path(temporary).unlink(missing_ok=True)
+
+    def load_diagnosis(self, run_id: str) -> dict[str, Any] | None:
+        """
+        Read the job's diagnosis record; `adore.diagnosis` checks its fields.
+        run_id: Stable run identifier.
+        Returns: The saved mapping, or None when the job has no diagnosis.
+        Raises StateError: Unsafe run ID or an unreadable record.
+        """
+        path = self.diagnosis_path(run_id)
+        try:
+            with _sharing_io(lambda: path.open("rb"), path) as handle:
+                raw = handle.read(DIAGNOSIS_BYTES + 1)
+            if len(raw) > DIAGNOSIS_BYTES:
+                raise ValueError("larger than any record")
+            value = strict_json_loads(raw.decode("utf-8"))
+            if not isinstance(value, dict):
+                raise ValueError("not a JSON object")
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError) as exc:
+            raise StateError(f"invalid diagnosis record; inspect or delete {path}") from exc
+        return value
+
+    def diagnosis_path(self, run_id: str) -> Path:
+        """
+        Where a job's diagnosis record is saved.
+        run_id: Untrusted run identifier.
+        Returns: The file inside the run directory; it may not exist.
+        Raises StateError: The name is not a plain run ID.
+        """
+        if not isinstance(run_id, str) or _RUN_ID_RE.fullmatch(run_id) is None:
+            raise StateError(f"invalid run ID for a diagnosis: {run_id!r}")
+        return self.run_dir(run_id) / DIAGNOSIS_FILE
 
     # -- ticket snapshot --------------------------------------------------------
 
@@ -981,14 +1066,12 @@ class StateStore:
         if not path.is_file():
             return []
         records: list[dict[str, Any]] = []
-        with path.open(encoding="utf-8") as handle:
+        with path.open("rb") as handle:
             for line in handle:
-                line = line.strip()
-                if not line:
-                    continue
                 try:
-                    records.append(json.loads(line))
-                except json.JSONDecodeError:
+                    # A line can also be torn inside a character.
+                    records.append(json.loads(line.decode("utf-8")))
+                except (ValueError, RecursionError):
                     continue
         return records
 

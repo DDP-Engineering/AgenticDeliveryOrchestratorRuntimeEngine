@@ -20,6 +20,7 @@ import time
 from adore.config import load_config, validate_config
 from adore.polling import PollCadence
 from adore.profiles import ProfileError, ProfileStore
+from adore.redaction import redact_text
 from adore.start_result import (
     StartResultError,
     read_restart_result,
@@ -34,7 +35,6 @@ from adore.util import (
     in_quiet_hours,
     output_tail,
 )
-from adore.web.jobs import redact_text
 from adore.web.ownership import OwnershipError, WorkerOwner
 from adore.web.store import WebStore, WebStoreError
 

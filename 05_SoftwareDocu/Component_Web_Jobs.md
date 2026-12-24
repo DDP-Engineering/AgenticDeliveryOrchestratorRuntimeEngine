@@ -119,8 +119,10 @@ including an event naming the removed `deliver` stage, fail closed
 
 HTTP(S) source links require valid host/port and exclude credentials, query/fragment,
 controls and backslashes, including percent-decoded forms. Free text redacts
-common token/password/secret/API-key/authorization assignments and Basic/Bearer
-credentials. Descriptions, authors, arbitrary journal values, financial payloads,
+(`adore/redaction.py`, shared with the [failure diagnosis](Component_Failure_Diagnosis.md))
+common token/password/secret/API-key/authorization assignments, also with escaped
+quotes, Basic/Bearer credentials, an Authorization scheme with its value, forge and
+provider tokens and signed tokens (JWT). Descriptions, authors, arbitrary journal values, financial payloads,
 outbox bodies, worktree paths and general validation payloads are excluded. The
 projection below contains only the recorded agent attempt.
 

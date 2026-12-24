@@ -375,6 +375,27 @@ class CheckpointProtocolError(IsolationError):
     """Git checkpoint identity cannot be trusted; automatic work must stop."""
 
 
+def changed_names(committed: str, pending: str) -> set[str]:
+    """
+    Merge Git's committed and uncommitted changes into distinct file names.
+    committed: Output of `git diff --name-only -z`.
+    pending: Output of `git status --porcelain -z`.
+    Returns: Every changed path once; a rename counts its destination.
+    """
+    names = {name for name in committed.split("\0") if name}
+    entries = pending.split("\0")
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        index += 1
+        if len(entry) < 4:
+            continue
+        names.add(entry[3:])
+        if "R" in entry[:2] or "C" in entry[:2]:
+            index += 1  # skip the rename/copy source record
+    return names
+
+
 def _repository_mutation(method):
     """Keep shared Git mutation sequences outside executor lifetimes."""
     @wraps(method)
@@ -900,18 +921,7 @@ class WorktreeManager:
         # non-ASCII file has one spelling in the diff and in the status.
         committed = self._run_wt(wt, "diff", "--name-only", "-z", f"{base_ref}...HEAD")
         pending = self._run_wt(wt, "status", "--porcelain", "-z")
-        names = {name for name in committed.stdout.split("\0") if name}
-        entries = pending.stdout.split("\0")
-        index = 0
-        while index < len(entries):
-            entry = entries[index]
-            index += 1
-            if len(entry) < 4:
-                continue
-            names.add(entry[3:])  # a rename counts its destination once
-            if "R" in entry[:2] or "C" in entry[:2]:
-                index += 1  # skip the rename/copy source record
-        return len(names)
+        return len(changed_names(committed.stdout, pending.stdout))
 
     def ref_head(self, ref: str) -> str:
         """

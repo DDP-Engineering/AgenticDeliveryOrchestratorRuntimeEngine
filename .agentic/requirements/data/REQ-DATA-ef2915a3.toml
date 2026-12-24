@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-DATA-ef2915a3"
+
+title = "Record diagnosis usage only with the diagnosis"
+
+status = "active"
+
+requirement = """When a diagnosis uses model tokens, ADORE shall record them only in that job's diagnosis record."""
+
+verification = "Offline: after a diagnosis with token usage the job's launch count, journal and metrics file are unchanged and diagnosis.json holds the tokens."
+
+affected_paths = ["04_Software/adore/diagnosis.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_usage_is_recorded_only_with_the_diagnosis"]
+
+spec = ""
+
+priority = "normal"
+rationale = "The diagnosis has its own limit and is not part of the job's work."
+
+created = 2026-12-24
+updated = 2026-12-24

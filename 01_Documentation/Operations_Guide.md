@@ -276,6 +276,11 @@ release boundaries; routine cleanup protects active, failed, human-owned and
 corrupt jobs. Foreign resources and unknown live owners are never guessed away.
 Never remove a live lock file. See [CLI reference](CLI_Reference.md) for exact flags.
 
+When the reason of a failed job is not clear,
+[`adore diagnose <run-id>`](CLI_Reference.md#diagnose-a-failed-run) asks the project's
+model for a likely cause and next steps. It changes nothing in the job; the result is
+a suggestion to check, not evidence.
+
 ## Worker supervision and service maintenance
 
 The API serves authenticated requests and durable command results. The supervisor

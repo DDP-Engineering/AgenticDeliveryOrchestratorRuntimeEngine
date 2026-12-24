@@ -13,6 +13,7 @@ from urllib.parse import quote, unquote, urlsplit
 
 from adore.config import load_config, validate_budgets
 from adore.profiles import Profile, ProfileStore
+from adore.redaction import redact_text
 from adore.state import RunState, StateError
 from adore.util import strict_json_loads, utc_now_iso
 
@@ -24,20 +25,6 @@ _GROUPS = {
     "in-review": "review", "done": "terminal", "failed": "terminal",
     "cancelled": "terminal", "stale": "terminal", "handed-off": "terminal",
 }
-# The lookbehind starts a key only at the start of its word, keeping long runs linear.
-_SECRET = re.compile(
-    r"(?i)((?<![\w.-])(?:[\w.-]*(?:token|password|secret|api[_-]?key|authorization)[\w.-]*)"
-    r"[\"']?\s*[:=]\s*)"
-    r'''("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s,;}]+)'''
-)
-_AUTH = re.compile(r"(?i)(\b(?:Bearer|Basic)\s+)\S+")
-# A bounded scheme keeps runs such as "a.a.a." linear; real schemes are short.
-_URL_CREDENTIAL = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]{0,31}://[^/\s:@]+:)[^@\s/]+(@)")
-_FORGE_TOKEN = re.compile(
-    r"\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|glpat-[A-Za-z0-9_-]{16,}"
-    # Model provider keys share the "sk-" prefix and reach engine output bare.
-    r"|sk-[A-Za-z0-9_-]{20,})"
-)
 
 
 class JobReadError(RuntimeError):
@@ -481,17 +468,6 @@ def _overview_sources(profiles: ProfileStore, items: list[Profile]) -> dict[str,
                 raise
             captured[item.project_id] = None
     return captured
-
-
-def redact_text(value: str) -> str:
-    """
-    Mask credential values in free text shown in the web interface.
-    value: Text such as projected run evidence or engine output.
-    Returns: Text with key=value, quoted, Bearer/Basic, URL and forge-token credentials masked.
-    """
-    value = _URL_CREDENTIAL.sub(r"\1[REDACTED]\2", value)
-    value = _FORGE_TOKEN.sub("[REDACTED]", value)
-    return _SECRET.sub(r"\1[REDACTED]", _AUTH.sub(r"\1[REDACTED]", value))
 
 
 def read_jobs(

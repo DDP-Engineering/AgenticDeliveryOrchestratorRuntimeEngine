@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-3a52398f"
+
+title = "Accept only an exact diagnosis answer"
+
+status = "active"
+
+requirement = """If the model's final message is anything other than one JSON object with exactly the fields, closed values and length limits of a diagnosis answer, then ADORE shall refuse the answer without reading meaning from its prose."""
+
+verification = "Offline: text before or after the JSON, a code fence, two objects, a repeated key, a missing or extra field, an unknown category, confidence or action, an overlong text or list, a control character, an unfinished message and an omitted message are each refused."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/executor/answer.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_an_answer_outside_the_closed_shape_is_refused", "04_Software/tests/test_diagnosis.py::test_every_listed_value_and_the_exact_limits_are_accepted", "04_Software/tests/test_diagnosis.py::test_prose_and_unknown_words_from_the_model_save_no_answer", "04_Software/tests/test_final_answer.py::test_the_whole_final_message_is_the_answer", "04_Software/tests/test_final_answer.py::test_anything_but_one_json_object_is_refused", "04_Software/tests/test_final_answer.py::test_a_missing_unfinished_or_omitted_final_message_is_refused", "04_Software/tests/test_final_answer.py::test_an_unreadable_line_can_hide_the_final_message"]
+
+spec = ""
+
+priority = "high"
+rationale = "Ticket text and code can steer the model, so its answer is untrusted input."
+
+created = 2026-12-24
+updated = 2026-12-24

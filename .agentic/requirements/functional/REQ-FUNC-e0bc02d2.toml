@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-e0bc02d2"
+
+title = "Refuse invalid diagnosis settings"
+
+status = "active"
+
+requirement = """If a `[diagnosis]` setting has a wrong type, a time limit outside 30 to 1800 seconds, an invalid model name or an unknown thinking level, then configuration validation shall report that setting; it shall report a level that the diagnosis model does not support only while `diagnosis.enabled` is true, and `adore diagnose` shall refuse such a level always."""
+
+verification = "Offline: the defaults and the limits themselves pass; wrong types, values one outside the range, an unknown key, an invalid model name and an unknown thinking level are each reported with the setting's name; an unsupported level is reported with the switch on, and refused by the command with the switch off."
+
+affected_paths = ["04_Software/adore/config.py", "04_Software/adore/setting_limits.json", "04_Software/adore/diagnosis.py"]
+
+linked_tests = ["04_Software/tests/test_config.py::test_diagnosis_accepts_valid_values", "04_Software/tests/test_config.py::test_diagnosis_refuses_a_wrong_type_range_or_level", "04_Software/tests/test_config.py::test_diagnosis_reports_an_inherited_level_its_model_lacks", "04_Software/tests/test_config.py::test_diagnosis_section_must_be_a_table", "04_Software/tests/test_web_pending_config.py::test_diagnosis_settings_have_choices_limits_and_validation", "04_Software/tests/test_config.py::test_a_hidden_diagnosis_level_does_not_block_the_project_model", "04_Software/tests/test_diagnosis.py::test_a_level_the_model_lacks_is_refused_while_the_switch_is_off"]
+
+spec = ""
+
+priority = "normal"
+rationale = "Settings hides model and level while the switch is off, so they must not block another change."
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -11,6 +11,11 @@ schema = 1
 [[release]]
 version = "Unreleased"
 
+[[release.entry]]
+category = "new"
+topic = { en = "Failure diagnosis", fr = "Diagnostic des échecs", de = "Fehlerdiagnose", ro = "Diagnosticarea eșecurilor" }
+text = { en = "On the server, adore diagnose asks your model why a job failed and suggests next steps.", fr = "Sur le serveur, adore diagnose demande au modèle pourquoi une tâche a échoué et quoi faire.", de = "Auf dem Server fragt adore diagnose Ihr Modell, warum ein Auftrag fehlschlug und was hilft.", ro = "Pe server, adore diagnose întreabă modelul de ce a eșuat o lucrare și propune pașii următori." }
+
 [[release]]
 version = "0.23.0"
 date = "2026-12-21"

@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-DATA-fc0f5a8a"
+
+title = "Bind a diagnosis to one failure of its job"
+
+status = "active"
+
+requirement = """When a job's current recorded failure differs in time or code from the failure named in a saved diagnosis, ADORE shall treat that diagnosis as belonging to an earlier failure."""
+
+verification = "Offline: a saved record is current for its failure, old after a Retry and still old after the job fails again with another time or code."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/state.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_a_diagnosis_is_old_after_a_retry_and_after_the_next_failure", "04_Software/tests/test_diagnosis.py::test_the_failure_is_the_recorded_event_behind_the_outcome"]
+
+spec = ""
+
+priority = "high"
+rationale = "An old explanation shown for a new failure would mislead."
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -18,6 +18,7 @@ from adore.clone_cleanup import clone_decision, project_clone_decision
 from adore.config import Config, load_config, validate_config
 from adore.config_edit import ConfigEditLockedError, config_edit_lock
 from adore.deletion_audit import DeletionAudit, DeletionAuditError
+from adore.diagnosis import DiagnosisError, DiagnosisResult, diagnose
 from adore.forge import ForgeError
 from adore.isolation import IsolationError
 from adore.local_execution import LocalPrerequisiteError, local_probe_failure
@@ -26,6 +27,7 @@ from adore.orchestrator import LockHeldError, Orchestrator
 from adore.preparation import PreparationError, preview_plan, public_plan
 from adore.process_log import ProcessLogger, process_log_path
 from adore.profiles import ProfileError, ProfileStore, resolve_config_path
+from adore.prompts import PromptError
 from adore.start_result import emit_restart_result, emit_retry_result, emit_start_result
 from adore.state import StateError, StateStore
 from adore.util import force_rmtree, parse_duration, run_command
@@ -100,6 +102,10 @@ def _build_parser() -> argparse.ArgumentParser:
                 help=("Acknowledge full recipe replay in a fresh owned container "
                       "with retained worktree"),
             )
+
+    explain = sub.add_parser(
+        "diagnose", help="Ask the project's model why a failed run failed")
+    explain.add_argument("run_id")
 
     delete = sub.add_parser("delete", help="Hard-remove a run including state")
     delete.add_argument("run_id")
@@ -1418,6 +1424,75 @@ def _cmd_cleanup(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _cmd_diagnose(args: argparse.Namespace) -> int:
+    """
+    Handle `adore diagnose`: explain a failed run and save the answer with it.
+    Reads the run without its lock and never builds the engine, so the run
+                can be retried meanwhile. Works while [diagnosis] enabled is false.
+    args: Parsed arguments (run_id).
+    Returns: 0 only when a completed diagnosis was printed.
+    """
+    config = _load(args)
+    if config is None:
+        return EXIT_ERROR
+    issues = validate_config(config)
+    if issues:
+        print(f"error: {args.config} has {len(issues)} issue(s); "
+              "run `adore config validate`")
+        return EXIT_ERROR
+    store = _store(config)
+    try:
+        result = diagnose(config, store, args.run_id, run_command,
+                          _env_file_for_config(args.config))
+        path = store.diagnosis_path(args.run_id)
+    except (DiagnosisError, StateError, PromptError, OSError) as exc:
+        _print_text(f"error: {exc}")
+        return EXIT_ERROR
+    lines, completed = _diagnosis_lines(args.run_id, path, result)
+    _print_text("\n".join(lines))
+    return EXIT_OK if completed else EXIT_ERROR
+
+
+def _diagnosis_lines(run_id: str, path: Path, result: DiagnosisResult) -> tuple[list[str], bool]:
+    """
+    Describe one diagnosis for the console.
+    path: Where the record is saved.
+    Returns: The lines, and whether the job still exists and has an answer.
+    """
+    record = result.record
+    detail = f": {result.detail}" if result.detail else ""
+    failed = f"error: diagnosis not available ({record['reason']}){detail}"
+    if result.saved == "deleted":
+        gone = f"error: job {run_id} no longer exists; nothing was saved"
+        return [failed, gone] if record["answer"] is None else [gone], False
+    where = f"saved: {path}" if result.saved == "saved" else (
+        "not saved: the job already has a diagnosis of a newer failure")
+    note = [] if result.current else [
+        "note: the job changed meanwhile; this diagnosis belongs to an earlier failure"]
+    if record["answer"] is None:
+        return [failed, *note, where], False
+    answer, usage = record["answer"], record["usage"]
+    tokens_in = usage["input"] + usage["cache_read"] + usage["cache_write"]
+    rows = [
+        ("failure", f"{record['failure']['code']} at {record['failure']['at']}"),
+        ("category", f"{answer['category']} (confidence {answer['confidence']})"),
+        ("cause", answer["cause"]),
+        *(("evidence", item) for item in answer["evidence"]),
+        *(("next step", f"{step['action']} - {step['text']}") for step in answer["next_steps"]),
+        ("model", f"{record['model']} ({tokens_in} tokens in, {usage['output']} out)"),
+    ]
+    # Continuation lines are indented, so the model's text cannot look like another row.
+    return [f"Diagnosis of {run_id}",
+            *(f"  {label:<10}: " + text.replace("\n", "\n" + " " * 14) for label, text in rows),
+            *note, where], True
+
+
+def _print_text(text: str) -> None:
+    """Print text from a model or a job; characters the console lacks become `?`."""
+    encoding = sys.stdout.encoding or "utf-8"
+    print(text.encode(encoding, "replace").decode(encoding))
+
+
 def _main(argv: list[str] | None = None) -> int:
     """
     Program entry point for the `adore` command.
@@ -1460,6 +1535,8 @@ def _main(argv: list[str] | None = None) -> int:
         return _cmd_conduct(args)
     if args.command in ("cancel", "retry", "logs", "delete", "restart", "handoff"):
         return _cmd_run_op(args)
+    if args.command == "diagnose":
+        return _cmd_diagnose(args)
     if args.command == "stats":
         return _cmd_stats(args)
     if args.command == "report":

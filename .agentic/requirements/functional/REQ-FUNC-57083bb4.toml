@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-57083bb4"
+
+title = "Diagnose by hand while the switch is off"
+
+status = "active"
+
+requirement = """While `diagnosis.enabled` is false, ADORE shall still run a diagnosis that an operator starts with `adore diagnose`."""
+
+verification = "Offline: the command saves a diagnosis with the default configuration, whose switch is off."
+
+affected_paths = ["04_Software/adore/cli.py", "04_Software/adore/diagnosis.py"]
+
+linked_tests = ["04_Software/tests/test_diagnose_command.py::test_the_command_saves_and_prints_the_diagnosis_with_the_switch_off"]
+
+spec = ""
+
+priority = "normal"
+rationale = "The user asked for this diagnosis explicitly."
+
+created = 2026-12-24
+updated = 2026-12-24

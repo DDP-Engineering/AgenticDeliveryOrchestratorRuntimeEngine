@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-DATA-8b56d889"
+
+title = "Keep the diagnosis of the current failure"
+
+status = "active"
+
+requirement = """When a diagnosis is saved, ADORE shall replace the job's earlier record, except when that record belongs to the job's current failure and the new one does not."""
+
+verification = "Offline: a second diagnosis of the same failure replaces the first; a slow diagnosis of an earlier failure does not replace the record of the current one."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/state.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_a_second_diagnosis_of_the_same_failure_replaces_the_first", "04_Software/tests/test_diagnosis.py::test_a_slow_diagnosis_does_not_replace_the_one_of_a_newer_failure", "04_Software/tests/test_state.py::test_a_diagnosis_can_be_read_while_another_one_replaces_it", "04_Software/tests/test_state.py::test_a_short_sharing_denial_does_not_lose_a_diagnosis", "04_Software/tests/test_diagnose_command.py::test_a_diagnosis_that_was_not_saved_says_so"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

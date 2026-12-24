@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-20fbaf2a"
+
+title = "Save a checked diagnosis of a failed job"
+
+status = "active"
+
+requirement = """When an operator runs `adore diagnose <run-id>` for a job with a recorded failure, ADORE shall ask the project's provider one question about that job in a session without tools and save the checked answer in the job's folder together with the time and code of the failure, the model and the usage."""
+
+verification = "Offline with a fake Pi: a job that failed with BUDGET_EXHAUSTED gets diagnosis.json with the failure's time and code, the model, the usage and every answer field; the started Pi command disables all tools."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/cli.py", "04_Software/adore/state.py", "04_Software/adore/executor/answer.py", "04_Software/adore/prompts/diagnosis/question.md", "04_Software/adore/prompts.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_a_failed_job_gets_a_saved_answer_and_nothing_else_changes", "04_Software/tests/test_diagnose_command.py::test_the_command_saves_and_prints_the_diagnosis_with_the_switch_off", "04_Software/tests/test_state.py::test_diagnosis_record_is_saved_beside_the_job_state_and_replaced", "04_Software/tests/test_diagnosis.py::test_a_record_of_another_shape_is_an_error"]
+
+spec = ""
+
+priority = "high"
+rationale = "A code and raw evidence do not tell a user what to do next."
+
+created = 2026-12-24
+updated = 2026-12-24

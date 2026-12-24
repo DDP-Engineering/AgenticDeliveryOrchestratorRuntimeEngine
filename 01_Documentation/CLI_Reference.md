@@ -95,6 +95,7 @@ resolved configuration.
 
 | Command | Purpose |
 | --- | --- |
+| `adore [selector] diagnose <run-id>` | Ask a model why a failed run failed and save the answer with it. See [Diagnose a failed run](#diagnose-a-failed-run). |
 | `adore [selector] retry <run-id>` | Re-arm a retryable run. |
 | `adore [selector] restart <run-id> --force --expected-revision <sha256> [--workflow aegis\|direct] [--admit-only]` | Abandon confirmed failed work, or retain the latest cancelled execution and admit a fresh generation with current settings. |
 | `adore [selector] cancel <run-id>` | Cancel a run gracefully. |
@@ -139,6 +140,35 @@ explicit Retry. Queue time before first conduction is excluded from active work.
 Use the returned run ID and admitted configuration revision for process dispatch.
 The synchronous `run --once` and `run --loop` remain available; several independent
 conductors can advance different jobs of the same project.
+
+## Diagnose a failed run
+
+`adore [selector] diagnose <run-id>` asks one question to the project's model provider and prints
+category, cause, evidence and suggested next steps. ADORE never performs a step; check the
+explanation before acting on it.
+
+- The run must be failed with a recorded error code. A run stopped by a limit works too. An
+  unknown run, or one without a recorded failure, is refused before any model request.
+- The command reads the run without its lock and changes neither its state nor its worktree.
+  `retry` works meanwhile. Time and tokens do not count toward the run's budgets or statistics.
+- The result is saved as `diagnosis.json` in the run's state folder and disappears with it. Another
+  diagnosis of the same failure replaces it. After a new failure, the saved one still names the
+  time and code of the failure it belongs to.
+- The provider receives at most 64 KiB: error code and history, the last 40 journal events, the
+  last message and tool error of the agent, limits, and names of changed and conflicting files.
+  Known credentials and recognizable secrets are masked first. Other sensitive text in these
+  parts can remain. The ticket's description is not sent, but the journal can hold its title and
+  the agent's questions.
+- The session has no tools, no repository and no worktree. It uses the
+  [`[diagnosis]` settings](Configuration_Reference.md#failure-diagnosis), also while `enabled` is
+  false.
+
+Exit code 0 means that a diagnosis was completed and the run still exists. Without a valid answer
+the command prints `diagnosis not available` with a reason such as `timeout`, `image-missing`,
+`usage-limit` or `invalid-answer`, saves that result and exits 1. `cleanup-unconfirmed` means that
+the temporary container, native session or folder may still exist; the message names the container
+or says which part remained. Folders are in the system's temporary directory and start with
+`adore-diagnosis-` (container) or `adore-local-probe-` (native).
 
 ## Metrics and Reports
 

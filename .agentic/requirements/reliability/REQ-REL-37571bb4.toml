@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-37571bb4"
+
+title = "Leave the job free while it is diagnosed"
+
+status = "active"
+
+requirement = """While a diagnosis runs, ADORE shall hold no lock of the diagnosed job and shall leave its saved state and journal unchanged."""
+
+verification = "Offline: the bytes of state.json and journal.jsonl are the same before and after the command, and an engine Retry of the same job succeeds while the fake model session runs."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/state.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_retry_succeeds_while_the_job_is_diagnosed", "04_Software/tests/test_diagnosis.py::test_a_diagnosis_takes_no_lock", "04_Software/tests/test_diagnosis.py::test_a_failed_job_gets_a_saved_answer_and_nothing_else_changes", "04_Software/tests/test_diagnosis.py::test_a_job_retried_while_its_evidence_is_read_is_refused"]
+
+spec = ""
+
+priority = "high"
+rationale = "A user must be able to retry without waiting for an explanation."
+
+created = 2026-12-24
+updated = 2026-12-24

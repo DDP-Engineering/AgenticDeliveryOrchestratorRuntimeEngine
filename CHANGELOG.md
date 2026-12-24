@@ -5,6 +5,16 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Explain a failed job with `adore diagnose <run-id>`: the project's model gets a bounded packet of job evidence without known credentials, and its checked answer is printed and saved with the job. The job itself stays unchanged and can be retried meanwhile.
+- Choose the model, reasoning effort and time limit of a diagnosis in `[diagnosis]` or under Failure diagnosis in Settings. Nothing starts a diagnosis by itself yet.
+
+### Fixed
+
+- Mask signed access tokens (JWT), the value after `Authorization: token`, `Digest` or `ApiKey`, and passwords in escaped JSON in job views too. Long unbroken text no longer slows this masking down.
+- Skip a journal line that a crash tore inside a character, as other damaged lines are skipped.
+
 ## [0.23.0] - 2026-12-21
 
 ### Added

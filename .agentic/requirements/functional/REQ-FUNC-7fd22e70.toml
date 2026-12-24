@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-7fd22e70"
+
+title = "Send only the listed diagnosis evidence"
+
+status = "active"
+
+requirement = """The diagnosis evidence packet shall hold only the failure and its history, the last 40 journal events, the last assistant message and last tool error of the latest session, the names of changed and conflicting files, the limits and usage of launches, time and files, and the backend, image, model and stage."""
+
+verification = "Offline: the packet of a complete job has exactly these parts with the expected values, and nothing of the saved ticket file."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/isolation.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_the_packet_holds_exactly_the_listed_evidence", "04_Software/tests/test_diagnosis.py::test_a_provider_error_of_the_agent_session_is_its_last_message"]
+
+spec = ""
+
+priority = "normal"
+rationale = "A closed list keeps private project data out of the question."
+
+created = 2026-12-24
+updated = 2026-12-24

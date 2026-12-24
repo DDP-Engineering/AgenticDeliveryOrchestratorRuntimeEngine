@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-NFR-d23a18cf"
+
+title = "Limit the diagnosis evidence to 64 KiB"
+
+status = "active"
+
+requirement = """ADORE shall send a diagnosis evidence packet of at most 65536 UTF-8 bytes, dropping the oldest journal events first."""
+
+verification = "Offline: evidence far above the limit, also with text that grows when it is encoded, gives a packet within 65536 bytes that still holds the failure and the newest event."
+
+affected_paths = ["04_Software/adore/diagnosis.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_the_packet_never_exceeds_its_limit"]
+
+spec = ""
+
+priority = "normal"
+rationale = "A bounded packet bounds the cost and fits the model's context."
+
+created = 2026-12-24
+updated = 2026-12-24

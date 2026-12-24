@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-b124ac5a"
+
+title = "Report a diagnosis environment that was not removed"
+
+status = "active"
+
+requirement = """If the removal of the diagnosis session's temporary environment is not confirmed, then `adore diagnose` shall print that error, save the record as unavailable with the reason `cleanup-unconfirmed` and end with exit code 1."""
+
+verification = "Offline: a container whose removal fails and a native session that stays each give the error text and an unavailable record, never an answer; the command ends with exit code 1, also when the job was deleted meanwhile."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/cli.py", "04_Software/adore/executor/one_shot.py", "04_Software/adore/local_execution.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_an_environment_that_stays_is_never_reported_as_an_answer", "04_Software/tests/test_diagnose_command.py::test_a_container_that_stays_is_reported_as_an_error", "04_Software/tests/test_diagnosis.py::test_a_native_session_that_stays_is_reported", "04_Software/tests/test_diagnosis.py::test_the_text_of_a_failed_cleanup_is_masked", "04_Software/tests/test_one_shot.py::test_a_native_setup_failure_is_released_only_after_its_cleanup"]
+
+spec = ""
+
+priority = "high"
+rationale = "A container that keeps a provider key must not hide behind a normal result."
+
+created = 2026-12-24
+updated = 2026-12-24

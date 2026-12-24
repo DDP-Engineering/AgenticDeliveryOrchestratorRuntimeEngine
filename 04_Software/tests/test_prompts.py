@@ -140,7 +140,8 @@ def test_all_shipped_fragments_match_original_bytes(prompts):
     inventory = {p.relative_to(prompts.PROMPT_ROOT).as_posix()
                  for p in prompts.PROMPT_ROOT.rglob("*.md")}
     assert inventory == set(BASELINE["fragments"]) | {
-        "direct/implementation.md", "live/instruction.md", "stage/resume.md",
+        "diagnosis/question.md", "direct/implementation.md", "live/instruction.md",
+        "stage/resume.md",
     }
     assert inventory == set(prompts.FRAGMENTS)
     assert catalog.render("live/instruction.md", user="Author $user", text="  $text\n🙂") == (

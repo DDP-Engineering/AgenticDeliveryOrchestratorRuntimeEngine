@@ -98,11 +98,17 @@ when internet access is on and the project uses one.
 - The environment is removed before the function returns. When the removal of a
   container or of its folder cannot be confirmed, `IsolationError` is raised; if both
   fail, it names the container. When a
-  native scope cannot be released, the result is `runtime-error` and its folder stays
-  for inspection.
+  native scope or its folder cannot be released, the result is `runtime-error`
+  with `released = False`, and the folder stays for inspection.
 - The module needs no web dependencies. A web worker passes its own `cleanup` context.
 
-The [model connection test](Component_Model_Connection.md) is built on this function.
+The [model connection test](Component_Model_Connection.md) and the
+[failure diagnosis](Component_Failure_Diagnosis.md) are built on this function.
+
+`answer.final_json_object(output)` reads the recorded output of a finished session and
+returns its last assistant message as one JSON object. The whole message must be that
+object, the session must have ended normally and no unreadable record may follow;
+otherwise it raises `AnswerError`. The caller checks the fields.
 
 ## Private conversation contract
 

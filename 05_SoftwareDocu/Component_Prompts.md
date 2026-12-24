@@ -39,6 +39,7 @@ The caller remains responsible for context sanitization and paragraph joins.
 | review | Pipeline context and changed ticket text |
 | system | Internet-off container and native-server notices |
 | live | Authenticated user's instruction wrapper |
+| diagnosis | The one question about a failed job, with its evidence as data |
 
 Direct uses implementation.md. There are no independent verification-command or
 verification-failure fragments. The agent chooses repository checks for either

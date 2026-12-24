@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-99377253"
+
+title = "Refuse a diagnosis of a job without a recorded failure"
+
+status = "active"
+
+requirement = """If the named job does not exist or its current state carries no recorded failure, then `adore diagnose` shall end with exit code 1 and a message that says so, without starting a model session or saving a record."""
+
+verification = "Offline: an unknown job, an unsafe job name, a working job, a job reset by an operator and a job abandoned without a failure code each give exit code 1, no started command and no diagnosis.json."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/cli.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_a_job_without_a_failure_is_refused_before_any_command", "04_Software/tests/test_diagnosis.py::test_the_failure_is_the_recorded_event_behind_the_outcome", "04_Software/tests/test_diagnose_command.py::test_a_job_that_cannot_be_diagnosed_is_refused", "04_Software/tests/test_state.py::test_diagnosis_refuses_an_unsafe_job_name"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

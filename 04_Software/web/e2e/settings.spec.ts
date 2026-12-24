@@ -526,7 +526,7 @@ test(`purpose guidance and single-setting flow preserve locale ${locale}`, async
     await expect(page.locator('[id="setting-polling.mode"], [id="help-polling.mode"]')).toHaveCount(0);
     const implementation = page.locator('[data-setting-purpose="implementation"]');
     await implementation.locator("summary").first().click();
-    for (const key of ["clarification.answer_timeout", "clarification.max_rounds", "recovery.max_stage_failures", "recovery.max_transient_retries", "recovery.retry_backoff_seconds", "workflow.stage_timeout_overrides"]) {
+    for (const key of ["clarification.answer_timeout", "clarification.max_rounds", "recovery.max_stage_failures", "recovery.max_transient_retries", "recovery.retry_backoff_seconds", "diagnosis.enabled", "workflow.stage_timeout_overrides"]) {
       await expect(implementation.locator(`[id="setting-${key}"] strong`)).toHaveText(implementationLabels[locale][key]);
     }
     for (const [index, key] of ["polling.max_concurrent_runs", "budgets.max_iterations", "budgets.max_wall_clock_seconds"].entries()) {
@@ -1033,6 +1033,68 @@ test(`typed Implementation control reviews and applies ${setting}`, async ({page
  }
 });
 }
+
+test("the failure diagnosis switch shows its settings and saves them", async ({page}) => {
+ await openSettings(page);
+ const read = async () => (await (await page.request.get("/api/v1/projects/alpha/config")).json()).config;
+ const before = await read();
+ expect(before.diagnosis).toEqual({enabled:false, model:"", thinking:"", timeout_seconds:180});
+ const recovery = page.locator('[data-setting-topic="recovery"]');
+ await ensureOpen(recovery);
+ const row = (name:string) => recovery.locator(`[id="setting-diagnosis.${name}"]`);
+ const fields = ["model", "thinking", "timeout_seconds"];
+ await expect(row("enabled").locator("strong")).toHaveText("Failure diagnosis");
+ await expect(row("enabled").locator("code")).toHaveText("Off");
+ for (const field of fields) await expect(row(field)).toHaveCount(0);
+
+ // The fields appear with the unsaved switch and show that the project's values apply.
+ await row("enabled").getByRole("button").click();
+ await row("enabled").getByRole("combobox").selectOption("true");
+ for (const field of fields) await expect(row(field)).toBeVisible();
+ await expect(row("model").locator("code")).toHaveText("The project's model");
+ await expect(row("thinking").locator("code")).toHaveText("The project's reasoning effort");
+
+ // A hidden half-typed value neither blocks nor joins the next save.
+ await row("timeout_seconds").getByRole("button").click();
+ await row("timeout_seconds").getByRole("spinbutton").fill("29");
+ await expect(settingsSave(page)).toBeDisabled();
+ await row("enabled").getByRole("combobox").selectOption("false");
+ for (const field of fields) await expect(row(field)).toHaveCount(0);
+ await expect(page.locator(".settings-save-bar")).toHaveCount(0);
+
+ // The levels follow the model being typed; an impossible model name cannot be saved.
+ await row("enabled").getByRole("combobox").selectOption("true");
+ await row("model").getByRole("button").click();
+ await row("model").locator("input").fill("two words");
+ await expect(settingsSave(page)).toBeDisabled();
+ await row("model").locator("input").fill("gpt-5.5-pro");
+ await row("thinking").getByRole("button").click();
+ await expect(row("thinking").locator("option")).toHaveText(["The project's reasoning effort", "medium", "high", "xhigh"]);
+ await row("thinking").getByRole("combobox").selectOption("high");
+ await row("timeout_seconds").getByRole("spinbutton").fill("240");
+ await saveSettings(page);
+ const saved = {enabled:true, model:"gpt-5.5-pro", thinking:"high", timeout_seconds:240};
+ expect(await read()).toEqual({...before, diagnosis:saved});
+ await ensureOpen(page.locator('[data-setting-purpose="implementation"]'));
+ await ensureOpen(recovery);
+ await expect(row("enabled").locator("code")).toHaveText("On");
+ await expect(row("model").locator("code")).toHaveText("gpt-5.5-pro");
+
+ // Restore the shared fixture through the page: empty values mean the project's own again.
+ await row("model").getByRole("button").click();
+ await row("model").locator("input").fill("");
+ await row("thinking").getByRole("button").click();
+ await row("thinking").getByRole("combobox").selectOption("");
+ await row("timeout_seconds").getByRole("button").click();
+ await row("timeout_seconds").getByRole("spinbutton").fill("180");
+ await saveSettings(page);
+ await ensureOpen(page.locator('[data-setting-purpose="implementation"]'));
+ await ensureOpen(recovery);
+ await row("enabled").getByRole("button").click();
+ await row("enabled").getByRole("combobox").selectOption("false");
+ await saveSettings(page);
+ expect(await read()).toEqual(before);
+});
 
 test("typed Implementation controls remain read-only for developers on narrow screens", async ({page}) => {
  await page.setViewportSize({width:390,height:844});

@@ -131,7 +131,7 @@ export const STATUS_LABEL_KEYS = new Set([
 /** Purpose ownership of catalog settings, including dynamic entries. */
 export function settingPurpose(key: string): string {
   if (["agent.name", "agent.email", "delivery.target_branch", "worktree.branch_template", "worktree.branch_rule"].includes(key) || key.startsWith("platform.")) return "repository";
-  if (["polling.max_concurrent_runs", "delivery.publish_checkpoints", "workflow.mode"].includes(key) || key.startsWith("workflow.stage_timeout_overrides") || ["budgets", "recovery", "clarification"].includes(key.split(".")[0])) return "implementation";
+  if (["polling.max_concurrent_runs", "delivery.publish_checkpoints", "workflow.mode"].includes(key) || key.startsWith("workflow.stage_timeout_overrides") || ["budgets", "recovery", "diagnosis", "clarification"].includes(key.split(".")[0])) return "implementation";
   if (["labels", "polling", "readiness"].includes(key.split(".")[0]) || key === "workflow.default_kind" || key.startsWith("workflow.kind_labels")) return "tickets";
   if (key.startsWith("delivery.") || key.startsWith("review.")) return "reviews";
   if (key.startsWith("metrics.")) return "statistics";
@@ -144,6 +144,9 @@ export function settingPurpose(key: string): string {
 export const CHOSEN_ENVIRONMENT_KEYS = new Set(["execution.backend", "container.runtime", "container.image",
   "container.system_packages", "container.build_definition",
   "local.path"]);
+
+/** The switch that shows the other diagnosis settings. */
+export const DIAGNOSIS_SWITCH = "diagnosis.enabled";
 
 /** Only known informational worktree fields accompany the external environment. */
 export function settingVisible(key: string, executorOnly = false, backend = "container"): boolean {
@@ -161,11 +164,16 @@ export function connectionRowVisible(key: string, provider: unknown): boolean {
   return !key.startsWith("executor.endpoint.") || provider === CUSTOM;
 }
 
+/** The model, reasoning effort and time limit of a diagnosis are shown only while its switch is on. */
+export function diagnosisRowVisible(key: string, enabled: unknown): boolean {
+  return !key.startsWith("diagnosis.") || key === DIAGNOSIS_SWITCH || String(enabled) === "true";
+}
+
 /** Optional topic disclosures inside a workflow category; ordinary rows stay direct. */
 export function settingSubgroup(key: string): "clarification" | "recovery" | "stageLimits" | "statisticsFiles" | "authentication" | null {
   if (key === "executor.env_keys") return "authentication";
   if (key.startsWith("clarification.")) return "clarification";
-  if (key.startsWith("recovery.")) return "recovery";
+  if (key.startsWith("recovery.") || key.startsWith("diagnosis.")) return "recovery";
   if (key.startsWith("workflow.stage_timeout_overrides")) return "stageLimits";
   if (["metrics.db_path", "metrics.export_jsonl", "metrics.html_out"].includes(key)) return "statisticsFiles";
   return null;

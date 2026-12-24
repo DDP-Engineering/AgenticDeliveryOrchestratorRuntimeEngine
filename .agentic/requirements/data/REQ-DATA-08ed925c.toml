@@ -15,7 +15,7 @@ requirement = "When an authorized job detail read succeeds for a Direct run, the
 
 verification = "Read a saved Direct run as an authorized administrator and assigned developer; assert the recorded attempt or null. Refuse malformed selected state or journal evidence without writes or external commands; deny unauthorized project reads."
 
-affected_paths = ["04_Software/adore/web/jobs.py", "04_Software/adore/web/app.py", "04_Software/tests/test_web_jobs.py", "04_Software/web/e2e/server.py"]
+affected_paths = ["04_Software/adore/web/jobs.py", "04_Software/adore/web/app.py", "04_Software/tests/test_web_jobs.py", "04_Software/web/e2e/server.py", "04_Software/adore/redaction.py"]
 
 linked_tests = ["04_Software/tests/test_web_jobs.py::test_direct_saved_evidence_is_authorized_redacted_and_read_only", "04_Software/tests/test_web_jobs.py::test_direct_absent_launch_does_not_guess_from_other_counters", "04_Software/tests/test_web_jobs.py::test_direct_corrupt_evidence_refuses_lists_and_details_without_repair"]
 
@@ -27,4 +27,4 @@ rationale = ""
 
 created = 2026-11-12
 
-updated = 2026-11-15
+updated = 2026-12-24

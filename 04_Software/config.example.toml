@@ -147,6 +147,16 @@ max_stage_failures = 3
 max_transient_retries = 3
 retry_backoff_seconds = [5, 30, 120]
 
+# `adore diagnose RUN_ID` asks a model why a failed job failed. The command also
+# works while `enabled` is false: this version starts no diagnosis by itself.
+# An empty model or thinking level means the project's own value from [executor];
+# the session uses the project's provider.
+[diagnosis]
+enabled = false
+model = ""
+thinking = ""
+timeout_seconds = 180                # 30 to 1800; outside the job's budgets
+
 # Cumulative consumed work is retained across Retry and resume. Waiting uses no
 # active-work time. Each executor attempt has its own timeout within the job limit.
 [budgets]

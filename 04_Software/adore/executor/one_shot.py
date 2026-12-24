@@ -73,19 +73,22 @@ class OneShotResult:
              provider-error, invalid-response or runtime-error.
     session: Pi's redacted, bounded output and its token usage; None when Pi was
              not started or its environment could not be released normally.
+    released: False when the removal of a native scope or its folder is not
+             confirmed. A container in that state raises IsolationError instead.
     """
 
     model: str
     reason: str
     session: pi_rpc.PiRpcResult | None = None
+    released: bool = True
 
 
 class _Ended(Exception):
     """The session ends before Pi runs, with a closed reason."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, *, released: bool = True) -> None:
         super().__init__(reason)
-        self.reason = reason
+        self.reason, self.released = reason, released
 
 
 def run_one_shot(
@@ -126,7 +129,7 @@ def run_one_shot(
     chatgpt_dir: The server's ChatGPT credential directory (default: ADORE home).
     cleanup: Context the container cleanup commands run in.
     Returns: The result, after the temporary environment is gone. A native scope
-             whose removal fails ends as `runtime-error`.
+             whose removal fails ends as `runtime-error` and is not `released`.
     Raises IsolationError: The removal of the container or of its folder cannot
              be confirmed.
     """
@@ -144,7 +147,7 @@ def run_one_shot(
         session = (attempt.run_native() if config.execution.backend == "local"
                    else attempt.run_container())
     except _Ended as end:
-        return OneShotResult(executor.model, end.reason)
+        return OneShotResult(executor.model, end.reason, released=end.released)
     reason = _reason(session, subscription=executor.provider == CHATGPT)
     return OneShotResult(executor.model, reason, session)
 
@@ -283,7 +286,7 @@ class _Attempt:
                 "node-missing": "cli-missing", "node-incompatible": "cli-missing",
                 "node-invalid": "cli-missing", "pi-missing": "cli-missing",
                 "version-invalid": "cli-missing", "timeout": "timeout",
-            }.get(cause, "runtime-error")) from exc
+            }.get(cause, "runtime-error"), released=cause != "cleanup-failed") from exc
 
     def run_container(self) -> pi_rpc.PiRpcResult:
         """Run Pi in a new container with empty folders, then remove the container."""

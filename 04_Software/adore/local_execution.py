@@ -714,7 +714,8 @@ def local_probe(config, env_file: Path | None = None):
     config: Selected local configuration.
     env_file: Approved provider values, reused only in memory.
     Returns: Context yielding backend, target, worktree and exchange directory.
-    Raises LocalExecutionError: Unconfirmed cleanup preserves the temporary workspace.
+    Raises LocalExecutionError: Unconfirmed cleanup preserves the temporary workspace. It
+             replaces an earlier error, which stays its context.
     """
     from adore.util import load_env_file
 
@@ -733,9 +734,12 @@ def local_probe(config, env_file: Path | None = None):
         resource = backend.resource_identity("probe")
         yield backend, backend.bind("probe", env, resource), work, exchange
     finally:
-        if backend is not None and resource is not None:
-            backend.remove("probe", expected=resource)
-        shutil.rmtree(root)
+        try:
+            if backend is not None and resource is not None:
+                backend.remove("probe", expected=resource)
+            shutil.rmtree(root)
+        except (OSError, ValueError, TypeError, KeyError, IsolationError) as exc:
+            raise LocalExecutionError("native probe cleanup unconfirmed") from exc
 
 
 def validate_local_probe(value: object, ready: bool) -> dict:

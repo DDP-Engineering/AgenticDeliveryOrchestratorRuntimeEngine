@@ -20,7 +20,12 @@ from adore.branding import CHATGPT_CREDENTIAL_DIR
 from adore.pi_providers import CHATGPT_PI_PROVIDER, CHATGPT_TOKEN_VARIABLE
 from adore.resource_lock import ResourceLockError, resource_lock
 from adore.setting_rules import numeric_domain
-from adore.util import background_process_options, run_command, strict_json_loads
+from adore.util import (
+    background_process_options,
+    read_agent_file,
+    run_command,
+    strict_json_loads,
+)
 
 AUTH_FILE = "auth.json"
 MARK_FILE = "sign-in-again"
@@ -273,6 +278,21 @@ def status(directory: Path) -> str:
             or not isinstance(entry.get("expires"), int | float)):
         return "sign-in-again"
     return "sign-in-again" if (directory / MARK_FILE).exists() else "signed-in"
+
+
+def stored_tokens(directory: Path) -> set[str]:
+    """
+    The token values of the stored sign-in, so that a caller can mask them.
+    directory: Credential directory.
+    Returns: Access and refresh token; empty when there is no readable sign-in.
+    """
+    try:
+        raw = read_agent_file(directory / AUTH_FILE, _AUTH_LIMIT)
+        entry = json.loads(raw.decode("utf-8-sig"))[PI_CREDENTIAL] if raw else {}
+        return {entry[key] for key in ("access", "refresh")
+                if isinstance(entry.get(key), str) and entry[key]}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return set()
 
 
 def disconnect(directory: Path) -> None:

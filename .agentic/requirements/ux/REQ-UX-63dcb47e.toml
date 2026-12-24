@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-63dcb47e"
+
+title = "Show the diagnosis settings with their switch"
+
+status = "active"
+
+requirement = """The Settings page shall show the `Failure diagnosis` switch beside the recovery settings, and the model, thinking level and time limit of the diagnosis only while that switch is on."""
+
+verification = "Automated: in the browser the switch is in the recovery group; the three fields appear when it is turned on, also before saving, and disappear when it is turned off."
+
+affected_paths = ["04_Software/web/src/settings.ts", "04_Software/web/src/App.tsx", "04_Software/adore/web/app.py", "04_Software/web/src/settingsSave.ts", "04_Software/web/src/executorSettings.ts", "04_Software/web/src/settingsCopy.ts", "04_Software/web/src/settingHelp.ts", "04_Software/web/src/settingKeys.json", "04_Software/web/src/agentConnection.ts"]
+
+linked_tests = ["04_Software/web/e2e/settings.spec.ts", "04_Software/web/tests/settings.test.mjs", "04_Software/web/tests/settingsSave.test.mjs", "04_Software/tests/test_web_setting_catalog.py::test_setting_catalog_lists_every_configuration_key"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

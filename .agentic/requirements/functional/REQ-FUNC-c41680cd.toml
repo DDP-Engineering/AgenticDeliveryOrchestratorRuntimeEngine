@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-c41680cd"
+
+title = "Choose the model and thinking level of a diagnosis"
+
+status = "active"
+
+requirement = """When `diagnosis.model` or `diagnosis.thinking` is empty, ADORE shall use the project's own value for the diagnosis, and otherwise the configured one."""
+
+verification = "Offline: the started Pi command names the project's model and level with empty settings and the diagnosis values when they are set."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/config.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_the_session_uses_the_diagnosis_model_or_the_project_model", "04_Software/tests/test_config.py::test_diagnosis_is_off_by_default_and_uses_the_project_model"]
+
+spec = ""
+
+priority = "normal"
+rationale = "A cheaper or stronger model can explain failures."
+
+created = 2026-12-24
+updated = 2026-12-24

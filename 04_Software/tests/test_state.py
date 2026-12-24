@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import threading
 
 import adore.state as state_module
 from adore.state import (
@@ -848,3 +849,176 @@ def test_latest_run_ids_refuses_an_unsafe_family_name(tmp_path: Path, base: str)
     store = StateStore(tmp_path / ".adore", slug="adore")
     with pytest.raises(StateError):
         store.latest_run_ids([base])
+
+
+def _diagnosed_store(tmp_path: Path) -> StateStore:
+    """A store with one failed job, `a-run`."""
+    store = _store(tmp_path)
+    store.save(RunState(run_id="a-run", ticket_iid=1, lifecycle="failed",
+                        execution=execution_record()))
+    return store
+
+
+def _leftovers(store: StateStore) -> list[str]:
+    """Temporary files a diagnosis left in the store or in its job folders."""
+    return [path.name for path in store.root.rglob(".diagnosis*")]
+
+
+def test_diagnosis_record_is_saved_beside_the_job_state_and_replaced(tmp_path: Path) -> None:
+    """Only diagnosis.json changes; the record goes away with the job."""
+    store = _diagnosed_store(tmp_path)
+    state = (store.run_dir("a-run") / "state.json").read_bytes()
+    assert store.load_diagnosis("a-run") is None
+    for value in ({"text": "întâi"}, {"text": "second"}):
+        assert store.save_diagnosis("a-run", value) is True
+        assert store.load_diagnosis("a-run") == value
+    assert (store.run_dir("a-run") / "state.json").read_bytes() == state
+    assert sorted(path.name for path in store.run_dir("a-run").iterdir()) == [
+        "diagnosis.json", "state.json"]
+    assert _leftovers(store) == []
+    store.delete_run("a-run")
+    assert not store.run_dir("a-run").exists()
+
+
+@pytest.mark.parametrize("remains", [False, True])
+def test_diagnosis_never_recreates_a_deleted_job(tmp_path: Path, remains: bool) -> None:
+    """Neither a missing folder nor one without job state receives a record."""
+    store = _diagnosed_store(tmp_path)
+    store.delete_run("a-run")
+    if remains:
+        store.run_dir("a-run").mkdir()
+    assert store.save_diagnosis("a-run", {"text": "late"}) is False
+    assert store.run_dir("a-run").exists() is remains
+    assert not (store.run_dir("a-run") / "diagnosis.json").exists() and _leftovers(store) == []
+
+
+def test_deletion_removes_a_diagnosis_saved_while_it_runs(tmp_path: Path, monkeypatch) -> None:
+    """A record that arrives between the listing and the removal does not keep the folder."""
+    store = _diagnosed_store(tmp_path)
+    target, rmtree, calls = store.run_dir("a-run"), state_module.shutil.rmtree, []
+
+    def raced(path):
+        """Publish one more file before the first removal of the listed folder ends."""
+        calls.append(path)
+        if len(calls) == 1:
+            (target / "state.json").unlink()
+            (target / "diagnosis.json").write_text("{}", encoding="utf-8")
+            target.rmdir()  # The real removal ends with this step and refuses.
+        rmtree(path)
+
+    monkeypatch.setattr(state_module.shutil, "rmtree", raced)
+    store.delete_run("a-run")
+    assert len(calls) == 2 and not target.exists()
+
+
+def test_deletion_still_reports_a_folder_it_cannot_remove(tmp_path: Path, monkeypatch) -> None:
+    """The repeated removal is bounded and other errors are not repeated."""
+    store = _diagnosed_store(tmp_path)
+    calls = []
+
+    def failing(code):
+        def rmtree(path):
+            calls.append(path)
+            raise OSError(code, "refused")
+        return rmtree
+
+    for code, attempts in ((state_module.errno.ENOTEMPTY, 3), (state_module.errno.EIO, 1)):
+        calls.clear()
+        monkeypatch.setattr(state_module.shutil, "rmtree", failing(code))
+        with pytest.raises(OSError, match="refused"):
+            store.delete_run("a-run")
+        assert len(calls) == attempts
+
+
+@pytest.mark.parametrize("run_id", ["", ".", "..", "../a-run", "a/b", "-x", "a\\b"])
+def test_diagnosis_refuses_an_unsafe_job_name(tmp_path: Path, run_id: str) -> None:
+    """A job name never leaves the folder of the jobs."""
+    store = _diagnosed_store(tmp_path)
+    with pytest.raises(StateError):
+        store.save_diagnosis(run_id, {})
+    with pytest.raises(StateError):
+        store.load_diagnosis(run_id)
+
+
+@pytest.mark.parametrize("content", [
+    pytest.param(b"{", id="broken"), pytest.param(b"[]", id="list"),
+    pytest.param(b'{"a":1,"a":2}', id="repeated"), pytest.param(b"\xff", id="undecodable"),
+    pytest.param(b" " * 200_001, id="oversized"),
+])
+def test_unreadable_diagnosis_record_is_an_error_not_an_absent_one(
+        tmp_path: Path, content: bytes) -> None:
+    """Broken, repeated, undecodable or oversized records are reported by name."""
+    store = _diagnosed_store(tmp_path)
+    (store.run_dir("a-run") / "diagnosis.json").write_bytes(content)
+    with pytest.raises(StateError, match="diagnosis"):
+        store.load_diagnosis("a-run")
+
+
+def test_a_diagnosis_can_be_read_while_another_one_replaces_it(tmp_path: Path) -> None:
+    """A reader sees one whole record or the other, never an error."""
+    store = _diagnosed_store(tmp_path)
+    records = [{"text": letter * 20_000} for letter in "ab"]
+    store.save_diagnosis("a-run", records[0])
+    done = threading.Event()
+
+    def replace() -> None:
+        while not done.is_set():
+            for record in records:
+                store.save_diagnosis("a-run", record)
+
+    writer = threading.Thread(target=replace)
+    writer.start()
+    try:
+        for _ in range(400):
+            assert store.load_diagnosis("a-run") in records
+    finally:
+        done.set()
+        writer.join()
+
+
+def test_a_short_sharing_denial_does_not_lose_a_diagnosis(tmp_path: Path, monkeypatch) -> None:
+    """Windows refuses the file for a moment while another process has it open."""
+    store = _diagnosed_store(tmp_path)
+    refused = []
+
+    def busy_once(name, original):
+        def action(*args, **kwargs):
+            if name not in refused:
+                refused.append(name)
+                error = PermissionError(13, "in use")
+                error.winerror = 32
+                raise error
+            return original(*args, **kwargs)
+        return action
+
+    monkeypatch.setattr(state_module.os, "replace", busy_once("save", os.replace))
+    assert store.save_diagnosis("a-run", {"text": "x"}) is True
+    monkeypatch.setattr(state_module.Path, "open", busy_once("load", Path.open))
+    assert store.load_diagnosis("a-run") == {"text": "x"} and refused == ["save", "load"]
+
+
+def test_a_damaged_journal_line_is_skipped(tmp_path: Path) -> None:
+    """Also one torn inside a character, a number without end and a deep structure."""
+    store = _diagnosed_store(tmp_path)
+    store.journal("a-run", "first")
+    with (store.run_dir("a-run") / "journal.jsonl").open("ab") as handle:
+        handle.write(b'{"event": "torn \xc8\n' + b'{"n": ' + b"9" * 5000 + b"}\n"
+                     + b"[" * 200_000 + b"\n\n")
+    store.journal("a-run", "last")
+    assert [event["event"] for event in store.read_journal("a-run")] == ["first", "last"]
+
+
+def test_diagnosis_save_follows_the_write_fence(tmp_path: Path) -> None:
+    """A worker that lost its authority publishes nothing."""
+    store = _diagnosed_store(tmp_path)
+    calls = []
+
+    def fence():
+        calls.append(True)
+        if len(calls) == 2:
+            raise RuntimeError("authority lost")
+
+    store.before_write = fence
+    with pytest.raises(RuntimeError, match="authority lost"):
+        store.save_diagnosis("a-run", {"text": "x"})
+    assert store.load_diagnosis("a-run") is None and _leftovers(store) == []

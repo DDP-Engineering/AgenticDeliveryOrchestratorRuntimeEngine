@@ -87,6 +87,18 @@ Bei lokalen Aufträgen prüft **Wiederholen** den installierten Executor erneut 
 
 Container-Jobs behalten das beim Start gewählte Image und die Ressource, auch ohne Vorbereitung. Wird die Ressource ersetzt, starten Sie einen neuen Job. Die Vorbereitung bleibt optional.
 
+### Fehlerdiagnose {#diagnosis}
+
+Ein Modell kann erklären, warum ein Auftrag fehlgeschlagen ist: eine Kategorie, die wahrscheinliche Ursache, die Belege dafür und vorgeschlagene nächste Schritte. Ein Administrator startet sie auf dem ADORE-Server mit `adore --profile NAME diagnose RUN_ID`. Der Befehl zeigt das Ergebnis an und speichert es beim Auftrag. Diese Version startet keine Diagnose von selbst und zeigt das Ergebnis nicht auf der Auftragsseite.
+
+ADORE sendet dem Modellanbieter des Projekts den Fehlercode und den Fehlerverlauf, die letzten Journalereignisse, die letzte Nachricht und den letzten Werkzeugfehler des Agenten, die genutzten Limits und die Namen geänderter Dateien, höchstens 64 KiB. Bekannte Zugangsdaten und erkennbare Geheimnisse werden vorher entfernt. Repository, Dateiinhalte und die Beschreibung des Tickets werden nicht beigefügt. Der Titel des Tickets und Fragen des Agenten können in den Journalereignissen stehen, und die letzte Nachricht oder der letzte Werkzeugfehler des Agenten kann den Rest zitieren. Der Anbieter kann diese Sitzung berechnen.
+
+Der Auftrag ändert sich nicht: **Wiederholen** funktioniert während einer Diagnose, und ihre Zeit und Token zählen nicht zu den Limits des Auftrags. Nach einem neuen Fehler nennt ein älteres Ergebnis weiterhin den Fehler, zu dem es gehört.
+
+> Die Erklärung ist ein Vorschlag eines Modells und kann falsch sein. Prüfen Sie sie, bevor Sie handeln; ADORE führt einen vorgeschlagenen Schritt nie aus.
+
+Es antwortet das Modell des Projekts, sofern in den [Einstellungen](/help/settings#groups) kein anderes festgelegt ist: Schalten Sie **Fehlerdiagnose** unter **Wiederherstellung nach Fehlern** ein, um Modell, Denkaufwand und Zeitlimit zu sehen.
+
 ## Verwerfen und neu starten {#restart}
 
 Bei einem fehlgeschlagenen Auftrag löscht **Verwerfen und mit AEGIS neu starten** oder **Verwerfen und ohne AEGIS neu starten** den gespeicherten Zustand, die Arbeitskopie samt unveröffentlichter Arbeit und den unveränderten eigenen Remote-Branch. Lesen und bestätigen Sie die Warnung. ADORE prüft die Eigentümerschaft vor der Bereinigung und startet dasselbe offene Ticket mit aktuellen Einstellungen erst nach erfolgreicher Bereinigung. Eine pausierte Überwachung bleibt pausiert. Administratoren und zugewiesene Entwickler dürfen diese Aktion nutzen.

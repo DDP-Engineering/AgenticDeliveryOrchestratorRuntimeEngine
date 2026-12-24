@@ -100,6 +100,19 @@ def test_status_reads_the_credential_files_only(tmp_path, content, mark, expecte
     assert chatgpt.status(directory) == expected
 
 
+@pytest.mark.parametrize("content", [
+    None, "{broken", "[]", "{}", '{"openai-codex": 5}', '{"openai-codex": {"access": 5}}'])
+def test_the_stored_tokens_are_known_for_masking(tmp_path, content):
+    """Both values of a sign-in; a missing or damaged file has none."""
+    directory = tmp_path / "chatgpt"
+    signed_in(directory)
+    assert chatgpt.stored_tokens(directory) == {"fake-access-token-1", "fake-refresh-1"}
+    (directory / "auth.json").unlink()
+    if content is not None:
+        (directory / "auth.json").write_text(content, encoding="utf-8")
+    assert chatgpt.stored_tokens(directory) == set()
+
+
 def test_credential_directory_is_private(tmp_path):
     """prepare() creates the private directory and writes no other file."""
     directory = chatgpt.credential_dir(tmp_path)

@@ -44,8 +44,10 @@ means.
   usage, explicit token/cost coverage, archive information and the launch's model.
 - `run_gate(session=SessionOptions(tools, model, thinking))` starts a separate
   session on the job's target; `READ_ONLY_TOOLS` and `NO_TOOLS` are the shared lists.
-- `one_shot.run_one_shot(...) -> OneShotResult(model, reason, session)` runs one
+- `one_shot.run_one_shot(...) -> OneShotResult(model, reason, session, released)` runs one
   prompt in a temporary container or native scope; `reason` is "" only for an answer.
+- `answer.final_json_object(output)` reads the final message of a finished session as one strict
+  JSON object or raises `AnswerError`; its caller checks the fields (`failure-diagnosis.md`).
 
 ## Invariants
 
@@ -173,6 +175,8 @@ Native ownership/auth route to `local-execution.md`; focused proof is
 - `04_Software/adore/executor/pi_rpc.py` - Pi RPC client.
 - `04_Software/adore/executor/one_shot.py`, `04_Software/tests/test_one_shot.py` -
   one prompt in a temporary environment, and its cleanup proof.
+- `04_Software/adore/executor/answer.py`, `04_Software/tests/test_final_answer.py` -
+  the strict final answer.
 - `04_Software/docker/pi/adore-guard.ts` - Pi guard extension (image).
 - `04_Software/adore/chatgpt.py`, `04_Software/docker/pi/adore-chatgpt.mjs` -
   the server's ChatGPT sign-in and the helper that mints a stage's access token.

@@ -27,6 +27,8 @@ Progress/checkpoint methods accept optional literal `exclude_paths=()`;
 `read_summary(run_id, max_chars=...)` returns a transient SummaryArtifact or
 None, and `remove_summary(run_id, artifact)` removes that unchanged artifact
 only after the caller has durably retained its sanitized text.
+`changed_names(committed, pending)` turns Git output into changed file names, for
+`changed_files` and for the failure diagnosis.
 `ContainerManager.spawn(name, argv, env=...)` starts a streaming `exec -i`
 command with live binary pipes and exactly `exec`'s environment rules (safe
 keys, including Pi's `PI_*` isolation variables, inline; secrets as bare keys

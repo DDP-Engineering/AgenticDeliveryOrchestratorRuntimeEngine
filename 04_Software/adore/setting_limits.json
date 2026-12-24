@@ -62,6 +62,12 @@
     "maximum": 7776000,
     "unit": "seconds"
   },
+  "diagnosis.timeout_seconds": {
+    "default": 180,
+    "minimum": 30,
+    "maximum": 1800,
+    "unit": "seconds"
+  },
   "recovery.max_stage_failures": {
     "default": 3,
     "minimum": 1,

@@ -78,7 +78,7 @@ test("Git flow owns settings by effect rather than technical section", () => {
  const cases = {
   repository: ["platform.repo", "platform.login", "agent.name", "agent.email", "delivery.target_branch", "worktree.branch_template", "worktree.branch_rule"],
   tickets: ["polling.mode", "polling.poll_interval_seconds", "labels.control.hold", "labels.control.exclude", "labels.lifecycle.answered", "labels.lifecycle.ready", "labels.lifecycle.working", "readiness.require_acceptance_criteria", "workflow.default_kind", "workflow.kind_labels.bug"],
-  implementation: ["polling.max_concurrent_runs", "budgets.max_cost_usd", "delivery.publish_checkpoints", "workflow.stage_timeout_overrides.build", "recovery.max_stage_failures", "clarification.max_rounds"],
+  implementation: ["polling.max_concurrent_runs", "budgets.max_cost_usd", "delivery.publish_checkpoints", "workflow.stage_timeout_overrides.build", "recovery.max_stage_failures", "clarification.max_rounds", "diagnosis.enabled", "diagnosis.model", "diagnosis.thinking", "diagnosis.timeout_seconds"],
   reviews: ["review.max_review_rounds", "review.revise_label", "review.on_pipeline_failure", "delivery.reviewers", "delivery.approval_label", "delivery.remove_source_branch"],
   statistics: ["metrics.enabled", "metrics.capture_tokens", "metrics.db_path"],
   technical: ["agent.slug", "state.store_root", "worktree.repo_path", "worktree.root", "workflow.aegis_python", "future.new_key"],
@@ -107,7 +107,7 @@ test("flow visibility omits inactive and external fields and keeps technical row
  assert.equal(STATUS_LABEL_KEYS.size, 6);
  assert.equal(STATUS_LABEL_KEYS.has("labels.lifecycle.answered"), true);
  assert.equal(STATUS_LABEL_KEYS.has("labels.lifecycle.ready"), false);
- for (const [key, expected] of [["clarification.max_rounds","clarification"], ["recovery.max_transient_retries","recovery"], ["workflow.stage_timeout_overrides.build","stageLimits"], ["metrics.db_path","statisticsFiles"], ["metrics.capture_tokens",null], ["local.path",null]]) assert.equal(settingSubgroup(key), expected);
+ for (const [key, expected] of [["clarification.max_rounds","clarification"], ["recovery.max_transient_retries","recovery"], ["diagnosis.enabled","recovery"], ["diagnosis.timeout_seconds","recovery"], ["workflow.stage_timeout_overrides.build","stageLimits"], ["metrics.db_path","statisticsFiles"], ["metrics.capture_tokens",null], ["local.path",null]]) assert.equal(settingSubgroup(key), expected);
 });
 
 test("only branch naming worktree fields get text editors under server authority", () => {
@@ -329,4 +329,25 @@ test("human approval policy is a reviewed per-project boolean in four locales", 
    restart:false, type:"boolean", default:true}]);
  assert.equal(rows[0].input, "boolean");
  assert.equal(rows[0].value, true);
+});
+
+test("diagnosis fields follow their switch, which itself is always shown", async () => {
+ const { diagnosisRowVisible } = await import("../src/settings.ts");
+ const fields = ["diagnosis.model", "diagnosis.thinking", "diagnosis.timeout_seconds"];
+ for (const on of [true, "true"]) for (const key of fields) assert.equal(diagnosisRowVisible(key, on), true, key);
+ for (const off of [false, "false", undefined]) for (const key of fields) assert.equal(diagnosisRowVisible(key, off), false, key);
+ for (const off of [false, undefined]) for (const key of ["diagnosis.enabled", "recovery.max_stage_failures"]) assert.equal(diagnosisRowVisible(key, off), true, key);
+});
+
+test("the diagnosis switch and the project's own values have words in every locale", async () => {
+ const { agentValue } = await import("../src/executorSettings.ts");
+ for (const locale of ["en", "fr", "de", "ro"]) {
+  assert.equal(agentValue("diagnosis.enabled", true, locale), agentValue("executor.internet", true, locale));
+  assert.equal(agentValue("diagnosis.enabled", "false", locale), agentValue("executor.internet", false, locale));
+  assert.ok(agentValue("diagnosis.model", "", locale).length > 5, locale);
+  assert.ok(agentValue("diagnosis.thinking", "", locale).length > 5, locale);
+  assert.equal(agentValue("diagnosis.model", "gpt-6.1-terra", locale), null);
+  assert.equal(agentValue("diagnosis.thinking", "high", locale), null);
+ }
+ assert.equal(agentValue("diagnosis.model", "", "en"), "The project's model");
 });

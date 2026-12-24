@@ -118,6 +118,9 @@ Native ownership/auth route to `local-execution.md`; focused proof is
 - `REQ-FUNC-e2b539d4`: Closed ExecutionConfig selection/backend/bounds; recipe mode permits empty profile image. Source authority belongs to preparation.md.
 
 - `REQ-DATA-eebc4f88` - stage timeout overrides accept only the five executor stages.
+- `REQ-FUNC-e0bc02d2`, `REQ-FUNC-c41680cd` - `[diagnosis]` types, 30..1800 seconds and a level that
+  the resulting model supports; `diagnosis_model` falls back to `[executor]`. While `enabled` is false,
+  `diagnosis_level_issue` is checked by `diagnose` instead of by validation.
 - `REQ-FUNC-a5d65a57` - `chatgpt` is accepted on native and container backends and refused for a stage limit above 3000 s.
 
 ## Files

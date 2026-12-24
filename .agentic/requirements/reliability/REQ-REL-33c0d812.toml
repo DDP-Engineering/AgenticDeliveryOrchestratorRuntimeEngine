@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-33c0d812"
+
+title = "Save an unavailable diagnosis with its reason"
+
+status = "active"
+
+requirement = """If a diagnosis session ends without a valid answer, then ADORE shall save the record as unavailable with one reason from a closed list and end the command with exit code 1."""
+
+verification = "Offline: a timeout, a missing image, an unreachable provider and a malformed answer each save status unavailable with their own reason and no answer."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/cli.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_no_valid_answer_is_saved_as_unavailable_with_its_reason", "04_Software/tests/test_diagnose_command.py::test_an_unavailable_diagnosis_is_saved_named_and_fails"]
+
+spec = ""
+
+priority = "high"
+rationale = "A user must be able to tell a provider problem from a job problem."
+
+created = 2026-12-24
+updated = 2026-12-24

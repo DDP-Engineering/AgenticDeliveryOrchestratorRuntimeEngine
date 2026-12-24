@@ -87,6 +87,18 @@ When a container command exceeds its time limit, ADORE stops that container befo
 
 Container jobs keep the image and resource selected when they start, even without preparation. If that resource is replaced, start a fresh job. Preparation remains optional.
 
+### Failure diagnosis {#diagnosis}
+
+A model can explain why a job failed: a category, the likely cause, the evidence for it and suggested next steps. An administrator starts it on the ADORE server with `adore --profile NAME diagnose RUN_ID`. The command prints the result and saves it with the job. This version starts no diagnosis by itself and does not show the result on the job page.
+
+ADORE sends the project's model provider the error code and failure history, the last journal events, the agent's last message and tool error, the used limits and the names of changed files, at most 64 KiB. Known credentials and recognizable secrets are removed first. The repository, file contents and the ticket's description are not attached. The ticket's title and questions from the agent can appear in the journal events, and the agent's last message or tool error can quote the rest. The provider may charge for this session.
+
+The job does not change: **Retry** works during a diagnosis, and its time and tokens do not count toward the job's limits. After a new failure, an older result still names the failure it belongs to.
+
+> The explanation is a suggestion from a model and can be wrong. Check it before you act; ADORE never performs a suggested step.
+
+The project's model answers unless another one is set in [Settings](/help/settings#groups): turn on **Failure diagnosis** under **Recovery after errors** to see the model, reasoning effort and time limit.
+
 ## Abandon and start again {#restart}
 
 For a failed job, **Abandon and restart with AEGIS** or **Abandon and restart without AEGIS** discards its saved state, worktree including unpublished work, and unchanged owned remote branch. Review the warning and confirm. ADORE verifies ownership before cleanup and starts the same open ticket with current settings only after cleanup succeeds. Monitoring stays paused if already paused. Administrators and assigned developers can use this action.

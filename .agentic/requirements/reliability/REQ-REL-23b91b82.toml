@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-23b91b82"
+
+title = "Never recreate a deleted job for its diagnosis"
+
+status = "active"
+
+requirement = """If the job is deleted while it is diagnosed, also when it is started again under the same name, then ADORE shall save nothing and say that the job no longer exists."""
+
+verification = "Offline: a job deleted during the fake model session leaves no job folder and no temporary file; a deletion that meets a freshly saved record removes the folder too; a job started again under the same name gets no record of the old one."
+
+affected_paths = ["04_Software/adore/state.py", "04_Software/adore/diagnosis.py", "04_Software/adore/cli.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_a_job_deleted_meanwhile_is_not_recreated", "04_Software/tests/test_state.py::test_diagnosis_never_recreates_a_deleted_job", "04_Software/tests/test_state.py::test_deletion_removes_a_diagnosis_saved_while_it_runs", "04_Software/tests/test_state.py::test_deletion_still_reports_a_folder_it_cannot_remove", "04_Software/tests/test_diagnose_command.py::test_a_job_retried_or_deleted_meanwhile_is_said", "04_Software/tests/test_diagnosis.py::test_a_job_started_again_under_the_same_name_gets_no_old_diagnosis"]
+
+spec = ""
+
+priority = "high"
+rationale = "A folder without job state makes the Jobs page fail."
+
+created = 2026-12-24
+updated = 2026-12-24

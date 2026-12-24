@@ -213,10 +213,36 @@ def test_an_answer_is_not_reported_when_the_removal_is_not_confirmed(
     def refuse(*_args):
         raise LocalExecutionError("native scope did not drain")
 
-    controller.recover = refuse
+    assert run().released
+    recover, controller.recover = controller.recover, refuse
     result = run()
-    assert (result.reason, result.session) == ("runtime-error", None)
-    assert controller.streams
+    assert (result.reason, result.session, result.released) == ("runtime-error", None, False)
+    # An error of the session itself does not hide the one of its cleanup.
+    controller.streams.clear()
+    cancelled = run(cancelled=lambda: bool(controller.streams))
+    assert controller.streams and cancelled.released is False
+    controller.recover = recover
+    with monkeypatch.context() as patch:
+        patch.setattr("adore.local_execution.shutil.rmtree", held)
+        assert (run().reason, run().released) == ("runtime-error", False)
+
+
+@pytest.mark.parametrize("step", ["provision", "bind", "verify_required_tools"])
+def test_a_native_setup_failure_is_released_only_after_its_cleanup(
+        tmp_path, monkeypatch, scratch, step):
+    """The cleanup decides, whichever setup step failed before it."""
+    def fail(*_args, **_kwargs):
+        raise OSError("no shell")
+
+    _, run = native(tmp_path, monkeypatch)
+    monkeypatch.setattr(f"adore.local_execution.LocalBackend.{step}", fail)
+    result = run()
+    assert (result.reason, result.session, result.released) == ("runtime-error", None, True)
+    assert not list(scratch.iterdir())
+    monkeypatch.setattr("adore.local_execution.shutil.rmtree", fail)
+    result = run()
+    assert (result.reason, result.session, result.released) == ("runtime-error", None, False)
+    assert len(list(scratch.iterdir())) == 1
 
 
 def test_session_options_reach_the_temporary_session(tmp_path, monkeypatch):

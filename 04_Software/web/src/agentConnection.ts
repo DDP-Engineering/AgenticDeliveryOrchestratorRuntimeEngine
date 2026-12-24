@@ -79,6 +79,9 @@ export const connectionCopy = {
   catalogUnavailable:"Die Pi-Modellliste konnte nicht geladen werden; geben Sie die Modell-ID ein.", invalid:"Wählen Sie einen Anbieter, geben Sie eine Modell-ID ohne Leerzeichen und für einen Endpunkt eine http- oder https-Adresse ein."},
 };
 
+/** One model ID as every provider writes it; whether the provider has it is the server's check. */
+export const validModelId = (value: string): boolean => MODEL_ID.test(value);
+
 /** An http(s) address with a host and no credentials, query, fragment, quotes or spaces. */
 export function validEndpointUrl(value: string): boolean {
   if (value.length > settingConstraints.endpoint_length || /[\s"\\?#]/.test(value) || /[\u0000-\u001f\u007f]/.test(value)) return false;
@@ -94,7 +97,7 @@ export function validConnection(value: unknown): value is Connection {
   const item = value as Connection;
   if (Object.keys(item).sort().join() !== "api,base_url,model,provider,thinking") return false;
   if (![item.provider, item.model, item.thinking, item.base_url, item.api].every(part => typeof part === "string")) return false;
-  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(item.provider) || !MODEL_ID.test(item.model)
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(item.provider) || !validModelId(item.model)
       || !["", "off", "minimal", "low", "medium", "high", "xhigh", "max"].includes(item.thinking)) return false;
   return item.provider === CUSTOM ? validEndpointUrl(item.base_url) && ENDPOINT_APIS.includes(item.api)
     : item.base_url === "" && item.api === "";

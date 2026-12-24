@@ -92,3 +92,22 @@ test("only important effects request confirmation",()=>{
  assert.deepEqual(settingImpacts(edits,[row("executor.model","model","connection",{editKey:"executor.connection",restart:true})]),
   ["packages","network","budget","publication","identity","runtime"]);
 });
+
+test("the diagnosis model may be empty or one model ID",()=>{
+ const key="diagnosis.model", rows=[row(key,"gpt-6.1-terra","text")], config={diagnosis:{model:"gpt-6.1-terra"}};
+ assert.deepEqual(prepareSettingDrafts(config,rows,{[key]:""}),{edits:[{key,value:""}],invalid:[]});
+ assert.deepEqual(prepareSettingDrafts(config,rows,{[key]:" gpt-6.2-sol "}),{edits:[{key,value:"gpt-6.2-sol"}],invalid:[]});
+ for(const bad of ["two words","bad\"model","x".repeat(201)])
+  assert.deepEqual(prepareSettingDrafts(config,rows,{[key]:bad}),{edits:[],invalid:[key]},bad);
+});
+
+test("turning the diagnosis switch off drops the drafts it hides",async()=>{
+ const {withoutHiddenDiagnosis}=await import("../src/settingsSave.ts");
+ const hidden={"diagnosis.model":"other","diagnosis.thinking":"low","diagnosis.timeout_seconds":""};
+ const kept={"recovery.max_stage_failures":"4"};
+ assert.deepEqual(withoutHiddenDiagnosis({...hidden,...kept,"diagnosis.enabled":"false"},true),{...kept,"diagnosis.enabled":"false"});
+ assert.deepEqual(withoutHiddenDiagnosis({...hidden,...kept},false),kept);
+ const shown={...hidden,...kept,"diagnosis.enabled":"true"};
+ assert.deepEqual(withoutHiddenDiagnosis(shown,false),shown);
+ assert.deepEqual(withoutHiddenDiagnosis({...hidden,...kept},true),{...hidden,...kept});
+});

@@ -19,7 +19,7 @@ When a job read succeeds, the service shall expose exact persisted lifecycle, AE
 
 verification = "Persist ticket and parked/approval evidence and read the public endpoints with a runner that fails on calls; assert observed evidence, safe links, exact stage/outcome, unknown person/consumption and missing wait timestamps; a project summary over a run without an aware updated_at answers 503 run_state_corrupt."
 
-affected_paths = ["04_Software/adore/web/jobs.py", "04_Software/adore/web/app.py"]
+affected_paths = ["04_Software/adore/web/jobs.py", "04_Software/adore/web/app.py", "04_Software/adore/redaction.py"]
 
 linked_tests = [
     "04_Software/tests/test_web_jobs.py::test_project_summary_refuses_a_run_without_an_aware_activity_time",
@@ -36,4 +36,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-10-05
-updated = 2026-11-01
+updated = 2026-12-24

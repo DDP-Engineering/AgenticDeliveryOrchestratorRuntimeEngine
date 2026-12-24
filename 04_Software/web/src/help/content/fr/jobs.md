@@ -87,6 +87,18 @@ Lorsqu’une commande en conteneur dépasse sa limite, ADORE arrête ce conteneu
 
 Les travaux en conteneur conservent l’image et la ressource choisies au démarrage, même sans préparation. Si cette ressource est remplacée, démarrez un nouveau travail. La préparation reste facultative.
 
+### Diagnostic des échecs {#diagnosis}
+
+Un modèle peut expliquer pourquoi une tâche a échoué : une catégorie, la cause probable, les preuves et les prochaines étapes proposées. Un administrateur le lance sur le serveur ADORE avec `adore --profile NAME diagnose RUN_ID`. La commande affiche le résultat et l’enregistre avec la tâche. Cette version ne lance aucun diagnostic d’elle-même et n’affiche pas le résultat sur la page de la tâche.
+
+ADORE envoie au fournisseur de modèles du projet le code d’erreur et l’historique des échecs, les derniers événements du journal, le dernier message et la dernière erreur d’outil de l’agent, les limites utilisées et les noms des fichiers modifiés, 64 KiB au maximum. Les identifiants connus et les secrets reconnaissables sont d’abord retirés. Le dépôt, le contenu des fichiers et la description du ticket ne sont pas joints. Le titre du ticket et les questions de l’agent peuvent figurer dans les événements du journal, et le dernier message ou la dernière erreur d’outil de l’agent peut citer le reste. Le fournisseur peut facturer cette session.
+
+La tâche ne change pas : **Réessayer** fonctionne pendant un diagnostic, et son temps comme ses jetons ne comptent pas dans les limites de la tâche. Après un nouvel échec, un ancien résultat indique toujours l’échec auquel il appartient.
+
+> L’explication est une suggestion d’un modèle et peut être fausse. Vérifiez-la avant d’agir ; ADORE n’exécute jamais une étape proposée.
+
+Le modèle du projet répond, sauf si un autre est défini dans les [Paramètres](/help/settings#groups) : activez **Diagnostic des échecs** sous **Reprise après erreur** pour voir le modèle, l’effort de raisonnement et la limite de temps.
+
 ## Abandonner et recommencer {#restart}
 
 Pour une tâche échouée, **Abandonner et redémarrer avec AEGIS** ou **Abandonner et redémarrer sans AEGIS** supprime son état enregistré, sa copie de travail avec le travail non publié et sa branche distante propre inchangée. Lisez l’avertissement et confirmez. ADORE vérifie la propriété avant le nettoyage et démarre le même ticket ouvert avec les paramètres actuels seulement après un nettoyage réussi. La surveillance reste en pause si elle l’était. Les administrateurs et développeurs affectés peuvent utiliser cette action.

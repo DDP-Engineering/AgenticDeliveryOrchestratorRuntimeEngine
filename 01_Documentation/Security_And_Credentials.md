@@ -136,6 +136,15 @@ transport. Evidence is bounded and common credential forms are redacted. A
 notification failure stops active code work instead of silently losing the
 operator signal.
 
+`adore diagnose <run-id>` sends job evidence to the project's model provider: at most
+64 KiB, listed in the [CLI reference](CLI_Reference.md#diagnose-a-failed-run). The values
+of the project's secret file, the provider, web search and forge credentials of the
+service environment and the tokens of the ChatGPT sign-in are masked first, from 4
+characters on. Then text with a recognizable credential form is masked. A secret that
+ADORE does not know and that has no such form can remain, for example when the agent's
+last message or tool error quotes it. The session has no tools, no repository and no
+worktree. The saved `diagnosis.json` is as private as the job state.
+
 Keep the list small and remove keys Pi does not need.
 
 ## ChatGPT Subscription Sign-In

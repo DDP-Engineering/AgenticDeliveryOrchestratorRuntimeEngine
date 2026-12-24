@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-b00b9df2"
+
+title = "Remove credentials from diagnosis evidence"
+
+status = "active"
+
+requirement = """When ADORE builds the evidence packet of a diagnosis, it shall replace every credential value of at least 4 characters it knows and every text its credential patterns recognize before it shortens a text or sends the packet."""
+
+verification = "Offline: values from the project's .env file, from the provider and forge variables of the process and from the ChatGPT sign-in, placed in the outcome, journal keys and values, session messages and file names, also at a cut, are absent from the packet; a long text without a credential does not stall the masking."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/redaction.py", "04_Software/adore/chatgpt.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_credentials_never_reach_the_packet_or_the_record", "04_Software/tests/test_diagnosis.py::test_a_cut_never_leaves_a_piece_of_a_credential", "04_Software/tests/test_diagnosis.py::test_credentials_in_file_names_are_masked", "04_Software/tests/test_diagnosis.py::test_tokens_of_the_chatgpt_sign_in_are_masked", "04_Software/tests/test_diagnosis.py::test_a_long_run_of_words_does_not_stall_the_diagnosis", "04_Software/tests/test_chatgpt.py::test_the_stored_tokens_are_known_for_masking", "04_Software/tests/test_web_jobs.py::test_redact_text_masks_url_credentials_and_forge_tokens", "04_Software/tests/test_web_jobs.py::test_redact_text_stays_linear_on_long_word_runs"]
+
+spec = ""
+
+priority = "high"
+rationale = "The packet leaves the machine."
+
+created = 2026-12-24
+updated = 2026-12-24

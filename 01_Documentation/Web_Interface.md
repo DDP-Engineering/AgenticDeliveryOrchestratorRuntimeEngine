@@ -191,6 +191,11 @@ Settings separates Repository, Tickets, Implementation, Agent and model, and
 Statistics concerns. Categories begin collapsed. Administrators edit supported
 settings; developers retain authorized non-secret read-only information.
 
+**Failure diagnosis**, with the recovery settings, shows the model, reasoning effort and
+time limit of a diagnosis. This version starts one only with
+[`adore diagnose <run-id>`](CLI_Reference.md#diagnose-a-failed-run) and does not show the
+result in the browser.
+
 Review/apply binds the proposed values to the current configuration revision.
 Important changes require monitoring paused, no conflicting work and confirmed
 worker completion. A safe budget-only change can apply at a clarification wait.

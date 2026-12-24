@@ -11,7 +11,7 @@ transport. Delivery assembly belongs to `deployment-and-packaging.md`.
 ## Purpose and boundaries
 
 The catalog reads application-owned AEGIS-stage, direct implementation,
-recovery, review, live instruction and system fragments
+recovery, review, live instruction, diagnosis and system fragments
 from fixed package resources and renders literal caller data. Conditions, order,
 joins, sanitization and thread rendering remain in the callers. Pi's own prompt,
 repository instructions, AEGIS payload and model-connection challenge have other
@@ -45,7 +45,7 @@ owners.
 | Change requested | Start with | Focused verification |
 |---|---|---|
 | Resource/render boundary | `PromptCatalog`, `LEGAL_PREFIX`, `FRAGMENTS` | `test_prompts.py` loader and negative contracts |
-| Prompt wording/inventory | `adore/prompts/{direct,stage,recovery,review,live,system}/` and callers | `test_prompts.py` original-byte and caller matrices |
+| Prompt wording/inventory | `adore/prompts/{direct,stage,recovery,review,live,diagnosis,system}/` and callers | `test_prompts.py` original-byte and caller matrices |
 | Packaging inclusion | Hatch wheel tree and `02_Tools/package/create_delivery_package.py` | Manual complete wheel path/byte check; inspect unchanged-wheel portable install |
 
 ## Key behaviors

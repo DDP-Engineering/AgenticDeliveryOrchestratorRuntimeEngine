@@ -40,6 +40,11 @@ a symbolic link in its place is refused.
   `adore delete <run-id> --force` (destructive; refuses without `--force`,
   destructive-action guard). Retry, cancel, delete and reset acquire the selected
   run lock for their mutation; logs remain unlocked.
+  `adore diagnose <run-id>` explains a failed run with
+  [Failure diagnosis](Component_Failure_Diagnosis.md). It builds no engine and
+  takes no lock. It exits 0 only when a completed diagnosis was printed and the
+  job still exists. Line breaks in the model's text are indented, so that they
+  cannot imitate another output row.
   Handoff queues an exact durable request when that lock is held, then the
   conductor stops at a safe boundary and preserves human-owned work. With an
   idle lock, the CLI completes the transfer directly.
@@ -126,6 +131,7 @@ Explicitly not owned: any engine behavior; the handlers are thin views over
 ## 4. Dependencies
 
 - Internal: `adore.config` (load/validate), `adore.state` (`StateStore`),
+  `adore.diagnosis` (`diagnose`),
   `adore.orchestrator` (engine commands), `adore.process_log` (run command
   tee + rotation), `adore.metrics` (stats/report/export), `adore.profiles`
   (`ProfileStore`, `resolve_config_path`), `adore.wizard` (`run_wizard`,
@@ -208,6 +214,8 @@ adore --profile <profile-name> run --dry-run   # any command against a profile
 - `tests/test_smoke.py` also proves every operator mutation refuses a live lock,
   acquires/releases a free lock, leaves logs unlocked, and limits stale-lock
   advice to `LockHeldError` rather than unrelated runtime failures.
+- `tests/test_diagnose_command.py` covers output, exit codes and refusals of
+  `diagnose`.
 - `tests/test_orchestrator.py` covers the engine side of `reset` (stage set +
   journaled, invalid stage/run refused, retry continues from the reset
   stage) and `cleanup` (stale lock cleared, this project's orphans removed,

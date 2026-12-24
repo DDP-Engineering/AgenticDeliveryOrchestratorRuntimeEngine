@@ -17,7 +17,7 @@ its HTTP routes live in `web-interface.md`.
 
 The CLI exposes configuration (`show`, `validate`, guarded scalar `set`),
 runtime lifecycle (`run`, `status`, `runs`, pause/resume, cancel/retry/handoff/logs,
-reset/delete/cleanup), metrics (`stats`, `report`, `export`), and profile setup
+reset/delete/cleanup), the explanation of a failed run (`diagnose`, see `failure-diagnosis.md`), metrics (`stats`, `report`, `export`), and profile setup
 and management (`init`, `profile`, global `--profile`). Its configuration path
 precedence is explicit `-c`, named profile, active profile, then local
 `config.toml`.
@@ -108,6 +108,7 @@ Native ownership/auth route to `local-execution.md`; focused proof is
 - `04_Software/tests/test_smoke.py` - CLI behavior and failure contracts.
 - `04_Software/tests/test_orchestrator.py` - selected-ticket selection checks.
 - `04_Software/tests/test_checkpoint_handoff.py` - handoff command boundaries.
+- `04_Software/tests/test_diagnose_command.py` - `diagnose` output, exit codes and refusals.
 
 Manual `run --once --ticket IID` retains paused monitoring and appends a bounded,
 versioned secret-free terminal result through adore/start_result.py. The worker

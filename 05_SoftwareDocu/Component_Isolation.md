@@ -61,6 +61,8 @@ Untracked path metadata remains bounded to 4,000,000 bytes and is decoded throug
 the host filesystem codec only for accessing the validated file; its original
 name bytes contribute to the hash. Existing exclusions still apply. This does
 not change stage timeouts, recovery accounting or approval/publication checks.
+`changed_names` lists the changed files from Git output for the files-touched limit
+and for the [failure diagnosis](Component_Failure_Diagnosis.md).
 Focused coverage uses injected command results, including distinct invalid UTF-8
 captures with identical display text, binary untracked files and unsafe paths.
 

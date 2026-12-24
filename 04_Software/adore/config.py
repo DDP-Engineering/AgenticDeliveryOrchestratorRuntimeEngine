@@ -29,6 +29,7 @@ from adore.pi_providers import (
     DEFAULT_ENDPOINT_API,
     ENDPOINT_APIS,
     MODEL_ID_RE,
+    THINKING_LEVELS,
     WEB_SEARCH_CHOICES,
     CatalogError,
     provider_hosts,
@@ -125,6 +126,7 @@ KNOWN_SECTIONS = frozenset(
         "worktree",
         "workflow",
         "recovery",
+        "diagnosis",
         "budgets",
         "delivery",
         "review",
@@ -461,6 +463,20 @@ class RecoveryConfig:
 
 
 @dataclass
+class DiagnosisConfig:
+    """
+    [diagnosis] - a model explains why a failed job failed.
+    `enabled` is for the automatic start only; `adore diagnose` always works.
+             An empty `model` or `thinking` means the project's own value.
+    """
+
+    enabled: bool = False
+    model: str = ""
+    thinking: str = ""
+    timeout_seconds: int = numeric_default("diagnosis.timeout_seconds")
+
+
+@dataclass
 class BudgetsConfig:
     """
     [budgets] - hard bounds so a run can never thrash forever.
@@ -546,6 +562,7 @@ class Config:
     worktree: WorktreeConfig = field(default_factory=WorktreeConfig)
     workflow: WorkflowConfig = field(default_factory=WorkflowConfig)
     recovery: RecoveryConfig = field(default_factory=RecoveryConfig)
+    diagnosis: DiagnosisConfig = field(default_factory=DiagnosisConfig)
     budgets: BudgetsConfig = field(default_factory=BudgetsConfig)
     delivery: DeliveryConfig = field(default_factory=DeliveryConfig)
     review: ReviewConfig = field(default_factory=ReviewConfig)
@@ -575,6 +592,7 @@ class Config:
                 "worktree",
                 "workflow",
                 "recovery",
+                "diagnosis",
                 "budgets",
                 "delivery",
                 "review",
@@ -751,6 +769,7 @@ def load_config(path: str | Path) -> Config:
         worktree=_build_section(WorktreeConfig, raw.get("worktree")),
         workflow=_build_section(WorkflowConfig, raw.get("workflow")),
         recovery=_build_section(RecoveryConfig, raw.get("recovery")),
+        diagnosis=_build_section(DiagnosisConfig, raw.get("diagnosis")),
         budgets=_build_section(BudgetsConfig, raw.get("budgets")),
         delivery=_build_section(DeliveryConfig, raw.get("delivery")),
         review=_build_section(ReviewConfig, raw.get("review")),
@@ -875,6 +894,7 @@ def _unknown_key_issues(raw: dict) -> list[str]:
         ("polling", PollingConfig), ("readiness", ReadinessConfig),
         ("clarification", ClarificationConfig), ("worktree", WorktreeConfig),
         ("workflow", WorkflowConfig), ("recovery", RecoveryConfig),
+        ("diagnosis", DiagnosisConfig),
         ("delivery", DeliveryConfig),
         ("review", ReviewConfig),
         ("metrics", MetricsConfig),
@@ -965,6 +985,64 @@ def _provider_issues(config: Config) -> list[str]:
     if executor.endpoint.api not in ENDPOINT_APIS:
         issues.append(f"[executor.endpoint] api must be one of {', '.join(ENDPOINT_APIS)}: "
                       f"{executor.endpoint.api!r}")
+    return issues
+
+
+def diagnosis_model(config: Config) -> tuple[str, str]:
+    """
+    The model and thinking level that explain a failed job.
+    config: Loaded configuration.
+    Returns: The [diagnosis] values, each replaced by the project's own when empty.
+    """
+    return (config.diagnosis.model or config.executor.model,
+            config.diagnosis.thinking or config.executor.thinking)
+
+
+def diagnosis_level_issue(config: Config) -> str:
+    """
+    Why the diagnosis model cannot use its thinking level.
+    config: Configuration whose [diagnosis] model and thinking are valid texts.
+    Returns: The issue, naming the key, or "". A problem of the project's own model and
+                level is left to the [executor] check.
+    """
+    if not config.diagnosis.model and not config.diagnosis.thinking:
+        return ""
+    model, thinking = diagnosis_model(config)
+    try:
+        supported = thinking_levels(config.executor.provider, model)
+    except CatalogError:
+        return ""  # The [executor] check reports an unreadable catalog.
+    if not thinking or thinking in supported:
+        return ""
+    source = "" if config.diagnosis.thinking else " (the project's level)"
+    return (f"[diagnosis] thinking {thinking!r}{source} is unsupported for model "
+            f"{model!r}; supported levels: {', '.join(supported) or 'none known'}")
+
+
+def _diagnosis_issues(config: Config) -> list[str]:
+    """
+    Validate [diagnosis] with the model rules of the project.
+    While the switch is off, Settings hides the model and the level. Their combination
+                is then checked only when a diagnosis starts, so that it cannot
+                block a change of the project's own model.
+    config: Loaded configuration.
+    Returns: One issue per problem, naming the key.
+    """
+    diagnosis = config.diagnosis
+    issues: list[str] = []
+    if type(diagnosis.enabled) is not bool:
+        issues.append(f"[diagnosis] enabled must be true or false: {diagnosis.enabled!r}")
+    if not isinstance(diagnosis.model, str) or (
+            diagnosis.model and not MODEL_ID_RE.fullmatch(diagnosis.model)):
+        return [*issues, f"[diagnosis] model {diagnosis.model!r} must be empty (the project's "
+                "model) or one model id without spaces, quotes or control characters (at most "
+                "200 characters)"]
+    if not isinstance(diagnosis.thinking, str) or diagnosis.thinking not in (
+            "", *THINKING_LEVELS):
+        return [*issues, f"[diagnosis] thinking must be empty (the project's level) or one of "
+                f"{', '.join(THINKING_LEVELS)}: {diagnosis.thinking!r}"]
+    if diagnosis.enabled is True and (issue := diagnosis_level_issue(config)):
+        issues.append(issue)
     return issues
 
 
@@ -1130,6 +1208,7 @@ def _config_issues(config: Config) -> list[str]:
         f"[executor] env_keys must not expose forge credentials to executors: {forge_keys}",
     )
     issues.extend(_provider_issues(config))
+    issues.extend(_diagnosis_issues(config))
     runtime_tokens = config.container.runtime.split()
     check(
         bool(runtime_tokens) and runtime_tokens[-1] in ("docker", "podman"),

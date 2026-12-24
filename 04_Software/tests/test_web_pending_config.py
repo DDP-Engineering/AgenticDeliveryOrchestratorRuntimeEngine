@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 from adore.config import load_config
+from adore.pi_providers import THINKING_LEVELS
 from adore.preparation import resolve_plan
 from adore.profiles import ProfileStore
 from adore.state import RunState, StateStore
@@ -489,6 +490,9 @@ def test_execution_setting_direct_write_requires_review(tmp_path):
     ("clarification.answer_timeout", "12h", "12h"),
     ("clarification.max_rounds", "5", 5),
     ("recovery.retry_backoff_seconds", "[0,10,45]", [0, 10, 45]),
+    ("diagnosis.enabled", "true", True),
+    ("diagnosis.model", "offline-model", "offline-model"),
+    ("diagnosis.timeout_seconds", "240", 240),
     ("workflow.stage_timeout_overrides", '{"build":5400,"validate":3600}',
      {"build": 5400, "validate": 3600}),
     ("workflow.stage_timeout_overrides",
@@ -518,6 +522,34 @@ def test_implementation_settings_review_and_apply_exact_value(tmp_path, key, val
         section, name = key.split('.')
         before[section][name] = expected
         assert load_config(path).to_dict() == before
+
+
+def test_diagnosis_settings_have_choices_limits_and_validation(tmp_path):
+    """The page gets every reasoning level and the limits; an impossible value is refused."""
+    profiles, path, _ = _project(tmp_path)
+    original = path.read_bytes()
+    with TestClient(create_app(profiles.home)) as client:
+        headers = _headers(client)
+        view = client.get("/api/v1/projects/alpha/config").json()
+        rows = {row["key"]: row for row in view["settings"]}
+        assert [rows[f"diagnosis.{name}"]["type"] for name in
+                ("enabled", "model", "thinking", "timeout_seconds")] == [
+                    "boolean", "text", "text", "integer"]
+        assert rows["diagnosis.enabled"]["default"] is False
+        assert rows["diagnosis.thinking"]["choices"] == ["", *THINKING_LEVELS]
+        limits = rows["diagnosis.timeout_seconds"]
+        assert (limits["minimum"], limits["maximum"], limits["default"]) == (30, 1800, 180)
+        assert not any(rows[f"diagnosis.{name}"]["restart"] for name in
+                       ("enabled", "model", "thinking", "timeout_seconds"))
+        for key, value in (("diagnosis.enabled", "yes"), ("diagnosis.timeout_seconds", "29"),
+                           ("diagnosis.timeout_seconds", "1801"),
+                           ("diagnosis.model", "two words"), ("diagnosis.thinking", "extreme")):
+            refused = client.post(
+                "/api/v1/projects/alpha/config/pending", headers=headers,
+                json={"key": key, "value": value, "revision": view["revision"]})
+            assert refused.status_code == 400, (key, value, refused.text)
+        assert client.get("/api/v1/projects/alpha/config/pending").json() is None
+    assert path.read_bytes() == original
 
 
 def test_stored_deliver_timeout_is_not_an_editable_stage_map(tmp_path):

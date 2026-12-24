@@ -65,6 +65,14 @@ and thread. Its UTF-8 discussion is bounded to 64 KiB. The saved cursor equals
 after while pending and through once acknowledged. Reject malformed, linked,
 oversized or mismatched records. The next batch atomically replaces the last.
 
+An optional `diagnosis.json` holds the last
+[failure diagnosis](Component_Failure_Diagnosis.md). `save_diagnosis` needs no job
+lock. It replaces the file atomically, never creates the job's folder and returns
+False when the job was deleted. `load_diagnosis` refuses an oversized (more
+than 128 KiB) or malformed file; the diagnosis module checks the fields.
+Because a diagnosis can write while a job is deleted, `delete_run` tries again, at
+most three times, when the folder is not empty.
+
 ## 4. Workflow Integration
 
 The conductor selects `workflow` from the allocated pinned worktree before its

@@ -291,6 +291,32 @@ many findings. The counter resets after a successful legal stage transition.
 `max_transient_retries` independently bounds container, fetch, and forge
 transport retries. Those attempts do not consume the stage counter. The first attempt counts toward this limit. Backoff delays run in order before each retry and repeat the final value when exhausted; the same schedule paces forge notification replay. With three attempts, the first two delays are used.
 
+## Failure diagnosis
+
+```toml
+[diagnosis]
+enabled = false
+model = ""
+thinking = ""
+timeout_seconds = 180
+```
+
+A model can explain why a failed job failed. This version starts a diagnosis only with
+[`adore diagnose <run-id>`](CLI_Reference.md#diagnose-a-failed-run).
+
+| Key | Meaning | Default |
+| --- | --- | --- |
+| `enabled` | Reserved for the automatic start, which this version does not have. In Settings it shows the other three fields. `adore diagnose` also works while it is `false`. | `false` |
+| `model` | Model of the project's own provider that explains the failure. Empty means `[executor] model`. | `""` |
+| `thinking` | Thinking level of that model. Empty means `[executor] thinking`. | `""` |
+| `timeout_seconds` | Time for the answer, 30..1800 seconds. It does not count toward the job's budgets. | `180` |
+
+The resulting level must be supported by the resulting model. A level inherited from
+`[executor]` is checked too: set `thinking` when the diagnosis model does not support it. The
+offline model list has no levels for a model it does not name, so such a model works only while
+neither section sets a level; an OpenAI-compatible endpoint also accepts `off`. While `enabled` is
+`false`, configuration validation does not compare level and model; `adore diagnose` always does.
+
 ## Clarification
 
 | Key | Meaning | Default |
@@ -326,6 +352,7 @@ that same resource. Creation, edits, portable settings and CLI use these bounds:
 | Clarification rounds / answer wait | 1..100 / 60..7776000 seconds; defaults 10 / 7 days |
 | Stage failures / transient attempts | 1..10 each; default 3 each |
 | Retry schedule | 1..10 whole-second delays, each 0..3600; default 5, 30, 120 |
+| Failure diagnosis | 30..1800 seconds; default 180 |
 | Additional review rounds | 1..20; default 5 |
 | Preparation step / total | 1..3600 / 1..14400 seconds; defaults 900 / 3600 |
 | Preparation attempts | 1..3; default 2 |

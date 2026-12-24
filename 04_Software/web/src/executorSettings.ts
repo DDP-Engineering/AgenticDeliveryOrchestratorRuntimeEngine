@@ -21,11 +21,21 @@ export const internetCopy = {
 /** Web search choices of `[executor.web] search`. */
 export const WEB_SEARCH_CHOICES = ["exa", "brave", "tavily", "none"] as const;
 
-/** The displayed value of the internet switch or the web search, else null. */
+/** An empty diagnosis model or reasoning effort: the project's own is used. */
+export const diagnosisCopy = {
+ en:{model:"The project's model",thinking:"The project's reasoning effort"},
+ ro:{model:"Modelul proiectului",thinking:"Efortul de raționament al proiectului"},
+ fr:{model:"Le modèle du projet",thinking:"L’effort de raisonnement du projet"},
+ de:{model:"Das Modell des Projekts",thinking:"Der Denkaufwand des Projekts"},
+};
+
+/** The displayed value of a switch, the web search or an empty diagnosis choice, else null. */
 export function agentValue(key:string,value:unknown,locale:Locale):string|null {
  if (key === "workflow.mode") return value === "auto" ? workflowCopy[locale].auto : value === "direct" ? workflowCopy[locale].direct : null;
  const c=internetCopy[locale];
- if (key==="executor.internet") return value===true || value==="true" ? c.on : value===false || value==="false" ? c.off : null;
+ if (value==="" && key==="diagnosis.model") return diagnosisCopy[locale].model;
+ if (value==="" && key==="diagnosis.thinking") return diagnosisCopy[locale].thinking;
+ if (key==="executor.internet" || key==="diagnosis.enabled") return value===true || value==="true" ? c.on : value===false || value==="false" ? c.off : null;
  if (key==="executor.web.search" && (WEB_SEARCH_CHOICES as readonly unknown[]).includes(value)) return c[value as typeof WEB_SEARCH_CHOICES[number]];
  return null;
 }

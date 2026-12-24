@@ -13,13 +13,13 @@ import { messages, type Locale, type MessageKey } from "./i18n";
 import { ModelConnection, validModelEvidence, type ModelEvidence } from "./ModelConnection";
 import { agentSettingsCopy, agentValue, executorSettingHelp, internetCopy, searchKeyNeeded } from "./executorSettings";
 import { localCopy } from "./localExecution";
-import { candidateMatchesEdits, pendingSettingEdits, normalizeSettingDraft, prepareSettingDrafts, recoverSettingDrafts, settingDraftValue, settingImpacts, settingsSaveCopy, sameSettingValue, type SettingEdit, type SettingDrafts } from "./settingsSave";
+import { candidateMatchesEdits, pendingSettingEdits, normalizeSettingDraft, prepareSettingDrafts, recoverSettingDrafts, settingDraftValue, settingImpacts, settingsSaveCopy, sameSettingValue, withoutHiddenDiagnosis, type SettingEdit, type SettingDrafts } from "./settingsSave";
 import { CredentialNamesEditor } from "./CredentialNamesEditor";
 import { ExecutorCredentials, executorCopy } from "./ExecutorCredentials";
 import { ChatGptSignIn } from "./ChatGptSignIn";
 import { chatgptCopy, type ChatGptActions } from "./chatgptCopy";
 import { AgentConnectionEditor } from "./AgentConnectionEditor";
-import { CHATGPT, CONNECTION_KEY, connectionCopy, connectionOf } from "./agentConnection";
+import { CHATGPT, CONNECTION_KEY, connectionCopy, connectionOf, providerModels, providerThinking, readProviderCatalog, type ProviderCatalog } from "./agentConnection";
 import { RepositoryConnection } from "./RepositoryConnection";
 import { ReadinessEvidence, readinessCheckLabel, readinessDetailsLabel, readinessCloseLabel } from "./ReadinessEvidence";
 import { readReadiness, validProjectVerification, type ProjectReadiness } from "./readiness";
@@ -32,7 +32,7 @@ import { useReporting } from "./useReporting";
 import { useSnapshot } from "./useSnapshot";
 import { RefreshStatus } from "./RefreshStatus";
 import { formatRoute, normalizeRoute, parseRoute, type JobsView, type ProjectTab, type Route } from "./routes";
-import { BATCH_KEY, hasDefault, settingGroups, settingRows, type SettingMeta, type SettingRow, settingValue, validSettingCatalog, validPendingConfig, type PendingConfig, settingVisible, settingSubgroup, STATUS_LABEL_KEYS, BRANCH_NAMING_KEYS, validBranchPreview, type BranchPreview, connectionRowVisible } from "./settings";
+import { BATCH_KEY, hasDefault, settingGroups, settingRows, type SettingMeta, type SettingRow, settingValue, validSettingCatalog, validPendingConfig, type PendingConfig, settingVisible, settingSubgroup, STATUS_LABEL_KEYS, BRANCH_NAMING_KEYS, validBranchPreview, type BranchPreview, connectionRowVisible, DIAGNOSIS_SWITCH, diagnosisRowVisible } from "./settings";
 import { ExecutorEnvironment, type ExecutorEnvironmentInfo } from "./ExecutorEnvironment";
 import { ExecutionPlanReview } from "./ExecutionPlanReview";
 import { type ExecutionPlan } from "./executionPlan";
@@ -1688,8 +1688,10 @@ function SettingsList({ executorOnly=false, account=0, project, revision, csrf, 
   const rows = settingRows(config, settings);
   const recoveryBackend=branchCandidate?.key===BATCH_KEY
     ? (branchCandidate.proposed_value as Record<string,unknown>)["execution.backend"] : undefined;
+  const recoveryDiagnosis=branchCandidate?.key===BATCH_KEY
+    ? (branchCandidate.proposed_value as Record<string,unknown>)[DIAGNOSIS_SWITCH] : undefined;
   const exactRecovery=!!branchCandidate && pendingSettingEdits(branchCandidate).some(edit=>!rows.some(row=>
-    row.editKey===edit.key && row.input!=="none" && settingVisible(row.key,executorOnly,String(recoveryBackend ?? settingValue(config,"execution.backend") ?? "container"))
+    row.editKey===edit.key && row.input!=="none" && diagnosisRowVisible(row.key,recoveryDiagnosis ?? settingValue(config,DIAGNOSIS_SWITCH)) && settingVisible(row.key,executorOnly,String(recoveryBackend ?? settingValue(config,"execution.backend") ?? "container"))
     && connectionRowVisible(row.key,settingValue(config,"executor.provider"))));
   const recoveredEditors = (values:SettingDrafts) => new Set(rows.filter(row=>values[row.editKey]!==undefined
     && (row.input!=="connection" || row.key==="executor.model")).map(row=>row.key));
@@ -1748,9 +1750,10 @@ function SettingsList({ executorOnly=false, account=0, project, revision, csrf, 
     return () => {registerGuard(null);window.removeEventListener("beforeunload",unload);};
   }, [saving,retentionError,saveCopy.leave,registerGuard]);
   const draftFor = (row:SettingRow) => drafts[row.editKey] ?? settingDraftValue(row,config);
+  const visibleDrafts = (values:SettingDrafts) => withoutHiddenDiagnosis(values,settingValue(config,DIAGNOSIS_SWITCH));
   const updateDraft = (row:SettingRow,value:string) => {
     setPollBlocked(true);
-    setDrafts(previous=>({...previous,[row.editKey]:value}));
+    setDrafts(previous=>visibleDrafts({...previous,[row.editKey]:value}));
   };
   const beginEdit = (row:SettingRow) => {
     setEditing(previous=>{
@@ -1760,7 +1763,7 @@ function SettingsList({ executorOnly=false, account=0, project, revision, csrf, 
     });
   };
   const cancelEdit = (row:SettingRow) => {
-    setDrafts(previous=>{const next={...previous};delete next[row.editKey];return next;});
+    setDrafts(previous=>{const next={...previous};delete next[row.editKey];return visibleDrafts(next);});
     setEditing(previous=>{const next=new Set(previous);next.delete(row.key);return next;});
   };
   const saveAll = async () => {
@@ -1795,6 +1798,25 @@ function SettingsList({ executorOnly=false, account=0, project, revision, csrf, 
     void readServerImages(imageRuntime).then(value => { if (active) setServerImages(value); });
     return () => { active = false; };
   }, [editing, imageRuntime]);
+  // Pi's models and reasoning levels while a diagnosis model or level is being edited.
+  const [providerCatalog, setProviderCatalog] = useState<ProviderCatalog | null>(null);
+  const editsDiagnosisModel = editing.has("diagnosis.model") || editing.has("diagnosis.thinking");
+  useEffect(() => {
+    if (!editsDiagnosisModel) return;
+    let active = true;
+    void readProviderCatalog().then(value => { if (active) setProviderCatalog(value); });
+    return () => { active = false; };
+  }, [editsDiagnosisModel]);
+  const projectProvider = String(settingValue(config, "executor.provider") ?? "");
+  const diagnosisModels = providerModels(projectProvider, providerCatalog);
+  const diagnosisModel = (drafts["diagnosis.model"] ?? String(settingValue(config, "diagnosis.model") ?? "")).trim()
+    || String(settingValue(config, "executor.model") ?? "");
+  const editorChoices = (row:SettingRow):string[] => {
+    if (row.input === "boolean") return ["true", "false"];
+    if (row.key !== "diagnosis.thinking" || !providerCatalog) return row.choices;
+    const levels = providerThinking(projectProvider, diagnosisModel, providerCatalog);
+    return row.choices.filter(choice => !choice || levels.includes(choice));
+  };
   const [branchPreview, setBranchPreview] = useState<BranchPreview | null>(null);
   const [branchFailure, setBranchFailure] = useState("");
   const template = drafts["worktree.branch_template"] ?? String(settingValue(config, "worktree.branch_template") ?? "");
@@ -1815,7 +1837,8 @@ function SettingsList({ executorOnly=false, account=0, project, revision, csrf, 
   }, [executorOnly, project, revision, csrf, template, rule, branchIdentity]);
   const backend = drafts["execution.backend"] ?? String(settingValue(config, "execution.backend") ?? "container");
   const groups = settingGroups(settingRows(config, settings).filter(row => settingVisible(row.key, executorOnly, backend)
-    && connectionRowVisible(row.key, settingValue(config, "executor.provider"))), false);
+    && connectionRowVisible(row.key, settingValue(config, "executor.provider"))
+    && diagnosisRowVisible(row.key, drafts[DIAGNOSIS_SWITCH] ?? settingValue(config, DIAGNOSIS_SWITCH))), false);
   const copy = settingsCopy[locale];
   const shown = (value: unknown) => value == null || value === "" ? "—" :
     Array.isArray(value) || typeof value === "object" ? JSON.stringify(value) : String(value);
@@ -1844,10 +1867,12 @@ function SettingsList({ executorOnly=false, account=0, project, revision, csrf, 
               {custom ? <label>{editorCopy.seconds}<input type="number" min={row.minimum ?? 60} max={row.maximum ?? 14400} step={1} aria-label={`${editorCopy.stages[index]} ${editorCopy.seconds}`} disabled={disabled} value={values[stage] || ""} onChange={event => setDraft(JSON.stringify({...values, [stage]: Number(event.target.value)}))} /></label> : <small>{general} {editorCopy.seconds.toLowerCase()}</small>}
             </div>;
           })}</div> : row.input === "retry-delays" ? <><textarea rows={6} aria-label={label(row)} aria-describedby={`help-${row.key}`} disabled={disabled} value={draft} onChange={event => setDraft(event.target.value)} required /><p className="muted">{editorCopy.schedule}</p></> : row.input === "boolean" || row.input === "choice"
-            ? <select aria-label={label(row)} aria-describedby={`help-${row.key}`} disabled={disabled} value={draft} onChange={event => setDraft(event.target.value)}>{row.input === "choice" && !row.choices.includes(draft) && <option value={draft} disabled>{draft}</option>}{(row.input === "boolean" ? ["true", "false"] : row.choices).map(option => <option key={option} value={option}>{agentValue(row.key, option, locale) ?? (row.key === "review.on_pipeline_failure" ? pipelineFailureValue(option, locale) ?? option : row.key === "delivery.draft" ? publicationValue(option, locale) : option)}</option>)}</select>
+            ? <select aria-label={label(row)} aria-describedby={`help-${row.key}`} disabled={disabled} value={draft} onChange={event => setDraft(event.target.value)}>{row.input === "choice" && !editorChoices(row).includes(draft) && <option value={draft} disabled>{draft}</option>}{editorChoices(row).map(option => <option key={option} value={option}>{agentValue(row.key, option, locale) ?? (row.key === "review.on_pipeline_failure" ? pipelineFailureValue(option, locale) ?? option : row.key === "delivery.draft" ? publicationValue(option, locale) : option)}</option>)}</select>
             : ["reviewers", "azure-names"].includes(row.input) ? <textarea rows={6} aria-label={label(row)} aria-describedby={`help-${row.key}`} disabled={disabled} value={draft} onChange={event => setDraft(event.target.value)} />
             : <input aria-label={label(row)} type={row.input === "number" ? "number" : "text"} step={row.step} min={row.minimum ?? undefined} max={row.maximum ?? undefined} maxLength={BRANCH_NAMING_KEYS.has(row.key) ? 512 : settingTextLimit(row.key)} aria-describedby={`help-${row.key}`} disabled={disabled} value={draft} onChange={event => setDraft(event.target.value)} required={row.input === "number"}
-              list={row.key === "container.image" && serverImages?.images.length ? "setting-image-options" : undefined} />}
+              list={row.key === "container.image" && serverImages?.images.length ? "setting-image-options"
+                : row.key === "diagnosis.model" && diagnosisModels.length ? "setting-diagnosis-models" : undefined} />}
+          {row.key === "diagnosis.model" && diagnosisModels.length > 0 && <datalist id="setting-diagnosis-models">{diagnosisModels.map(name => <option value={name} key={name} />)}</datalist>}
           {row.key === "container.image" && !!serverImages?.images.length && <datalist id="setting-image-options">{serverImages.images.map(name => <option value={name} key={name} />)}</datalist>}
           {row.key === "container.image" && serverImages && (!serverImages.available ? <p className="field-hint">{enrollmentCopy[locale].imagesUnavailable}</p>
             : draft.trim() && !serverImages.images.includes(draft.trim()) && <p className="field-hint" role="status">{enrollmentCopy[locale].imageMissing}</p>)}

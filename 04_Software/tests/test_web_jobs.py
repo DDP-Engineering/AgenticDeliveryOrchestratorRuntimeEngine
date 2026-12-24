@@ -9,9 +9,10 @@ from unittest.mock import patch
 from adore.executor.base import GateRun
 from adore.executor.diagnostics import record_diagnostics
 from adore.profiles import ProfileStore
+from adore.redaction import redact_text
 from adore.state import RunState, StateStore
 from adore.web.app import create_app
-from adore.web.jobs import JobReadError, read_jobs, read_overview_jobs, redact_text
+from adore.web.jobs import JobReadError, read_jobs, read_overview_jobs
 from fastapi.testclient import TestClient
 import pytest
 
@@ -792,10 +793,10 @@ def test_job_preparation_projection_is_closed_and_rejects_false_success(tmp_path
         assert client.get(url).status_code == 503
 
 
-@pytest.mark.parametrize("unit", ["x", "a.", "a-", "a+"])
+@pytest.mark.parametrize("unit", ["x", "a.", "a-", "a+", "token", "token\\", "eyJabcdefgh-"])
 def test_redact_text_stays_linear_on_long_word_runs(unit):
-    """Long identifier or dotted runs are redacted without a quadratic scan."""
-    text = unit * (40_000 // len(unit)) + " token=abc123"
+    """Long identifier, dotted or key-like runs are redacted without a quadratic scan."""
+    text = unit * (200_000 // len(unit)) + " token=abc123"
     started = time.monotonic()
     redacted = redact_text(text)
     assert time.monotonic() - started < 1.0
@@ -814,6 +815,11 @@ def test_redact_text_stays_linear_on_long_word_runs(unit):
         ("github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz", "11ABCDEFG0123456789"),
         ("provider refused sk-example-0000000000000000000000 as invalid",
          "sk-example-0000000000000000000000"),
+        ("env: eyJhbGciOiJub25lIn0.eyJzdWIiOiJ0ZXN0In0.c2lnbmF0dXJl", "c2lnbmF0dXJl"),
+        ("> Authorization: token 0123456789abcdef4567", "0123456789abcdef4567"),
+        ('"X-Authorization": "ApiKey opaque-value"', "opaque-value"),
+        ('"Authorization": "Digest opaque-value"', "opaque-value"),
+        (r'{\"password\": \"two words\", \"a\": 1}', "words"),
     ],
 )
 def test_redact_text_masks_url_credentials_and_forge_tokens(raw, secret):

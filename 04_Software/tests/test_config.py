@@ -752,3 +752,88 @@ def test_budget_maxima_apply_to_file_configuration(tmp_path, key, value):
     """CLI/file input cannot bypass enrollment and Settings maxima."""
     text = MINIMAL_VALID + f"\n[budgets]\n{key} = {value}\n"
     assert any(key in item for item in validate_config(load_config(_write_config(tmp_path, text))))
+
+
+def _diagnosis_issues(tmp_path: Path, settings: str, *, executor: str = "") -> list[str]:
+    """
+    Validate a [diagnosis] table in an otherwise valid project.
+    settings: TOML body of the table.
+    executor: Replacement for the project's provider and model lines.
+    Returns: All reported issues.
+    """
+    text = MINIMAL_VALID
+    if executor:
+        text = text.replace('provider = "openai"\nmodel = "gpt-5.4-fast"', executor)
+    return validate_config(load_config(_write_config(
+        tmp_path, text + f"\n[diagnosis]\n{settings}\n")))
+
+
+def test_diagnosis_is_off_by_default_and_uses_the_project_model(tmp_path: Path) -> None:
+    """Without the section nothing runs by itself; empty values mean the project's own."""
+    config = load_config(_write_config(tmp_path, MINIMAL_VALID))
+    assert validate_config(config) == []
+    assert config.to_dict()["diagnosis"] == {
+        "enabled": False, "model": "", "thinking": "", "timeout_seconds": 180}
+
+
+@pytest.mark.parametrize("settings", [
+    "enabled = true", "enabled = false", "timeout_seconds = 30", "timeout_seconds = 1800",
+    'model = "gpt-5.4"', 'model = "gpt-5.4"\nthinking = "low"', 'model = "not-in-the-catalog"',
+])
+def test_diagnosis_accepts_valid_values(tmp_path: Path, settings: str) -> None:
+    """Both booleans, the exact limits and a model with a supported level pass."""
+    assert _diagnosis_issues(tmp_path, settings) == []
+    if "enabled" not in settings:
+        assert _diagnosis_issues(tmp_path, "enabled = true\n" + settings) == []
+
+
+@pytest.mark.parametrize(("settings", "named"), [
+    ('enabled = "true"', "[diagnosis] enabled"), ("enabled = 1", "[diagnosis] enabled"),
+    ("timeout_seconds = 29", "[diagnosis] timeout_seconds"),
+    ("timeout_seconds = 1801", "[diagnosis] timeout_seconds"),
+    ("timeout_seconds = 60.5", "[diagnosis] timeout_seconds"),
+    ("timeout_seconds = true", "[diagnosis] timeout_seconds"),
+    ('timeout_seconds = "180"', "[diagnosis] timeout_seconds"),
+    ('model = "two words"', "[diagnosis] model"), ("model = 5", "[diagnosis] model"),
+    ('model = "--tools"', "[diagnosis] model"),
+    ("thinking = 5", "[diagnosis] thinking"), ("thinking = []", "[diagnosis] thinking"),
+    ('model = "gpt-5.4"\nthinking = "extreme"', "[diagnosis] thinking"),
+    ('enabled = true\nmodel = "gpt-4.1"\nthinking = "high"', "[diagnosis] thinking"),
+    ('enabled = true\nmodel = "not-in-the-catalog"\nthinking = "low"', "[diagnosis] thinking"),
+    ('provider = "openai"', "[diagnosis] unknown key 'provider'"),
+])
+def test_diagnosis_refuses_a_wrong_type_range_or_level(
+        tmp_path: Path, settings: str, named: str) -> None:
+    """Every refused value is one issue that names its setting, never a crash."""
+    issues = _diagnosis_issues(tmp_path, settings)
+    assert len(issues) == 1 and issues[0].startswith(named), issues
+
+
+def test_diagnosis_reports_an_inherited_level_its_model_lacks(tmp_path: Path) -> None:
+    """The project's level is not changed silently for another model; the fix is named."""
+    executor = 'provider = "openai"\nmodel = "gpt-5.4"\nthinking = "high"'
+    issues = _diagnosis_issues(tmp_path, 'enabled = true\nmodel = "gpt-4.1"', executor=executor)
+    assert len(issues) == 1 and issues[0].startswith("[diagnosis] thinking"), issues
+    assert "high" in issues[0] and "off" in issues[0]
+    assert _diagnosis_issues(
+        tmp_path, 'enabled = true\nmodel = "gpt-4.1"\nthinking = "off"', executor=executor) == []
+    # A project problem is reported once, for the project.
+    broken = _diagnosis_issues(tmp_path, "enabled = true",
+                               executor=executor.replace("high", "extreme"))
+    assert len(broken) == 1 and broken[0].startswith("[executor] thinking"), broken
+
+
+def test_a_hidden_diagnosis_level_does_not_block_the_project_model(tmp_path: Path) -> None:
+    """With the switch off Settings does not show the level, so its fit is not checked there."""
+    executor = 'provider = "openai"\nmodel = "gpt-4.1"'
+    settings = 'enabled = {}\nthinking = "high"'
+    assert _diagnosis_issues(tmp_path, settings.format("false"), executor=executor) == []
+    issues = _diagnosis_issues(tmp_path, settings.format("true"), executor=executor)
+    assert len(issues) == 1 and issues[0].startswith("[diagnosis] thinking 'high'"), issues
+
+
+def test_diagnosis_section_must_be_a_table(tmp_path: Path) -> None:
+    """A single value in place of the section is refused like in other sections."""
+    issues = validate_config(load_config(_write_config(tmp_path, "diagnosis = 5\n"
+                                                       + MINIMAL_VALID)))
+    assert issues == ["[diagnosis] must be a table of settings, not a single value"]

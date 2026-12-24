@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-27a3fa20"
+
+title = "Diagnose with part of the evidence missing"
+
+status = "active"
+
+requirement = """If the session recording or the job's Git worktree cannot be read, then ADORE shall mark that part as unavailable in the evidence packet and continue the diagnosis."""
+
+verification = "Offline: a job without a recording, with a linked recording and without a worktree still gets a diagnosis, and its packet marks the missing parts."
+
+affected_paths = ["04_Software/adore/diagnosis.py", "04_Software/adore/state.py"]
+
+linked_tests = ["04_Software/tests/test_diagnosis.py::test_unreadable_evidence_is_marked_and_the_diagnosis_continues", "04_Software/tests/test_state.py::test_a_damaged_journal_line_is_skipped"]
+
+spec = ""
+
+priority = "normal"
+rationale = "Jobs often fail before their first session."
+
+created = 2026-12-24
+updated = 2026-12-24

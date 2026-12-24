@@ -3,7 +3,7 @@
 ## Routing
 
 Use this page for schema-1 run state, journals, admission and run locks, outbox and
-cancellation and handoff markers. Start at `04_Software/adore/state.py`; verify with
+cancellation and handoff markers, and the storage of `diagnosis.json`. Start at `04_Software/adore/state.py`; verify with
 `04_Software/tests/test_state.py`. Web queue state belongs to
 `web-interface.md`.
 
@@ -84,6 +84,8 @@ Native ownership/auth route to `local-execution.md`; focused proof is
 - `REQ-FUNC-1a2c56fe` - append-only journal persistence and torn-tail recovery.
 - `REQ-FUNC-f9946b6b` - authorized cancellation signals an active run through
   a bounded marker.
+- `REQ-REL-23b91b82` - `save_diagnosis` needs no job lock and never recreates a deleted job;
+  `delete_run` tries again when a diagnosis was saved meanwhile. Fields: `failure-diagnosis.md`.
 - `REQ-REL-94e653aa` - checkpoint evidence and exact handoff requests survive
   restart without treating foreign state as a valid run.
 

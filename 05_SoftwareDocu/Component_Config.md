@@ -58,6 +58,14 @@ already-started jobs continue against their bound configuration revision.
 `RecoveryConfig` owns `max_stage_failures`, `max_transient_retries`, and a
 nonempty nonnegative backoff list. Defaults are 3, 3 and `[5, 30, 120]`.
 
+`DiagnosisConfig` owns `enabled` (default false), `model`, `thinking` and
+`timeout_seconds` (30..1800, default 180). `diagnosis_model(config)` replaces an
+empty model or level with the project's own. Validation checks the model name and
+the level's name. While `enabled` is true it also checks that the resulting model supports the
+resulting level (`diagnosis_level_issue`); with the switch off only `diagnose` checks that, because
+Settings hides both fields. A problem of the project's own pair is reported once, for `[executor]`. The settings are for
+[Failure diagnosis](Component_Failure_Diagnosis.md).
+
 `DeliveryConfig.approval_label` defaults to `agent-approved`, must be nonempty
 and cannot collide with lifecycle/control labels. `delivery.draft` is a strict boolean: true (default) creates drafts; false creates ready reviews. Fresh human approval is required when the project policy enables it.
 `publish_checkpoints` is a strict boolean, on by default for CLI and web.
@@ -196,7 +204,8 @@ unknown-key refusal as any other unsupported input; no file is rewritten.
 
 ## 5. Validation and Tests
 
-`tests/test_config.py` covers defaults, recovery bounds, AEGIS stage names,
+`tests/test_config.py` covers defaults, recovery bounds, `[diagnosis]` types,
+limits and supported levels, AEGIS stage names,
 approval-label collisions, forge credential denial, container trust boundaries
 and existing cross-platform configuration rules. `tests/test_pi_providers.py`
 covers the shipped catalog (including `chatgpt_models`), provider/model/endpoint
