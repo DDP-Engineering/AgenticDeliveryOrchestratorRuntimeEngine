@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-b6fc2422"
+
+title = "Accept only a complete verdict"
+
+status = "active"
+
+requirement = """If the last answer of a verification session is not exactly one JSON object with the closed verdict fields, values and limits, at least one blocking finding for requested changes and none for a pass, then ADORE shall treat the verification as not completed."""
+
+verification = "Offline: prose around the JSON, a code fence, unknown, missing and mistyped fields, more than 20 findings, control characters, requested changes without a blocking finding, a pass with one, and a session that ended with an error after a valid answer."
+
+affected_paths = ["04_Software/adore/verification.py", "04_Software/adore/executor/answer.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_complete_verdict_is_accepted", "04_Software/tests/test_verification.py::test_any_other_answer_is_no_verdict", "04_Software/tests/test_verification.py::test_only_a_finished_session_can_answer"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

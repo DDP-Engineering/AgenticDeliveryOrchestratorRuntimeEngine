@@ -47,6 +47,8 @@ CPU, memory and disk probing is not implemented.
   replay is counted once in terminal summaries and web views, while a
   conflicting or malformed replay raises `MetricsError`, and so does a usage
   event without an event ID.
+- A [verification](Component_Verification.md) session is a launch with stage and context `verify`,
+  counted once and under its own model.
 - Executor launches count `stage-launch` events only; the retired
   `delivery-fix` and `revise-start` events are not counted.
 - The orchestrator records terminal ADORE lifecycle outcomes; metrics failures

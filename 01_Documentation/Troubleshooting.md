@@ -59,6 +59,13 @@ Open its details and read the recorded failure or requested clarification. Check
 the host and saved configuration before using Retry. Approval applies to the
 exact displayed candidate; changed work can require fresh review.
 
+`VERIFICATION_REJECTED` means that the second model found blocking problems; the failure
+comment lists them. `VERIFICATION_UNAVAILABLE` means that there is no valid verdict; the comment
+names the reason, for example the time limit, the provider sign-in or a used-up budget.
+Correct that cause before Retry. "The candidate changed during the verification" usually means
+that a process started by the agent still writes files; ignore or stop writing them. See
+[Verification before PR](Configuration_Reference.md#verification-before-pr).
+
 Pausing monitoring stops new automatic pickup. Use job actions explicitly to
 cancel or release existing work. Keep evidence and worktrees while diagnosing a
 failure; avoid editing run-state files or deleting process records by hand.

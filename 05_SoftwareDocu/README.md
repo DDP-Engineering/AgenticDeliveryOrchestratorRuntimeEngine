@@ -59,6 +59,7 @@ must document their actual refusal/recovery boundaries.
 | [Executor Launcher](Component_Executor_Launcher.md) | Persistent Pi conversation, separate sessions, one prompt outside a job, bounded RPC processes, recordings and archives |
 | [Instructions](Component_Instructions.md) | Durable queued/live messages and acknowledged delivery |
 | [Failure Diagnosis](Component_Failure_Diagnosis.md) | Evidence packet, one model question and the checked result of a failed job |
+| [Verification](Component_Verification.md) | Second model session that checks a Direct candidate, its verdict and record |
 | [Package Permissions](Component_Package_Permissions.md) | Explicit container package-manager authority |
 
 ## Enrollment, credentials and environments

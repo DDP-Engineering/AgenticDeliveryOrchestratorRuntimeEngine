@@ -10,6 +10,8 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Explain a failed job with a model. With Failure diagnosis on (`[diagnosis] enabled`, off by default) the project's worker asks once after each new failure, and the job page shows the checked answer as a suggestion. Diagnose again starts one more run. The model gets a bounded packet of job evidence without known credentials; the job stays unchanged and can be retried meanwhile.
 - Start a diagnosis by hand with `adore diagnose <run-id>`, also while the setting is off or without the web worker.
 - Choose the model, reasoning effort and time limit of a diagnosis in `[diagnosis]` or under Failure diagnosis in Settings.
+- Verify a finished Direct candidate with a second model before approval or publication. With Verification before PR on (`[verifier] enabled`, off by default) a separate session that can only read compares the change with its ticket. Requested changes return the job to build, once by default. The verdict stands in the approval comment and the PR/MR; without human approval only a passing verdict publishes. ADORE runs no repository tests.
+- Stop a job without human approval with `VERIFICATION_REJECTED` or `VERIFICATION_UNAVAILABLE`. Retry hands over the findings, or repeats only the verification.
 
 ### Fixed
 

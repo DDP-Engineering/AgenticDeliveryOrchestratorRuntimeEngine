@@ -158,6 +158,7 @@ class FakeWorktrees:
         self.removed: list[str] = []
         self.dirs: list[Path] = []
         self.dirty = False
+        self.patch = b"diff --git a/feature.txt b/feature.txt\n+implemented\n"
 
     def exists(self, run_id):
         return True
@@ -214,6 +215,9 @@ class FakeWorktrees:
 
     def candidate_fingerprint(self, run_id, base_ref):
         return self.fingerprint
+
+    def candidate_changes(self, run_id, target):
+        return [{"status": "M", "path": "feature.txt"}], self.patch
 
     def worktree_progress_fingerprint(self, run_id, *, exclude_paths=(), base_ref=None):
         self.progress_exclusions.append(tuple(exclude_paths))

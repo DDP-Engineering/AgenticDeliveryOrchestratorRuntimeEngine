@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-393a64ac"
+
+title = "Present an unverified candidate with the reason"
+
+status = "active"
+
+requirement = """If a verification does not complete and human approval is required, then the conductor shall request approval and state the verification as not completed with its reason."""
+
+verification = "Offline for each reason: the approval comment holds `not completed` and the reason, and never `passed`."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_an_incomplete_verification_is_presented_with_its_reason", "04_Software/tests/test_verification.py::test_no_launch_left_is_not_a_failure_of_the_candidate"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

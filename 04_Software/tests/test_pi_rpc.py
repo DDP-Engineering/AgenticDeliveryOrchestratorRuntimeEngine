@@ -18,6 +18,7 @@ from adore.branding import (
     CONTAINER_PI_WEB_ACCESS,
 )
 from adore.execution import ExecutionPaths
+from adore.executor.answer import AnswerError, final_json_object
 from adore.executor.base import NO_TOOLS, READ_ONLY_TOOLS, GateRun, SessionOptions
 from adore.executor.launcher import (
     ARCHIVE_DIR,
@@ -29,6 +30,7 @@ from adore.executor.pi_rpc import PiRpcResult, _name_failure, run_pi_rpc
 from adore.prompts import PromptCatalog
 import pytest
 
+from tests.diagnosis_fakes import answer_fixture
 from tests.test_orchestrator import (
     FakeAegis,
     FakeExecutor,
@@ -375,6 +377,58 @@ def test_unreadable_final_assistant_record_fails_closed(tmp_path: Path) -> None:
     assert fake.all_exited()
 
 
+@pytest.mark.parametrize(("closing", "answered"), [
+    ([], True),
+    # Pi's last records repeat every message of the run, also what its tools have read.
+    ([{"type": "agent_end", "messages": ["x" * 200_000]}], True),
+    ([{"type": "agent_end", "messages": ["x" * 400_000]}], True),
+    (["not json"], False),
+    ([{"type": "message_end", "message": {"role": "custom", "content": "x" * 400_000}}], False),
+])
+def test_the_final_message_outlives_the_retained_output(
+        tmp_path: Path, closing: list, answered: bool) -> None:
+    """The last answer is kept apart; an unreadable record that could be it leaves none."""
+    fake = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    fixture = answer_fixture(tmp_path, '{"verdict": "SECRET-7"}')
+    lines = [json.loads(line) for line in fixture.read_text("utf-8").splitlines()]
+    settled = next(index for index, line in enumerate(lines)
+                   if line["record"].get("type") == "agent_end")
+    lines[settled:settled + 1] = [
+        {"t_ms": 0, "dir": "stdout", "record": record} for record in closing]
+    fixture.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    fake.command[3] = str(fixture)
+    result = run_pi_rpc(
+        fake, ["pi"], {}, PROMPT, timeout=30, max_record_bytes=300_000,
+        output_path=tmp_path / "output.jsonl", redact=lambda text: text.replace("SECRET-7", "***"),
+        **FAST)
+    if answered:
+        assert result.outcome == "completed"
+        assert final_json_object(result.final_message) == {"verdict": "SECRET-7"}
+        assert "SECRET-7" not in repr(result)
+        assert len(result.output.encode("utf-8")) <= 64 * 1024
+    else:
+        with pytest.raises(AnswerError):
+            final_json_object(result.final_message)
+
+
+def test_redaction_and_limits_leave_the_final_message_whole(tmp_path: Path) -> None:
+    """Masking a serialized answer can break it, so its reader gets it as Pi sent it."""
+    worktree, io_dir = _dirs(tmp_path)
+    answer = {"problem": "It answers without a Bearer token.", "key": "SECRET-7"}
+    fixture = answer_fixture(tmp_path, json.dumps(answer))
+    lines = [json.loads(line) for line in fixture.read_text("utf-8").splitlines()]
+    message = next(line["record"]["message"] for line in lines
+                   if line["record"].get("type") == "message_end")
+    message["content"].insert(0, {"type": "thinking", "thinking": "x" * 100_000})
+    fixture.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    fake = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    fake.command[3] = str(fixture)
+    gate = PiExecutor("m").run_gate(SpawnTarget(fake), worktree, io_dir, PROMPT, timeout=30,
+                                    package_secrets={"MODEL_KEY": "SECRET-7"})
+    assert gate.ok and final_json_object(gate.final_message) == answer
+    assert "SECRET-7" not in repr(gate)  # Only the masked parts are for logs and evidence.
+
+
 def test_deeply_nested_record_is_malformed(tmp_path: Path) -> None:
     """A record too deep to parse fails closed as a malformed record."""
     result, fake = _run(tmp_path, "run_tool_calls_chatgpt", "--deep", "200000")
@@ -599,7 +653,8 @@ def test_separate_session_leaves_the_job_conversation_unchanged(tmp_path, tools,
         "node", CONTAINER_PI_CLI, "--mode", "rpc", "--no-session", "--no-approve",
         "--no-skills", "--no-extensions", "--no-prompt-templates", "--no-themes", "--no-mcp",
         "-e", CONTAINER_PI_GUARD, *flags,
-        "--provider", "openai", "--model", "gpt-5.4-mini", "--thinking", "high"]
+        "--provider", "openai", "--model", "gpt-5.4-mini", "--thinking", "high",
+        "--no-context-files"]
     # Earlier stages can write the shared agent directory, so this one is new.
     agent = separate.env["PI_CODING_AGENT_DIR"]
     assert re.fullmatch(re.escape(CONTAINER_PI_AGENT_DIR) + "-[0-9a-f]{32}", agent)
@@ -613,6 +668,7 @@ def test_separate_session_leaves_the_job_conversation_unchanged(tmp_path, tools,
     assert (conversation / "session.jsonl").read_bytes().startswith(before["session.jsonl"])
     assert fake.argv[fake.argv.index("--model") + 1] == "gpt-5.4"
     assert "--tools" not in fake.argv and "--no-tools" not in fake.argv
+    assert "--no-context-files" not in fake.argv
 
 
 def test_separate_session_ignores_an_unusable_job_conversation(tmp_path: Path) -> None:

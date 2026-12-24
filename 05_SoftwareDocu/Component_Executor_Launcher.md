@@ -65,10 +65,20 @@ tools.
   `/home/adore/.adore-pi-agent-<id>`. Earlier stages can write the shared one, and Pi
   reads its system prompt and endpoints from there. A native session always has a new
   one. If the directory cannot be created, the session fails before Pi starts.
+- The session runs with `--no-context-files`: Pi loads no `AGENTS.md`, `CLAUDE.md` or
+  other context file of the worktree or its parents. The implementer can write them.
 - The session runs with `--no-session`. It neither opens nor changes
   `pi-conversation` and publishes no `live.json`, whatever its archive name is.
 - The options are not checked against the provider: the caller validates the model
   id and whether that model supports the thinking level.
+
+`GateRun.final_message` is the last assistant message as Pi sent it, kept in memory only. It is not
+redacted, because masking serialized JSON can break it; mask every text taken from it before it is
+kept. It is left out of the object's `repr`.
+`GateRun.output` keeps only the end of the stream, and Pi's closing records repeat the whole run, so
+the message can be missing there. The recording in the exchange folder is writable by the agent; a
+caller that decides something from the answer uses `final_message`. An unreadable record that could
+have been the last message takes its place, so that `final_json_object` refuses it.
 
 `GateRun.failure` is the class of a provider failure from `pi_rpc` (`sign-in`, `credential`,
 `rate-limit` and others), else empty. A used-up plan counts as `rate-limit` there, while the
@@ -108,7 +118,7 @@ when internet access is on and the project uses one.
 The [model connection test](Component_Model_Connection.md) and the
 [failure diagnosis](Component_Failure_Diagnosis.md) are built on this function.
 
-`answer.final_json_object(output)` reads the recorded output of a finished session and
+`answer.final_json_object(output)` reads the output or `final_message` of a finished session and
 returns its last assistant message as one JSON object. The whole message must be that
 object, the session must have ended normally and no unreadable record may follow;
 otherwise it raises `AnswerError`. The caller checks the fields.

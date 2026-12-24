@@ -95,10 +95,11 @@ def diagnosis_project(tmp_path: Path, monkeypatch, model: str = "",
     """
     profiles = project(tmp_path)
     path = profiles.config_path("alpha")
-    text, unset = path.read_text(encoding="utf-8"), 'model = ""\nthinking = ""\n'
+    text, section = path.read_text(encoding="utf-8"), "[diagnosis]\nenabled = false\n"
+    unset = f'{section}model = ""\nthinking = ""\n'
     assert text.count(unset) == 1
-    path.write_text(text.replace(unset, f'model = "{model}"\nthinking = "{thinking}"\n'),
-                    encoding="utf-8")
+    path.write_text(text.replace(
+        unset, f'{section}model = "{model}"\nthinking = "{thinking}"\n'), encoding="utf-8")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     env_file = profiles.profile_dir("alpha") / ".env"
     env_file.write_text(f"OPENAI_API_KEY={SECRET}\n", encoding="utf-8")

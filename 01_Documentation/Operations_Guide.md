@@ -71,7 +71,9 @@ The executor receives implementation work without deadline or budget instruction
 ADORE retains its existing limits. Direct implementation reads the repository instructions and writes
 `ADORE_SUMMARY.md`. ADORE retains the summary and excludes the summary/questions
 exchange files from the candidate. Summary-only work is not a product change.
-Checks remain agent-reported; Direct does not claim independent verification.
+Checks remain agent-reported. ADORE runs no repository tests in either workflow. With
+[Verification before PR](Configuration_Reference.md#verification-before-pr) on, a second
+model compares a Direct candidate with its ticket before approval or publication.
 Clarification and review revisions resume the same job conversation in either
 workflow. Pi provides its own persistence and automatic compaction. The first
 prompt supplies the ticket; later prompts supply the current stage and new
@@ -187,7 +189,9 @@ ADORE presents the retained result, changes and exact candidate/target binding,
 removes an existing approval label and waits for fresh approval. Candidate or
 target drift invalidates that approval.
 
-When approval is disabled, candidate and target freshness checks still apply.
+When approval is disabled, candidate and target freshness checks still apply. With
+Verification before PR on, a Direct job also needs a passing verdict for exactly that
+candidate and target.
 Guarded progress commits can be pushed when `delivery.publish_checkpoints` is
 on; these are separate from final MR/PR publication and do not authorize merge.
 The agent never commits, pushes, creates reviews or merges on ADORE's behalf.
@@ -282,6 +286,12 @@ model for a likely cause and next steps. With
 [Failure diagnosis](Configuration_Reference.md#failure-diagnosis) on, the web worker does
 this once after each new failure and the job page shows the answer. It changes nothing in
 the job; the result is a suggestion to check, not evidence.
+
+`VERIFICATION_REJECTED` and `VERIFICATION_UNAVAILABLE` stop only Direct jobs without human
+approval. Nothing was published. Retry gives the findings of a rejected candidate to the
+implementer, and repeats only the verification of an unavailable one. When the verdict is
+wrong, turn on human approval before Retry: the job then presents the candidate with its
+verdict, and a person decides.
 
 ## Worker supervision and service maintenance
 

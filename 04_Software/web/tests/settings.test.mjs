@@ -79,7 +79,7 @@ test("Git flow owns settings by effect rather than technical section", () => {
   repository: ["platform.repo", "platform.login", "agent.name", "agent.email", "delivery.target_branch", "worktree.branch_template", "worktree.branch_rule"],
   tickets: ["polling.mode", "polling.poll_interval_seconds", "labels.control.hold", "labels.control.exclude", "labels.lifecycle.answered", "labels.lifecycle.ready", "labels.lifecycle.working", "readiness.require_acceptance_criteria", "workflow.default_kind", "workflow.kind_labels.bug"],
   implementation: ["polling.max_concurrent_runs", "budgets.max_cost_usd", "delivery.publish_checkpoints", "workflow.stage_timeout_overrides.build", "recovery.max_stage_failures", "clarification.max_rounds", "diagnosis.enabled", "diagnosis.model", "diagnosis.thinking", "diagnosis.timeout_seconds"],
-  reviews: ["review.max_review_rounds", "review.revise_label", "review.on_pipeline_failure", "delivery.reviewers", "delivery.approval_label", "delivery.remove_source_branch"],
+  reviews: ["verifier.enabled", "verifier.model", "verifier.thinking", "verifier.max_rounds", "verifier.timeout_seconds", "review.max_review_rounds", "review.revise_label", "review.on_pipeline_failure", "delivery.reviewers", "delivery.approval_label", "delivery.remove_source_branch"],
   statistics: ["metrics.enabled", "metrics.capture_tokens", "metrics.db_path"],
   technical: ["agent.slug", "state.store_root", "worktree.repo_path", "worktree.root", "workflow.aegis_python", "future.new_key"],
  };
@@ -331,12 +331,24 @@ test("human approval policy is a reviewed per-project boolean in four locales", 
  assert.equal(rows[0].value, true);
 });
 
-test("diagnosis fields follow their switch, which itself is always shown", async () => {
- const { diagnosisRowVisible } = await import("../src/settings.ts");
- const fields = ["diagnosis.model", "diagnosis.thinking", "diagnosis.timeout_seconds"];
- for (const on of [true, "true"]) for (const key of fields) assert.equal(diagnosisRowVisible(key, on), true, key);
- for (const off of [false, "false", undefined]) for (const key of fields) assert.equal(diagnosisRowVisible(key, off), false, key);
- for (const off of [false, undefined]) for (const key of ["diagnosis.enabled", "recovery.max_stage_failures"]) assert.equal(diagnosisRowVisible(key, off), true, key);
+test("the fields of a section follow its own switch, which itself is always shown", async () => {
+ const { switchedRowVisible } = await import("../src/settings.ts");
+ const fields = ["diagnosis.model", "diagnosis.timeout_seconds", "verifier.model", "verifier.thinking", "verifier.max_rounds", "verifier.timeout_seconds"];
+ for (const on of [true, "true"]) for (const key of fields) assert.equal(switchedRowVisible(key, () => on), true, key);
+ for (const off of [false, "false", undefined]) for (const key of fields) assert.equal(switchedRowVisible(key, () => off), false, key);
+ for (const key of ["diagnosis.enabled", "verifier.enabled", "recovery.max_stage_failures"]) assert.equal(switchedRowVisible(key, () => false), true, key);
+ const verifierOn = key => key === "verifier.enabled";
+ assert.deepEqual(["verifier.model", "diagnosis.model"].map(key => switchedRowVisible(key, verifierOn)), [true, false]);
+});
+
+test("the verifier says in every language that it applies to Direct jobs only", async () => {
+ const { settingHelp } = await import("../src/settingHelp.ts");
+ const { implementationSettingLabel } = await import("../src/settingsCopy.ts");
+ for (const locale of ["en", "fr", "de", "ro"]) {
+  assert.match(settingHelp("verifier.enabled", locale), /Direct/, locale);
+  assert.match(settingHelp("verifier.enabled", locale), /ADORE/, locale);
+  for (const name of ["enabled", "model", "thinking", "max_rounds", "timeout_seconds"]) assert.ok(implementationSettingLabel(`verifier.${name}`, locale), `${locale} ${name}`);
+ }
 });
 
 test("the diagnosis switch and the project's own values have words in every locale", async () => {

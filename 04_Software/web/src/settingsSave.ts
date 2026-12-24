@@ -2,7 +2,7 @@ import { settingTextLimit } from "./settingLimits.ts";
 import {connectionOf, validConnection, validModelId} from "./agentConnection.ts";
 import {validCredentialNames} from "./executorSettings.ts";
 import {durationParts, implementationDraft} from "./implementationSettings.ts";
-import {BATCH_KEY, DIAGNOSIS_SWITCH, diagnosisRowVisible, editValue, validBatchValues, type PendingConfig, type SettingRow} from "./settings.ts";
+import {BATCH_KEY, SESSION_MODEL, editValue, settingValue, switchedRowVisible, validBatchValues, type PendingConfig, type SettingRow} from "./settings.ts";
 import type {Locale} from "./i18n";
 
 export type SettingEdit = {key: string; value: string};
@@ -60,7 +60,7 @@ export function normalizeSettingDraft(row: SettingRow, raw: string): string | nu
       && (row.minimum==null || value>=row.minimum) && (row.maximum==null || value<=row.maximum)
       ? String(value) : null;
   }
-  if (row.key==="diagnosis.model") {
+  if (SESSION_MODEL.test(row.key)) {
     const model=raw.trim();
     return !model || validModelId(model) ? model : null;
   }
@@ -97,12 +97,12 @@ export function prepareSettingDrafts(config: Record<string,unknown>, rows: Setti
 }
 
 /**
- * Drafts without those of the diagnosis fields that the switch hides, so that no
- * invisible value can be saved or block saving. `saved` is the stored switch.
+ * Drafts without those of fields that a switch hides, so that no invisible
+ * value can be saved or block saving.
  */
-export function withoutHiddenDiagnosis(drafts: SettingDrafts, saved: unknown): SettingDrafts {
-  const enabled=drafts[DIAGNOSIS_SWITCH] ?? saved;
-  return Object.fromEntries(Object.entries(drafts).filter(([key])=>diagnosisRowVisible(key,enabled)));
+export function withoutHiddenSettings(drafts: SettingDrafts, config: Record<string,unknown>): SettingDrafts {
+  return Object.fromEntries(Object.entries(drafts).filter(([key])=>
+    switchedRowVisible(key,control=>drafts[control] ?? settingValue(config,control))));
 }
 
 /** Exact typed server values as wire edits, including API-only recovery keys. */
@@ -140,7 +140,7 @@ export function settingImpacts(edits: SettingEdit[], rows: SettingRow[]): Settin
     if (key==="container.system_packages") impacts.add("packages");
     else if (key==="executor.internet") impacts.add("network");
     else if (key.startsWith("budgets.") || key==="workflow.stage_timeout_overrides" || key==="polling.max_concurrent_runs") impacts.add("budget");
-    else if (key.startsWith("delivery.") || key==="review.on_pipeline_failure") impacts.add("publication");
+    else if (key.startsWith("delivery.") || key==="review.on_pipeline_failure" || key==="verifier.enabled") impacts.add("publication");
     else if (key.startsWith("agent.") || key.startsWith("platform.") || key.startsWith("worktree.")) impacts.add("identity");
     else if (rows.some(row=>row.editKey===key && row.restart)) impacts.add("runtime");
   }

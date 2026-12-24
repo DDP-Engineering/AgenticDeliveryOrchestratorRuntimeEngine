@@ -228,6 +228,11 @@ Missing provenance/files is explicitly missing; corrupt evidence is 503 and a
 changing source is 409. Grants are rechecked before release, with no-store output.
 Snapshots are bounded to 150 KiB JSON, 500 diagnostic records and 64 KiB per stream.
 
+A session of the [verification](Component_Verification.md) has the stage or context `verify`.
+The timeline shows its events without a stage and without an attempt number, because the
+job stays at Validation; the latest attempt stays the one of the implementation. Its archives
+`verify-attempt-N` are not offered as agent sessions yet.
+
 Event stage comes from its saved context/destination, never today's job stage
 applied to unrelated old events. A later launch marker can mark the previous
 completed output as stale. Operational output and literal session text are

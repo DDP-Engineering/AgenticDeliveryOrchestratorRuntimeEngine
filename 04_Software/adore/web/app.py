@@ -202,7 +202,7 @@ _SETTING_KEY_RE = re.compile(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+")
 _EDITABLE_SECTIONS = frozenset({
     "agent", "platform", "polling", "readiness", "executor",
     "container", "execution", "local", "worktree", "workflow", "recovery", "diagnosis",
-    "budgets", "delivery", "review", "metrics", "labels",
+    "verifier", "budgets", "delivery", "review", "metrics", "labels",
 })
 # Optional readiness checks that follow the internet switch.
 _INTERNET_CHECKS = frozenset({"egress_proxy", "web_search_key"})
@@ -2448,6 +2448,7 @@ def _setting_domain(key: str, value: object, config: dict, declared: object) -> 
         "executor.web.search": list(WEB_SEARCH_CHOICES),
         # Every level: the one a model supports depends on the model being edited.
         "diagnosis.thinking": ["", *THINKING_LEVELS],
+        "verifier.thinking": ["", *THINKING_LEVELS],
         "execution.backend": ["container", "local"],
         "delivery.draft": [True, False],
         "review.on_pipeline_failure": ["revise", "notify", "ignore"],

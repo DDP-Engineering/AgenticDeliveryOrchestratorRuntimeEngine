@@ -493,6 +493,9 @@ def test_execution_setting_direct_write_requires_review(tmp_path):
     ("diagnosis.enabled", "true", True),
     ("diagnosis.model", "offline-model", "offline-model"),
     ("diagnosis.timeout_seconds", "240", 240),
+    ("verifier.enabled", "true", True),
+    ("verifier.model", "offline-model", "offline-model"),
+    ("verifier.max_rounds", "0", 0),
     ("workflow.stage_timeout_overrides", '{"build":5400,"validate":3600}',
      {"build": 5400, "validate": 3600}),
     ("workflow.stage_timeout_overrides",
@@ -549,6 +552,32 @@ def test_diagnosis_settings_have_choices_limits_and_validation(tmp_path):
                 json={"key": key, "value": value, "revision": view["revision"]})
             assert refused.status_code == 400, (key, value, refused.text)
         assert client.get("/api/v1/projects/alpha/config/pending").json() is None
+    assert path.read_bytes() == original
+
+
+def test_verifier_settings_have_choices_limits_and_validation(tmp_path):
+    """The page gets the levels and limits of [verifier]; an impossible value is refused."""
+    profiles, path, _ = _project(tmp_path)
+    original = path.read_bytes()
+    with TestClient(create_app(profiles.home)) as client:
+        headers = _headers(client)
+        view = client.get("/api/v1/projects/alpha/config").json()
+        rows = {row["key"]: row for row in view["settings"] if row["key"].startswith("verifier.")}
+        assert {key: row["default"] for key, row in rows.items()} == {
+            "verifier.enabled": False, "verifier.model": "", "verifier.thinking": "",
+            "verifier.max_rounds": 1, "verifier.timeout_seconds": 900}
+        assert all(row["editable"] and not row["restart"] for row in rows.values())
+        assert rows["verifier.thinking"]["choices"] == ["", *THINKING_LEVELS]
+        assert [(rows[key]["minimum"], rows[key]["maximum"]) for key in (
+            "verifier.max_rounds", "verifier.timeout_seconds")] == [(0, 3), (60, 3000)]
+        for key, value in (("verifier.enabled", "yes"), ("verifier.max_rounds", "4"),
+                           ("verifier.max_rounds", "-1"), ("verifier.timeout_seconds", "59"),
+                           ("verifier.timeout_seconds", "3001"),
+                           ("verifier.model", "two words"), ("verifier.thinking", "extreme")):
+            refused = client.post(
+                "/api/v1/projects/alpha/config/pending", headers=headers,
+                json={"key": key, "value": value, "revision": view["revision"]})
+            assert refused.status_code == 400, (key, value, refused.text)
     assert path.read_bytes() == original
 
 

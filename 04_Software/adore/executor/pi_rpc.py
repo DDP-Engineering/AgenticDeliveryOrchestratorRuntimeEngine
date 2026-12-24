@@ -109,7 +109,11 @@ class PiRpcResult:
              0 completed, 1 failed, 124 timed out, 130 cancelled, the process
              code (or 1) for a protocol failure, 127/126 when Pi could not start.
              `message` is the redacted failure sentence; `output` and `stderr`
-             are bounded tails for evidence.
+             are bounded tails for evidence. `final_message` is the record of the
+             last assistant message: Pi's closing records repeat the whole run and
+             can push it out of `output`. An unreadable record that could have been
+             the last message stands in its place. It is NOT redacted, because
+             masking serialized JSON can break it: parse it, then mask its texts.
     """
 
     outcome: str
@@ -122,6 +126,7 @@ class PiRpcResult:
     blocked_tools: int = 0
     records_skipped: int = 0
     output: str = ""
+    final_message: str = field(default="", repr=False)
     stderr: str = ""
     diagnostics: dict[str, str] = field(default_factory=lambda: {"stdout": "", "stderr": ""})
     process_exit: int | None = None
@@ -284,6 +289,8 @@ class _Evidence:
         self.truncated = False
         self.tail: deque[str] = deque()
         self.tail_bytes = 0
+        #: Last assistant message as received, or the record that stands in its place.
+        self.final = ""
         self.lock = threading.Lock()
 
     def add_diagnostics(self, text: str) -> None:
@@ -380,7 +387,10 @@ def _read_stdout(stream: IO[bytes], sink: queue.Queue, evidence: _Evidence, limi
                 kind = _TYPE_RE.search(prefix)
                 role = _ROLE_RE.search(prefix)
                 name = kind.group(1).decode("ascii") if kind else ""
-                evidence.add(_stub(name, size, adore_skipped=True))
+                stub = _stub(name, size, adore_skipped=True)
+                evidence.add(stub)
+                if name in ("", "message_end"):
+                    evidence.final = stub
                 sink.put({"kind": "oversize", "type": name,
                           "role": role.group(1).decode("ascii") if role else ""})
                 continue
@@ -392,8 +402,9 @@ def _read_stdout(stream: IO[bytes], sink: queue.Queue, evidence: _Evidence, limi
                 record = None
             if not isinstance(record, dict):
                 head = evidence.clean(line[:200].decode("utf-8", errors="replace"))
-                evidence.add(json.dumps({"type": "adore_malformed_record", "bytes": size,
-                                         "head": head}))
+                evidence.final = json.dumps({"type": "adore_malformed_record", "bytes": size,
+                                             "head": head})
+                evidence.add(evidence.final)
                 sink.put({"kind": "malformed"})
                 continue
             evidence.add_diagnostics(protocol_diagnostics(record, evidence.clean))
@@ -407,6 +418,10 @@ def _read_stdout(stream: IO[bytes], sink: queue.Queue, evidence: _Evidence, limi
                 recorded = (_stub(str(kind), size) if size > evidence.record_limit
                             else json.dumps(record, ensure_ascii=False))
                 evidence.add(evidence.clean(recorded), recorded=recorded)
+                if kind == "message_end":
+                    message = record.get("message")
+                    if not isinstance(message, dict) or message.get("role") == "assistant":
+                        evidence.final = recorded
             facts = _facts(record)
             if facts is not None:
                 sink.put(facts)
@@ -743,6 +758,7 @@ def run_pi_rpc(
         result.process_exit = launch.shutdown(exit_grace)
         launch.join()
     result.output, result.stderr = stdout.text(), stderr.text()
+    result.final_message = stdout.final
     _conclude(result, stop, protocol, rejected, settled, last, clean)
     result.diagnostics = {
         "stdout": normalize_diagnostics(stdout.diagnostic_text() + "\nRPC " + result.outcome),

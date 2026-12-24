@@ -16,6 +16,7 @@ from adore.profiles import Profile, ProfileStore
 from adore.redaction import redact_text
 from adore.state import RunState, StateError
 from adore.util import strict_json_loads, utc_now_iso
+from adore.verification import CONTEXT
 
 _RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 _FILES = ("state.json", "ticket.json", "journal.jsonl")
@@ -214,7 +215,7 @@ def _journal_events(raw: bytes | None) -> Iterator[tuple[dict, str]]:
             if key in event:
                 _text(event[key], "run_journal_corrupt")
         if "stage" in event and event["stage"] not in {
-            "frame", "specify", "design", "build", "validate", "done", "publishing",
+            "frame", "specify", "design", "build", "validate", "done", "publishing", CONTEXT,
         }:
             raise JobReadError("run_journal_corrupt")
         if "executor" in event and (not isinstance(event["executor"], str)
@@ -234,6 +235,8 @@ def _event_stage(event: dict) -> str | None:
         # Validation/revision sessions have their own operational contexts.
         if stage in {"revision", "validation-remediation", "delivery-fix"}:
             return None
+    if stage == CONTEXT:
+        return None  # A second model checks the candidate; the job stays at its stage.
     if stage is None and event["event"] in {"stage-advanced", "stages-run-ahead"}:
         stage = event.get("current")
     if stage is not None and (not isinstance(stage, str) or stage not in {
@@ -309,7 +312,8 @@ def _job_history(run: RunState, raw: bytes | None, updated: str | None,
         if (direct and stage is not None and stage not in {"build", "validate", "done"}
                 and not (stage == "publishing" and name == "reset")):
             raise JobReadError("run_journal_corrupt")
-        if name == "stage-launch":
+        launched = name == "stage-launch" and event.get("stage") != CONTEXT
+        if launched:
             attempt = event["attempt"]
         elif name == "parked":
             parked = event
@@ -326,7 +330,7 @@ def _job_history(run: RunState, raw: bytes | None, updated: str | None,
         if detail:
             timeline.append({"ts": stamp, "event": _text(name, "run_journal_corrupt"),
                              "stage": stage,
-                             "attempt": attempt if name == "stage-launch" else None})
+                             "attempt": attempt if launched else None})
     history["last_activity_at"] = last.isoformat() if last else None
     if detail:
         history["timeline"] = timeline

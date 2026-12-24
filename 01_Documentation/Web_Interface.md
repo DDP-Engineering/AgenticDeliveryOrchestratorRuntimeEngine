@@ -203,6 +203,11 @@ settings; developers retain authorized non-secret read-only information.
 shows its model, reasoning effort and time limit. It is off by default and sends job evidence to
 the model provider; see [Failure diagnosis](Configuration_Reference.md#failure-diagnosis).
 
+**Verification before PR**, with the publication settings, lets a second model compare each
+finished change of a Direct job with its ticket, and shows its model, reasoning effort, correction
+rounds and time limit. It is off by default. The verdict stands in the approval comment and in the
+PR/MR description; see [Verification before PR](Configuration_Reference.md#verification-before-pr).
+
 Review/apply binds the proposed values to the current configuration revision.
 Important changes require monitoring paused, no conflicting work and confirmed
 worker completion. A safe budget-only change can apply at a clarification wait.

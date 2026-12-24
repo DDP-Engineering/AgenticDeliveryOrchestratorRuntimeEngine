@@ -35,14 +35,15 @@ The caller remains responsible for context sanitization and paragraph joins.
 |---|---|
 | direct | Agent implementation request, repository checks, questions and summary |
 | stage | AEGIS stage opening, task/ticket/context, authority and closing rules |
-| recovery | Revalidation routing, integration conflicts, continuation and no-progress context |
+| recovery | Revalidation routing, integration conflicts, findings of a verification, continuation and no-progress context |
 | review | Pipeline context and changed ticket text |
 | system | Internet-off container and native-server notices |
 | live | Authenticated user's instruction wrapper |
 | diagnosis | The one question about a failed job, with its evidence as data |
+| verification | The question to the second model about a finished candidate, with its input as data |
 
-Direct uses implementation.md. There are no independent verification-command or
-verification-failure fragments. The agent chooses repository checks for either
+Direct uses implementation.md. There are no fragments for a verification command,
+because ADORE runs none. The agent chooses repository checks for either
 workflow. The full exact filename list is `FRAGMENTS`, not a second prose inventory.
 
 Forge comments enter a prompt through `review/discussion.md` only. Each comment

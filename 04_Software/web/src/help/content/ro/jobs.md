@@ -41,6 +41,22 @@ Lista și pagina lucrării arată **Flux de lucru**: **AEGIS** sau **Direct**, c
 
 **Implementare** directă folosește limita `build` din `workflow.stage_timeout_overrides`, cu revenire la `budgets.per_gate_timeout_seconds`. **Validare** (`validate`) înregistrează candidatul pentru aprobare fără o comandă de test separată.
 
+### Verificare înainte de PR {#verification}
+
+Cu **Verificare înainte de PR** activată în [Setări](/help/settings#groups), o a doua sesiune de model compară modificarea terminată a unei lucrări directe cu tichetul, înainte să fie cerută aprobarea și înainte de publicare. Sesiunea poate citi fișiere și căuta în ele, dar nu poate modifica sau rula nimic. ADORE nu rulează testele repository-ului.
+
+| Verdict | Ce se întâmplă |
+|---|---|
+| Trecută | Lucrarea continuă: așteaptă aprobarea sau este publicată. |
+| Modificări cerute | Lucrarea revine la **Implementare** cu constatările, iar noua modificare este verificată din nou. Când nu mai rămâne nicio rundă de corectare, modificarea așteaptă aprobarea cu constatările pe primul loc. Fără aprobare umană, lucrarea se oprește. |
+| Nefinalizată | Nu există un verdict valid, de exemplu din cauza limitei de timp, a unei erori a furnizorului sau a unei schimbări făcute în timpul verificării. Modificarea așteaptă aprobarea împreună cu motivul. Fără aprobare umană, lucrarea se oprește. |
+
+Verdictul apare în comentariul de aprobare de pe tichet și în descrierea PR/MR. Fiecare verificare se adună la lansările, timpul activ și costul lucrării, iar furnizorul modelului o poate taxa.
+
+**Reîncearcă** după `VERIFICATION_UNAVAILABLE` repetă doar verificarea. După `VERIFICATION_REJECTED`, agentul primește constatările pentru încă o corectare.
+
+> Un verdict favorabil este părerea unui model și poate fi greșit. Integrarea rămâne decizia unei persoane.
+
 ## Clarificare {#clarification}
 
 Când executorul cere informații, ADORE publică pe tichet un comentariu de clarificare cu întrebările și adaugă `agent-clarify`. Lucrarea arată așteptarea clarificării. **Citește întrebarea** deschide întrebarea în **Detalii lucrare**, iar **Răspunde pe tichet** folosește locația salvată.

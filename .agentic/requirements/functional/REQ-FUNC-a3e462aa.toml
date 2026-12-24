@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-a3e462aa"
+
+title = "Correct a candidate that verification rejected"
+
+status = "active"
+
+requirement = """When the verifier requests changes and fewer than `verifier.max_rounds` corrections were made, the conductor shall return the job to build and give the implementation conversation the verifier's findings as literal data."""
+
+verification = "Offline in both approval modes with 0, 1 and 3 rounds: never more corrections than configured; the next build prompt holds the findings and no failure that an earlier attempt has dealt with; a review revision by a person starts the count again."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py", "04_Software/adore/prompts/recovery/verification-findings.md"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_requested_changes_return_the_job_to_build", "04_Software/tests/test_verification.py::test_corrections_never_exceed_the_configured_rounds", "04_Software/tests/test_verification.py::test_a_failed_correction_keeps_the_findings", "04_Software/tests/test_verification.py::test_a_revision_by_a_person_starts_the_rounds_again", "04_Software/tests/test_verification.py::test_a_correction_repeats_no_older_failure"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

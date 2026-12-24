@@ -41,6 +41,22 @@ La liste et le détail affichent **Workflow** : **AEGIS** ou **Direct**, selon l
 
 **Implémentation** directe utilise la limite `build` dans `workflow.stage_timeout_overrides`, sinon `budgets.per_gate_timeout_seconds`. **Validation** (`validate`) enregistre le candidat pour approbation sans commande de test séparée.
 
+### Vérification avant la PR {#verification}
+
+Avec **Vérification avant la PR** activée dans les [Paramètres](/help/settings#groups), une seconde session de modèle compare la modification terminée d’un travail direct à son ticket avant toute demande d’approbation et avant la publication. Elle peut lire et chercher dans les fichiers, mais ne peut rien modifier ni exécuter. ADORE n’exécute aucun test du dépôt.
+
+| Verdict | Ce qui se passe |
+|---|---|
+| Réussie | Le travail continue : il attend l’approbation ou est publié. |
+| Modifications demandées | Le travail revient à **Implémentation** avec les constats, puis la nouvelle modification est vérifiée à son tour. Sans tour de correction restant, la modification attend l’approbation avec les constats en premier. Sans approbation humaine, le travail s’arrête. |
+| Non terminée | Il n’y a pas de verdict valable, par exemple à cause d’une limite de temps, d’une erreur du fournisseur ou d’un changement fait pendant la vérification. La modification attend l’approbation avec la raison. Sans approbation humaine, le travail s’arrête. |
+
+Le verdict figure dans le commentaire d’approbation du ticket et dans la description de la PR/MR. Chaque vérification compte dans les lancements, le temps actif et le coût du travail, et le fournisseur du modèle peut la facturer.
+
+**Réessayer** après `VERIFICATION_UNAVAILABLE` ne répète que la vérification. Après `VERIFICATION_REJECTED`, l’agent reçoit les constats pour une correction de plus.
+
+> Un verdict favorable est l’avis d’un modèle et peut être faux. Une personne décide toujours de la fusion.
+
 ## Clarification {#clarification}
 
 Lorsque l’exécuteur demande des informations, ADORE publie un commentaire de clarification avec les questions et ajoute `agent-clarify`. Le travail indique l’attente de clarification. **Lire la question** ouvre la question dans **Détails du travail** ; **Répondre sur le ticket** utilise son emplacement enregistré.

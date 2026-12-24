@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-99187b84"
+
+title = "Continue a stopped verification on Retry"
+
+status = "active"
+
+requirement = """When a user retries a job that stopped at its verification, the conductor shall verify an unchanged unverified candidate again without a new implementation, and shall give the findings of a rejected candidate to the implementer. If the budget allows no launch, then the job shall keep the candidate and its verdict."""
+
+verification = "Offline: Retry after `VERIFICATION_UNAVAILABLE` starts one verification and no build; Retry after `VERIFICATION_REJECTED` starts one build with the findings, also when the target moved; without a launch left both stay, and human approval turned on then presents the candidate."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_retry_verifies_an_unverified_candidate_without_a_new_build", "04_Software/tests/test_verification.py::test_retry_gives_the_findings_of_a_rejection_to_the_implementer", "04_Software/tests/test_verification.py::test_retry_verifies_a_candidate_that_a_person_corrected", "04_Software/tests/test_verification.py::test_retry_does_not_pay_twice_for_a_finished_verdict", "04_Software/tests/test_verification.py::test_retry_without_a_launch_left_keeps_the_rejected_candidate"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

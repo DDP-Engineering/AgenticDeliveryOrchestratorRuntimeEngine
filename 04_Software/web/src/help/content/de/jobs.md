@@ -41,6 +41,22 @@ Liste und Jobseite zeigen **Workflow**: **AEGIS** oder **Direkt**, wie für den 
 
 Direkte **Implementierung** nutzt `build` aus `workflow.stage_timeout_overrides`, sonst `budgets.per_gate_timeout_seconds`. **Validierung** (`validate`) speichert den Kandidaten zur Freigabe ohne separaten Testbefehl.
 
+### Prüfung vor dem PR {#verification}
+
+Ist **Prüfung vor dem PR** in den [Einstellungen](/help/settings#groups) eingeschaltet, vergleicht eine zweite Modellsitzung die fertige Änderung eines direkten Jobs mit dem Ticket, bevor jemand um Freigabe gebeten und bevor sie veröffentlicht wird. Die Sitzung kann Dateien lesen und durchsuchen, aber nichts ändern oder ausführen. ADORE führt keine Repository-Tests aus.
+
+| Urteil | Was geschieht |
+|---|---|
+| Bestanden | Der Auftrag läuft weiter: Er wartet auf Freigabe oder wird veröffentlicht. |
+| Änderungen verlangt | Der Auftrag kehrt mit den Befunden zur **Implementierung** zurück, und die neue Änderung wird erneut geprüft. Ist keine Korrekturrunde übrig, wartet die Änderung mit den Befunden an erster Stelle auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
+| Nicht abgeschlossen | Es gibt kein gültiges Urteil, etwa wegen eines Zeitlimits, eines Anbieterfehlers oder einer Änderung während der Prüfung. Die Änderung wartet mit dem Grund auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
+
+Das Urteil steht im Freigabekommentar des Tickets und in der Beschreibung des PR/MR. Jede Prüfung zählt zu den Starts, der aktiven Zeit und den Kosten des Auftrags, und der Modellanbieter kann sie berechnen.
+
+**Wiederholen** nach `VERIFICATION_UNAVAILABLE` wiederholt nur die Prüfung. Nach `VERIFICATION_REJECTED` erhält der Agent die Befunde für eine weitere Korrektur.
+
+> Ein bestandenes Urteil ist die Meinung eines Modells und kann falsch sein. Über den Merge entscheidet weiterhin eine Person.
+
 ## Klärung {#clarification}
 
 Wenn der Executor Informationen benötigt, veröffentlicht ADORE einen Klärungskommentar mit den Fragen und setzt `agent-clarify`. Der Job wartet auf Klärung. **Frage lesen** öffnet die Frage in **Jobdetails**; die Antwortaktion führt zum gespeicherten Ort im Ticket.

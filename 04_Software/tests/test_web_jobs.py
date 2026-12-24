@@ -1085,6 +1085,44 @@ def test_event_stage_comes_from_recorded_context_and_transition_only(tmp_path):
         assert [row["stage"] for row in job["timeline"]] == ["build", "validate", "build", None]
 
 
+def test_a_verified_job_stays_readable(tmp_path):
+    """A verifier launch is no stage and no implementation attempt of the job."""
+    _, items, stores, app = _fixture(tmp_path)
+    store = stores[0]
+    archive = _executor_archive(store)
+    verifier = archive.with_name("verify-attempt-1-attempt1")
+    verifier.mkdir()
+    for name in ("output.jsonl", "stderr.log", "meta.json"):
+        (verifier / name).write_text((archive / name).read_text().replace(
+            "build-attempt-1", "verify-attempt-1"))
+    _state(store, "same", workflow="direct", stage="done", iterations=3)
+    store.journal("same", "stage-launch", stage="build", attempt=2, task=None)
+    store.journal("same", "stage-launch", stage="verify", attempt=1, task=None)
+    store.journal("same", "usage", context="verify", tokens_in=1, tokens_out=1, cost_usd=0)
+    store.journal("same", "executor-artifacts", context="verify", artifacts=[str(verifier)],
+                  diagnostics=record_diagnostics(store.run_dir("same"), "same", 3, "verify",
+                                                 GateRun(exit_code=0, diagnostics={
+                                                     "stdout": "RPC completed", "stderr": ""})))
+    store.journal("same", "verification-result", result="pass", round=0)
+    base = f"/api/v1/jobs/{items[0].project_id}/same"
+    with TestClient(app) as client:
+        _login(client)
+        assert client.get("/api/v1/jobs-page").status_code == 200
+        response = client.get(base)
+        assert response.status_code == 200, response.text
+        job = response.json()["job"]
+        assert job["direct"] == {"attempt": 2}
+        assert [(row["event"], row["stage"], row["attempt"]) for row in job["timeline"]][1:] == [
+            ("stage-launch", "build", 2), ("stage-launch", None, None), ("usage", None, None),
+            ("executor-artifacts", None, None), ("verification-result", None, None)]
+        output = client.get(base + "/executor-output").json()
+        assert (output["availability"], output["stage"], output["attempt"]) == (
+            "observed", None, 3)
+        listed = client.get(base + "/sessions")
+        assert listed.status_code == 200, listed.text
+        assert [item["id"] for item in listed.json()["sessions"]] == [archive.name]
+
+
 @pytest.mark.parametrize("name,detail", [
     ("usage", {"context": []}), ("usage", {"context": "invalid-stage"}),
     ("stage-advanced", {"current": {}}),

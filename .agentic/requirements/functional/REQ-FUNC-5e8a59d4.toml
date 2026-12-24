@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-5e8a59d4"
+
+title = "Configure the verifier"
+
+status = "active"
+
+requirement = """The configuration shall accept `[verifier]` with `enabled` (default false), `model` and `thinking` (default empty, the project's own), `max_rounds` (default 1, 0 to 3) and `timeout_seconds` (default 900, 60 to 3000), and shall report every other value with the name of its key."""
+
+verification = "Offline: defaults, each boundary, a wrong type and an unknown key; a level that the model does not support is reported only while the switch is on."
+
+affected_paths = ["04_Software/adore/config.py", "04_Software/adore/setting_limits.json"]
+
+linked_tests = ["04_Software/tests/test_config.py::test_verification_is_off_by_default_with_one_correction_round", "04_Software/tests/test_config.py::test_verifier_settings_have_closed_values", "04_Software/tests/test_web_pending_config.py::test_verifier_settings_have_choices_limits_and_validation"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

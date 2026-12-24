@@ -37,6 +37,7 @@ FRAGMENTS = (
     "stage/closing.md",
     "recovery/revalidation-route.md",
     "recovery/integration-conflict.md",
+    "recovery/verification-findings.md",
     "recovery/continuation.md",
     "recovery/no-progress.md",
     "review/pipeline.md",
@@ -45,6 +46,7 @@ FRAGMENTS = (
     "system/internet-off.md",
     "system/server-internet.md",
     "diagnosis/question.md",
+    "verification/question.md",
 )
 
 

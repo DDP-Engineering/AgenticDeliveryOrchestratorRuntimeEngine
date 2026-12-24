@@ -155,7 +155,9 @@ Clarification forwards all new human replies. The latest 20 limit applies only t
 
 Direct success requires product changes and no blocking questions. The conductor
 retains a sanitized summary and completed implementation marker, checkpoints and
-integrates the target, then binds clean candidate/target evidence. A durable
+integrates the target, then binds clean candidate/target evidence. With `[verifier]`
+enabled, a [second model](Component_Verification.md) checks that candidate before it is
+presented or published. A durable
 completion marker can finish recovery without repeating a successful launch.
 AEGIS completion records the agent's done journal, task identity, deviations and
 bounded log evidence against the clean candidate/target.
@@ -169,7 +171,8 @@ publication authority and routes back through fresh workflow-appropriate work.
 
 When human approval is required, presentation records the exact candidate and
 requires a fresh approval-label transition. When disabled, complete workflow
-evidence and current candidate/target freshness are still mandatory. Publication
+evidence and current candidate/target freshness are still mandatory, and with `[verifier]`
+enabled a Direct candidate needs its own passing verdict. Publication
 uses host credentials to push the validated candidate and open/update the
 configured draft or ready MR/PR. It adopts a matching existing open review before
 creating one. No Pi session or AEGIS stage runs during publication.
@@ -230,7 +233,8 @@ See [Isolation](Component_Isolation.md) and
 
 Existing offline coverage includes `04_Software/tests/test_orchestrator.py`,
 `test_run_concurrency.py`, `test_preparation_lifecycle.py`, `test_retry_revalidation.py`,
-`test_drift_recovery.py`, `test_web_ownership.py` and `test_shared_resources.py`.
+`test_drift_recovery.py`, `test_web_ownership.py`, `test_shared_resources.py` and
+`test_verification.py`.
 External commands are injected. Specialized components document their trust-boundary
 coverage. No deployment/setup tests are required by this component.
 

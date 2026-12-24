@@ -43,11 +43,15 @@ means.
 - `GateRun` reports exit status, typed `timed_out`, questions, bounded output,
   usage, explicit token/cost coverage, archive information and the launch's model.
 - `run_gate(session=SessionOptions(tools, model, thinking))` starts a separate
-  session on the job's target; `READ_ONLY_TOOLS` and `NO_TOOLS` are the shared lists.
+  session on the job's target; `READ_ONLY_TOOLS` and `NO_TOOLS` are the shared lists. It always
+  has `--no-context-files`, because the implementer can write the worktree's `AGENTS.md`.
+- `GateRun.final_message` is the last assistant message from memory, not redacted; `output` may have
+  lost it and the archived recording is agent-writable (`REQ-SEC-eb84c20f`).
 - `one_shot.run_one_shot(...) -> OneShotResult(model, reason, session, released)` runs one
   prompt in a temporary container or native scope; `reason` is "" only for an answer.
 - `answer.final_json_object(output)` reads the final message of a finished session as one strict
-  JSON object or raises `AnswerError`; its caller checks the fields (`failure-diagnosis.md`).
+  JSON object or raises `AnswerError`; its caller checks the fields (`failure-diagnosis.md`,
+  `verification.md`).
 
 ## Invariants
 

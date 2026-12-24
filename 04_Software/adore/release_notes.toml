@@ -16,6 +16,11 @@ category = "new"
 topic = { en = "Failure diagnosis", fr = "Diagnostic des échecs", de = "Fehlerdiagnose", ro = "Diagnosticarea eșecurilor" }
 text = { en = "A model can explain on the job page why a job failed. Turn it on in the project’s settings.", fr = "Un modèle peut expliquer sur la page d’une tâche son échec. Activez-le dans les paramètres.", de = "Ein Modell kann auf der Auftragsseite Fehler erklären. In den Einstellungen einschalten.", ro = "Un model poate explica pe pagina lucrării de ce a eșuat. Se activează din setările proiectului." }
 
+[[release.entry]]
+category = "new"
+topic = { en = "Verification before PR", fr = "Vérification avant la PR", de = "Prüfung vor dem PR", ro = "Verificare înainte de PR" }
+text = { en = "A second model can check a Direct job’s change before the PR. ADORE runs no repository tests.", fr = "Un second modèle peut vérifier une tâche Direct avant la PR. ADORE n’exécute aucun test.", de = "Ein zweites Modell kann Direct-Aufträge vor dem PR prüfen. ADORE führt keine Tests aus.", ro = "Un al doilea model poate verifica o lucrare Direct înainte de PR. ADORE nu rulează teste." }
+
 [[release]]
 version = "0.23.0"
 date = "2026-12-21"

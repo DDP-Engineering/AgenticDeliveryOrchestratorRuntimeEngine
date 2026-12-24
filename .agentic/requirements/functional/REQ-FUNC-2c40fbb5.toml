@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-2c40fbb5"
+
+title = "Keep Direct delivery unchanged without verification"
+
+status = "active"
+
+requirement = """While `verifier.enabled` is false, the conductor shall deliver a Direct candidate with the launches, saved evidence, approval comment and MR/PR description that it has without this feature."""
+
+verification = "Offline in both approval modes: one launch, the three known evidence fields, and approval and MR/PR texts equal to the literal expected text."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_without_the_option_nothing_changes", "04_Software/tests/test_verification.py::test_a_job_that_already_waits_can_still_be_approved"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

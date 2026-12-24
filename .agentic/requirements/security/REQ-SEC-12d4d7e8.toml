@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-12d4d7e8"
+
+title = "Bind a verdict to its candidate and target"
+
+status = "active"
+
+requirement = """ADORE shall use a verdict only for the candidate fingerprint and target commit that were verified, checked before it is saved and before each use. If something other than the target changed the candidate during its verification, then ADORE shall treat the verification as not completed instead of starting another one."""
+
+verification = "Offline: a target that moves during the session makes the verdict void and starts a new verification; a commit, a file or a local reference that changes during it voids the verdict, also a rejection, and gives `not completed` without another session; a saved verdict for another fingerprint or target authorizes nothing."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_target_that_moved_meanwhile_gets_a_new_verification", "04_Software/tests/test_verification.py::test_a_candidate_that_changed_by_itself_gets_no_second_verdict", "04_Software/tests/test_verification.py::test_a_moved_target_drops_the_verdict", "04_Software/tests/test_verification.py::test_a_damaged_record_authorizes_nothing", "04_Software/tests/test_verification.py::test_an_unusable_worktree_after_the_session_stops_the_job"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

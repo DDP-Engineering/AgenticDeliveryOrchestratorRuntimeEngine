@@ -538,7 +538,8 @@ def test_native_command_line_is_fixed_and_own_tools_replace_the_windows_list(
             session=SessionOptions(tools=tools, model="other", thinking="high")).ok
         assert controller.streams[-1][0] == [
             *start, "--no-session", *isolation, *flags, *notice,
-            "--provider", "openai", "--model", "other", "--thinking", "high"]
+            "--provider", "openai", "--model", "other", "--thinking", "high",
+            "--no-context-files"]
     assert {path.name: path.read_bytes() for path in conversation.iterdir()} == before
 
 

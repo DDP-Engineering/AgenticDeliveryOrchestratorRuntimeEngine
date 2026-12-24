@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-80445dfa"
+
+title = "Show verdict texts as plain text"
+
+status = "active"
+
+requirement = """When ADORE writes a verifier's text to the ticket or the MR/PR, it shall write it as bounded literal text that can start no Markdown, forge command or ADORE marker, and shall place the verdict before the implementer's summary."""
+
+verification = "Offline: an open HTML comment and a made-up result in the summary stand below the real result; Markdown, a slash command, a code fence and an ADORE marker in a finding stay inside the indented block, and the comment's own marker is the one that ADORE reads."
+
+affected_paths = ["04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_verdict_texts_are_literal_on_the_forge", "04_Software/tests/test_verification.py::test_a_long_verdict_is_shortened_with_its_blocking_findings_first", "04_Software/tests/test_verification.py::test_credentials_are_masked_in_a_verdict", "04_Software/tests/test_verification.py::test_the_report_of_the_implementer_cannot_hide_the_result"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

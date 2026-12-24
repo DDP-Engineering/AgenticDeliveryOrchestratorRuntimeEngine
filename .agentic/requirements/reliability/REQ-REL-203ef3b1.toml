@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-203ef3b1"
+
+title = "Verify within the launch budget"
+
+status = "active"
+
+requirement = """The conductor shall count every verification session as one launch of the job, and shall treat the verification as not completed when no launch, active time or cost budget remains at its start."""
+
+verification = "Offline: with a budget of one launch the candidate is presented with `launch budget reached` and is not failed by the budget; used-up time or cost is named as such; with no launch left for a correction the rejection is final."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_no_launch_left_is_not_a_failure_of_the_candidate", "04_Software/tests/test_verification.py::test_each_verification_is_counted_once_under_its_own_model", "04_Software/tests/test_verification.py::test_another_used_up_budget_is_not_called_launch_budget"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

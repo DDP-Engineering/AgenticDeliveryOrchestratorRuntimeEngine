@@ -68,6 +68,18 @@
     "maximum": 1800,
     "unit": "seconds"
   },
+  "verifier.max_rounds": {
+    "default": 1,
+    "minimum": 0,
+    "maximum": 3,
+    "unit": "count"
+  },
+  "verifier.timeout_seconds": {
+    "default": 900,
+    "minimum": 60,
+    "maximum": 3000,
+    "unit": "seconds"
+  },
   "recovery.max_stage_failures": {
     "default": 3,
     "minimum": 1,

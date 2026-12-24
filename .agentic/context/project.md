@@ -33,6 +33,7 @@ operator cleanup; no automatic reset. Release version comes from `04_Software/py
 | Git checkpoints, fingerprints and isolated resources | `05_SoftwareDocu/Component_Isolation.md` |
 | Pi RPC, private conversation and session recording | `05_SoftwareDocu/Component_Executor_Launcher.md` |
 | Explanation of a failed job by a model | `05_SoftwareDocu/Component_Failure_Diagnosis.md` |
+| Check of a Direct candidate by a second model | `05_SoftwareDocu/Component_Verification.md` |
 | Queued/live instructions and acknowledgement | `05_SoftwareDocu/Component_Instructions.md` |
 | Native ownership, managed Node/Pi, Windows Jobs/Linux cgroups | `05_SoftwareDocu/Component_Local_Execution.md` |
 | Plans, recipes and explicit preparation | `05_SoftwareDocu/Component_Preparation.md` |

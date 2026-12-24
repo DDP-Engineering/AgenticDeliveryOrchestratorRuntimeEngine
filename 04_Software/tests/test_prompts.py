@@ -141,7 +141,7 @@ def test_all_shipped_fragments_match_original_bytes(prompts):
                  for p in prompts.PROMPT_ROOT.rglob("*.md")}
     assert inventory == set(BASELINE["fragments"]) | {
         "diagnosis/question.md", "direct/implementation.md", "live/instruction.md",
-        "stage/resume.md",
+        "stage/resume.md", "recovery/verification-findings.md", "verification/question.md",
     }
     assert inventory == set(prompts.FRAGMENTS)
     assert catalog.render("live/instruction.md", user="Author $user", text="  $text\n🙂") == (
@@ -285,8 +285,11 @@ def test_shipped_placeholder_sets_are_complete(prompts):
     """Every shipped placeholder has an exact captured caller value."""
     for fragment in prompts.FRAGMENTS:
         body = (prompts.PROMPT_ROOT / fragment).read_bytes().decode()[len(prompts.LEGAL_PREFIX):]
-        expected = ({"user", "text"} if fragment == "live/instruction.md"
-                    else BASELINE["values"].keys())
+        expected = {
+            "live/instruction.md": {"user", "text"},
+            "recovery/verification-findings.md": {"findings"},
+            "verification/question.md": {"input"},
+        }.get(fragment, BASELINE["values"].keys())
         assert set(Template(body).get_identifiers()) <= expected
 
 

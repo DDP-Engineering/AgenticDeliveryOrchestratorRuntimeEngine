@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-a4d7fecf"
+
+title = "Keep the job page readable with verification sessions"
+
+status = "active"
+
+requirement = """When a job has verification launches, the job page shall show its activity, stages and implementation sessions, and shall not count a verification as a stage attempt."""
+
+verification = "Offline: job detail, session list and operational output of a job with verify events and archives are returned without an error and with the build attempt."
+
+affected_paths = ["04_Software/adore/web/jobs.py", "04_Software/adore/web/executor_session.py", "04_Software/adore/web/executor_evidence.py"]
+
+linked_tests = ["04_Software/tests/test_web_jobs.py::test_a_verified_job_stays_readable"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

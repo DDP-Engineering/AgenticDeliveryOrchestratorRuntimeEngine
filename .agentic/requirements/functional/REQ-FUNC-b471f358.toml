@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-b471f358"
+
+title = "Present a rejected candidate to the approver"
+
+status = "active"
+
+requirement = """If the verifier requests changes, no correction remains and human approval is required, then the conductor shall request approval with the verdict and its findings before all other candidate information."""
+
+verification = "Offline: the approval comment starts with the verdict and the findings; an approval publishes the same candidate without another session."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_final_rejection_is_presented_with_its_findings_first", "04_Software/tests/test_verification.py::test_a_correction_without_a_launch_left_does_not_start"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

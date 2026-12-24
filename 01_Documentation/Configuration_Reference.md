@@ -270,7 +270,8 @@ stage_timeout_overrides = { build = 5400, validate = 3600 }
   `validate`; any other key, `deliver` included, fails validation as not an AEGIS stage. Each positive override bounds one executor attempt, replacing the general stage-attempt limit. In the GUI, all five stages offer General or Custom seconds; General removes that stage’s entry.
 
 ADORE does not execute a separately configured repository verification command.
-The agent selects and reports checks from the repository instructions. AEGIS
+The agent selects and reports checks from the repository instructions. A second model
+can [verify a Direct candidate](#verification-before-pr) by reading it. AEGIS
 completion comes from its task journal; Direct retains the implementation summary.
 Direct implementation uses the build timeout override or the general attempt limit.
 
@@ -333,6 +334,56 @@ offline model list has no levels for a model it does not name, so such a model w
 neither section sets a level; an OpenAI-compatible endpoint also accepts `off`. While `enabled` is
 `false`, configuration validation does not compare level and model; `adore diagnose` always does.
 
+## Verification before PR
+
+```toml
+[verifier]
+enabled = false
+model = ""
+thinking = ""
+max_rounds = 1
+timeout_seconds = 900
+```
+
+A second model session compares a finished change with its ticket before anybody is asked to
+approve it and before it is published. It applies to Direct jobs only for now; AEGIS jobs run as
+before. The session can read and search the job's files, but cannot change or run anything, and
+ADORE runs no repository tests. The change goes to the project's model provider, which may charge
+for the session.
+
+| Verdict | With human approval | Without human approval |
+| --- | --- | --- |
+| Passed | The candidate waits for approval with the verdict. | The candidate is published with the verdict in the PR/MR. |
+| Changes requested, a round is left | The job returns to build with the findings, and the new candidate is verified again. | The same. |
+| Changes requested, no round is left | The candidate waits for approval with the findings first. | The job stops with `VERIFICATION_REJECTED`. |
+| Not completed | The candidate waits for approval with the reason. | The job stops with `VERIFICATION_UNAVAILABLE`. |
+
+Not completed means a time limit, a provider error, a used-up budget, an answer that is not exactly
+the expected verdict, or a candidate that something in the job changed during the verification.
+ADORE never counts it as passed. A network or rate-limit error is tried once more, after the first
+delay of `retry_backoff_seconds`. When the target branch moved meanwhile, the candidate is verified
+again with the new target.
+
+| Key | Meaning | Default |
+| --- | --- | --- |
+| `enabled` | Verify each finished candidate of a Direct job. In Settings it also shows the other four fields. | `false` |
+| `model` | Model of the project's own provider that verifies. Empty means `[executor] model`. | `""` |
+| `thinking` | Thinking level of that model. Empty means `[executor] thinking`. | `""` |
+| `max_rounds` | How often a verdict may return the job to build, 0..3. With `0` the first verdict is final. A revision requested on the PR/MR or a pipeline repair starts the count again. | `1` |
+| `timeout_seconds` | Time for one session, 60..3000 seconds. | `900` |
+
+Each session counts as one launch and adds to the active time and cost of the job. When the budget
+allows no further launch, the finished candidate is not failed for that: the verification is not
+completed. The model and level rules are those of [Failure diagnosis](#failure-diagnosis).
+
+A verdict belongs to one candidate and one target commit. When either changes, it is dropped and
+the integrated candidate is verified again. A candidate that already waited for approval when the
+option was turned on can still be approved without a verification.
+
+A stopped job keeps its worktree. **Retry** after `VERIFICATION_UNAVAILABLE` repeats only the
+verification. After `VERIFICATION_REJECTED` it gives the findings to the implementer for one more
+correction, also when all rounds are used.
+
 ## Clarification
 
 | Key | Meaning | Default |
@@ -369,6 +420,8 @@ that same resource. Creation, edits, portable settings and CLI use these bounds:
 | Stage failures / transient attempts | 1..10 each; default 3 each |
 | Retry schedule | 1..10 whole-second delays, each 0..3600; default 5, 30, 120 |
 | Failure diagnosis | 30..1800 seconds; default 180 |
+| Verification before PR | 60..3000 seconds; default 900 |
+| Correction rounds after a verification | 0..3; default 1 |
 | Additional review rounds | 1..20; default 5 |
 | Preparation step / total | 1..3600 / 1..14400 seconds; defaults 900 / 3600 |
 | Preparation attempts | 1..3; default 2 |
@@ -463,7 +516,9 @@ reserved; the hard round limit is enforced.
 administrator may change it in **PR/MR and review** through the reviewed settings
 flow when the project has no unfinished jobs. When disabled, ADORE publishes a
 validated candidate automatically after checking its fingerprint and target;
-validation, guarded pushes and the human merge decision remain required. The
+validation, guarded pushes and the human merge decision remain required. With
+[Verification before PR](#verification-before-pr) on, a Direct candidate is published
+only after its own passing verdict. The
 policy also applies to revisions and explicit publication retries. A project
 already in review stays there. Changing TOML outside the UI takes effect at the
 next safe reconciliation, and drift still forces revalidation.

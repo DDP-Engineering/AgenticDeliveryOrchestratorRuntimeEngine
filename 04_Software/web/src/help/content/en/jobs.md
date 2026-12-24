@@ -41,6 +41,22 @@ The list and job page show **Workflow**: **AEGIS** or **Direct**, as recorded fo
 
 Direct **Implementation** uses the `build` override in `workflow.stage_timeout_overrides`, falling back to `budgets.per_gate_timeout_seconds`. **Validation** (`validate`) records the candidate for approval without running a separate test command.
 
+### Verification before PR {#verification}
+
+With **Verification before PR** on in [Settings](/help/settings#groups), a second model session compares the finished change of a Direct job with its ticket before anybody is asked to approve it and before it is published. The session can read and search the files, but not change or run anything. ADORE runs no repository tests.
+
+| Verdict | What happens |
+|---|---|
+| Passed | The job goes on: it waits for approval or is published. |
+| Changes requested | The job returns to **Implementation** with the findings, and the new change is verified again. When no correction round is left, the change waits for approval with the findings first. Without human approval the job stops. |
+| Not completed | There is no valid verdict, for example because of a time limit, a provider error or a change that was made during the verification. The change waits for approval with the reason. Without human approval the job stops. |
+
+The verdict stands in the approval comment on the ticket and in the description of the PR/MR. Each verification counts toward the launches, active time and cost of the job, and the model provider may charge for it.
+
+**Retry** after `VERIFICATION_UNAVAILABLE` repeats only the verification. After `VERIFICATION_REJECTED` the agent gets the findings for one more correction.
+
+> A passing verdict is the opinion of a model and can be wrong. A person still decides whether to merge.
+
 ## Clarification {#clarification}
 
 When the executor needs information, ADORE posts a ticket comment, Clarification required for the stage, listing the questions, and sets `agent-clarify`. The job shows **Waiting for clarification**. **Read the question** opens the question in **Job details**; **Answer on the ticket** uses its saved location.

@@ -158,6 +158,17 @@ model = ""
 thinking = ""
 timeout_seconds = 180                # 30 to 1800; outside the job's budgets
 
+# A second model compares a finished Direct candidate with its ticket before approval or
+# publication. Without human approval, only a passing verdict publishes. The change goes to
+# the model provider. ADORE runs no repository tests. AEGIS jobs are not verified yet.
+# An empty model or thinking level means the project's own value from [executor].
+[verifier]
+enabled = false
+model = ""
+thinking = ""
+max_rounds = 1                       # 0 to 3 corrections; 0 makes the first verdict final
+timeout_seconds = 900                # 60 to 3000; counts toward the job's budgets
+
 # Cumulative consumed work is retained across Retry and resume. Waiting uses no
 # active-work time. Each executor attempt has its own timeout within the job limit.
 [budgets]

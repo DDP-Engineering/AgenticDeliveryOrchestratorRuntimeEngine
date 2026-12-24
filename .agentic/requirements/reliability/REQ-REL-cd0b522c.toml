@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-cd0b522c"
+
+title = "Stop an unverified candidate without human approval"
+
+status = "active"
+
+requirement = """If a verification does not complete and human approval is off, then the conductor shall stop the job with `VERIFICATION_UNAVAILABLE`, keep its worktree and push nothing for review."""
+
+verification = "Offline for each reason: lifecycle failed with the code and the reason; a refused sign-in, key or usage limit starts no automatic diagnosis."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_an_incomplete_verification_stops_the_job_without_human_approval", "04_Software/tests/test_verification.py::test_no_launch_left_stops_automatic_publication"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-DATA-bb52f67f"
+
+title = "Record each verification launch once"
+
+status = "active"
+
+requirement = """The conductor shall record the usage of each verification session once, under the model that ran it, and its result with the candidate fingerprint, target commit, model, round and time."""
+
+verification = "Offline: one usage observation per launch with the verifier's model and context `verify`; the journal and the validation evidence hold the closed record."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_each_verification_is_counted_once_under_its_own_model", "04_Software/tests/test_verification.py::test_a_candidate_is_verified_by_one_separate_read_only_session"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

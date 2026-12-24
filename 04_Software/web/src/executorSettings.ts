@@ -21,21 +21,21 @@ export const internetCopy = {
 /** Web search choices of `[executor.web] search`. */
 export const WEB_SEARCH_CHOICES = ["exa", "brave", "tavily", "none"] as const;
 
-/** An empty diagnosis model or reasoning effort: the project's own is used. */
-export const diagnosisCopy = {
+/** An empty model or reasoning effort of a diagnosis or verification: the project's own is used. */
+export const projectModelCopy = {
  en:{model:"The project's model",thinking:"The project's reasoning effort"},
  ro:{model:"Modelul proiectului",thinking:"Efortul de raționament al proiectului"},
  fr:{model:"Le modèle du projet",thinking:"L’effort de raisonnement du projet"},
  de:{model:"Das Modell des Projekts",thinking:"Der Denkaufwand des Projekts"},
 };
 
-/** The displayed value of a switch, the web search or an empty diagnosis choice, else null. */
+/** The displayed value of a switch, the web search or an empty model choice, else null. */
 export function agentValue(key:string,value:unknown,locale:Locale):string|null {
  if (key === "workflow.mode") return value === "auto" ? workflowCopy[locale].auto : value === "direct" ? workflowCopy[locale].direct : null;
  const c=internetCopy[locale];
- if (value==="" && key==="diagnosis.model") return diagnosisCopy[locale].model;
- if (value==="" && key==="diagnosis.thinking") return diagnosisCopy[locale].thinking;
- if (key==="executor.internet" || key==="diagnosis.enabled") return value===true || value==="true" ? c.on : value===false || value==="false" ? c.off : null;
+ if (value==="" && (key==="diagnosis.model" || key==="verifier.model")) return projectModelCopy[locale].model;
+ if (value==="" && (key==="diagnosis.thinking" || key==="verifier.thinking")) return projectModelCopy[locale].thinking;
+ if (["executor.internet","diagnosis.enabled","verifier.enabled"].includes(key)) return value===true || value==="true" ? c.on : value===false || value==="false" ? c.off : null;
  if (key==="executor.web.search" && (WEB_SEARCH_CHOICES as readonly unknown[]).includes(value)) return c[value as typeof WEB_SEARCH_CHOICES[number]];
  return null;
 }

@@ -270,6 +270,10 @@ class PiExecutor(Executor):
             argv.remove("--no-session")
             argv.extend(["--session", conversation.backend_file,
                          "--session-dir", conversation.backend_file.rsplit("/", 1)[0]])
+        if session is not None:
+            # Pi loads AGENTS.md and CLAUDE.md of the worktree and its parents by itself.
+            # They tell an implementer what to do and are written by it.
+            argv.append("--no-context-files")
         placements = []
         if self.models is not None:
             placements.append((MODELS_FILE, "models.json", models_for(self.models, model),
@@ -386,6 +390,7 @@ class PiExecutor(Executor):
                 has_questions=questions_path.is_file(),
                 questions=questions,
                 output=output,
+                final_message=result.final_message,
                 stderr=evidence,
                 timed_out=result.timed_out,
                 tokens_in=usage.tokens_in if reported else 0,

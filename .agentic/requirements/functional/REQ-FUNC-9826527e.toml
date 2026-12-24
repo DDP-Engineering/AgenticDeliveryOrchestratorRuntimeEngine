@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-9826527e"
+
+title = "Verify a Direct candidate in a separate session"
+
+status = "active"
+
+requirement = """While `verifier.enabled` is true, when a Direct candidate's target is integrated and its fingerprint is stored, the conductor shall verify that candidate once in a Pi session outside the implementation conversation, with the tools read, grep, find and ls only, before it requests approval or publishes."""
+
+verification = "Offline with a fake executor: a Direct job with the switch on runs one build launch and one session with exactly these tools, the verifier's model, level and time limit, after the integration and before the approval comment. An AEGIS job with the switch on starts none."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_candidate_is_verified_by_one_separate_read_only_session", "04_Software/tests/test_verification.py::test_an_aegis_job_is_not_verified", "04_Software/tests/test_verification.py::test_a_chatgpt_session_gets_its_own_short_token"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

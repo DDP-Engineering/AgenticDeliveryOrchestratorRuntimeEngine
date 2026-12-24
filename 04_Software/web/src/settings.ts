@@ -133,7 +133,7 @@ export function settingPurpose(key: string): string {
   if (["agent.name", "agent.email", "delivery.target_branch", "worktree.branch_template", "worktree.branch_rule"].includes(key) || key.startsWith("platform.")) return "repository";
   if (["polling.max_concurrent_runs", "delivery.publish_checkpoints", "workflow.mode"].includes(key) || key.startsWith("workflow.stage_timeout_overrides") || ["budgets", "recovery", "diagnosis", "clarification"].includes(key.split(".")[0])) return "implementation";
   if (["labels", "polling", "readiness"].includes(key.split(".")[0]) || key === "workflow.default_kind" || key.startsWith("workflow.kind_labels")) return "tickets";
-  if (key.startsWith("delivery.") || key.startsWith("review.")) return "reviews";
+  if (["delivery", "review", "verifier"].includes(key.split(".")[0])) return "reviews";
   if (key.startsWith("metrics.")) return "statistics";
   if (key.startsWith("executor.") || CHOSEN_ENVIRONMENT_KEYS.has(key)) return "executor";
   if (key.startsWith("container.") || key.startsWith("execution.") || key.startsWith("local.")) return "environment";
@@ -145,8 +145,10 @@ export const CHOSEN_ENVIRONMENT_KEYS = new Set(["execution.backend", "container.
   "container.system_packages", "container.build_definition",
   "local.path"]);
 
-/** The switch that shows the other diagnosis settings. */
-export const DIAGNOSIS_SWITCH = "diagnosis.enabled";
+/** Configuration sections of an optional model session: `enabled` shows their other settings. */
+const SWITCHED_SECTIONS = ["diagnosis", "verifier"];
+/** The model of such a section; its reasoning effort depends on it. */
+export const SESSION_MODEL = /^(diagnosis|verifier)\.model$/;
 
 /** Only known informational worktree fields accompany the external environment. */
 export function settingVisible(key: string, executorOnly = false, backend = "container"): boolean {
@@ -164,9 +166,10 @@ export function connectionRowVisible(key: string, provider: unknown): boolean {
   return !key.startsWith("executor.endpoint.") || provider === CUSTOM;
 }
 
-/** The model, reasoning effort and time limit of a diagnosis are shown only while its switch is on. */
-export function diagnosisRowVisible(key: string, enabled: unknown): boolean {
-  return !key.startsWith("diagnosis.") || key === DIAGNOSIS_SWITCH || String(enabled) === "true";
+/** Settings behind a switch are shown only while it is on; `valueOf` reads the switch. */
+export function switchedRowVisible(key: string, valueOf: (key: string) => unknown): boolean {
+  const section = key.split(".")[0], control = `${section}.enabled`;
+  return !SWITCHED_SECTIONS.includes(section) || key === control || String(valueOf(control)) === "true";
 }
 
 /** Optional topic disclosures inside a workflow category; ordinary rows stay direct. */

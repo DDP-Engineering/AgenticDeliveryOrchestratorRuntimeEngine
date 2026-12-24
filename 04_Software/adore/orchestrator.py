@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
 from uuid import uuid4
 
-from adore import chatgpt, metrics
+from adore import chatgpt, metrics, verification
 from adore.aegis import (
     ALL_STAGES,
     AegisClient,
@@ -46,6 +46,7 @@ from adore.config import (
     load_config,
     requested_workflow,
     validate_budgets,
+    verifier_model,
 )
 from adore.diagnosis import automatic_diagnosis
 from adore.execution import (
@@ -54,9 +55,10 @@ from adore.execution import (
     ExecutionPaths,
     ExecutionRecoveryError,
     PreparationResultError,
+    redact_output,
     run_preparation_step,
 )
-from adore.executor.base import Executor, GateRun
+from adore.executor.base import READ_ONLY_TOOLS, Executor, GateRun, SessionOptions
 from adore.executor.conversation import PiConversation
 from adore.executor.diagnostics import record_diagnostics
 from adore.executor.launcher import build_executor
@@ -99,6 +101,7 @@ from adore.util import (
     run_command,
     strict_json_loads,
     utc_now_iso,
+    write_agent_file,
 )
 
 WORKING_STAGES = tuple(stage for stage in ALL_STAGES if stage != "done")
@@ -120,6 +123,9 @@ _MAX_QUESTIONS_BYTES = 1024 * 1024
 # Executor stderr shown with NO_STAGE_PROGRESS: the decisive line is usually the last.
 _STDERR_TAIL_LINES = 20
 _STDERR_TAIL_CHARS = 2000
+# Space for a verdict in the approval comment, in the MR/PR description, which some
+# forges limit to a few thousand characters, and in the evidence of a failure.
+_VERDICT_COMMENT, _VERDICT_REVIEW, _VERDICT_FAILURE = 8000, 1000, 4000
 # Valid only while the single-conductor lock prevents another process from
 # reconciling a legitimately long-running stage as abandoned.
 _STALE_WORKING_GRACE_SECONDS = 60
@@ -1621,7 +1627,8 @@ class Orchestrator:
                     return
                 if not completed:
                     run.stage = "build"
-                    run.validation_evidence = {"summary": ""}
+                    run.validation_evidence = {
+                        "summary": "", **verification.lasting_evidence(run.validation_evidence)}
                     run.candidate_fingerprint = ""
                     run.candidate_base_ref = ""
                     self.store.save(run)
@@ -1681,6 +1688,8 @@ class Orchestrator:
                         )
                         return
                     run.validation_evidence["implementation"] = "completed"
+                    verification.close_findings(run.validation_evidence)
+                    failure_context = ""  # Dealt with; a later correction has its own reason.
                     # Persist completion and its recovery stage in one state write:
                     # Retry must not spend another launch after durable success.
                     self._successful_transition(run, "build", "validate")
@@ -1689,6 +1698,8 @@ class Orchestrator:
                         self._fail_immediately(run, "BUDGET_EXHAUSTED", budget)
                         return
                 self._checkpoint(run, "ADORE direct implementation")
+                if self._correct_stopped_candidate(run):
+                    continue
                 if not self._integrate_target(run):
                     if run.lifecycle != "working":
                         return
@@ -1711,6 +1722,8 @@ class Orchestrator:
                     self._fail_immediately(run, "CANDIDATE_FINGERPRINT", exc)
                     return
                 run.validation_evidence["changed_files"] = changed
+                if self._verifies(run) and not self._verify_candidate(run, ticket):
+                    continue
                 self._successful_transition(run, run.stage, "done")
                 if self.config.delivery.require_human_approval:
                     self._present_for_approval(run, ticket)
@@ -1725,6 +1738,213 @@ class Orchestrator:
         except IsolationError as exc:
             self._fail_immediately(run, "CHECKPOINT_FAILED", exc)
 
+    # Verification of a Direct candidate by a second model
+
+    def _verifies(self, run: RunState) -> bool:
+        """Whether a second model checks this job's candidates."""
+        return run.workflow == "direct" and self.config.verifier.enabled
+
+    def _verify_candidate(self, run: RunState, ticket: Ticket) -> bool:
+        """
+        Have the stored candidate verified and act on the verdict.
+        run: Direct run at validate with its candidate fingerprint and target commit.
+        Returns: True when the candidate goes on to approval or publication. False when the
+                    job returned to build, needs another verification or has ended; the
+                    caller's loop then decides by the run's state.
+        """
+        evidence = run.validation_evidence
+        record = verification.current_record(
+            evidence, run.candidate_fingerprint, run.candidate_base_ref)
+        detail = ""
+        if record is None or record["result"] == verification.NOT_COMPLETED:
+            evidence.pop("verification", None)
+            self.store.save(run)  # The candidate outlives a conductor that stops now.
+            if self._changed_by_itself(run):
+                record = self._verification_record(run, "changed")
+            else:
+                record, detail = self._run_verification(run, ticket)
+                if not self._candidate_unchanged(run, record):
+                    return False
+            evidence["verification"] = record
+            self.store.save(run)
+            self.store.journal(run.run_id, "verification-result", **record)
+        if record["result"] == verification.PASS:
+            return True
+        rejected = record["result"] == verification.CHANGES
+        if (rejected and record["round"] < self.config.verifier.max_rounds
+                and not self._budget_exceeded(run, measured=0)):
+            self._begin_correction(run, record)
+            return False
+        if self.config.delivery.require_human_approval:
+            return True
+        self._fail_immediately(
+            run, "VERIFICATION_REJECTED" if rejected else "VERIFICATION_UNAVAILABLE",
+            verification.verdict_text(record, _VERDICT_FAILURE) + detail,
+            failure=record["reason"])
+        return False
+
+    def _run_verification(self, run: RunState, ticket: Ticket) -> tuple[dict[str, Any], str]:
+        """
+        Start the verifier, once more after an error that can be over a moment later.
+        Returns: The record and what the operator can read about a failed session.
+        Raises _CheckpointHalted: The job was cancelled or handed over meanwhile.
+        """
+        reason, verdict, model, detail = "", None, "", ""
+        for delay in (None, self.config.recovery.retry_backoff_seconds[0]):
+            if self._budget_exceeded(run, measured=0):
+                launches = run.iterations >= self.config.budgets.max_iterations
+                reason = reason or ("launch-budget" if launches else "budget")
+                break
+            if delay is not None:
+                self.sleep(delay)
+            self._halt_on_request(run)
+            result, redact = self._launch_verifier(run, ticket)
+            self._halt_on_request(run)  # It wins over an answer that arrived with it.
+            reason, verdict = verification.read_result(result, redact)
+            model = result.model or verifier_model(self.config)[0]
+            shown = _stderr_tail(result.stderr) if reason else ""
+            detail = "\n\n" + verification.literal_block(shown, 1000) if shown else ""
+            if reason not in verification.TRANSIENT:
+                break
+        return self._verification_record(run, reason, verdict, model), detail
+
+    @staticmethod
+    def _verification_record(run: RunState, reason: str, verdict: dict[str, Any] | None = None,
+                             model: str = "") -> dict[str, Any]:
+        """The record of `verification.new_record` for the stored candidate."""
+        return verification.new_record(
+            reason, verdict, model=model,
+            corrections=verification.corrections_made(run.validation_evidence),
+            fingerprint=run.candidate_fingerprint, target=run.candidate_base_ref)
+
+    def _halt_on_request(self, run: RunState) -> None:
+        """Settle a waiting handoff or cancel request; `run` is outdated after that."""
+        if self._handoff_at_boundary(run) or self._cancel_if_requested(run):
+            raise _CheckpointHalted("the job was handed over or cancelled")
+
+    def _launch_verifier(self, run: RunState,
+                         ticket: Ticket) -> tuple[GateRun, Callable[[str], str]]:
+        """
+        Run one verifier session outside the job's conversation.
+        Returns: Its result, and what masks the credentials of this session in a text. A
+                    session that could not get its input or credentials failed.
+        Raises ExecutionRecoveryError: The job's environment is not usable.
+        """
+        execute = self._execute(run)
+        io_dir = self._io_dir(run.run_id)
+        settings = self.config.verifier
+        number = 1 + sum(
+            event.get("event") == "stage-launch" and event.get("stage") == verification.CONTEXT
+            for event in self.store.read_journal(run.run_id))
+        run.iterations += 1
+        self.store.save(run)
+        self.store.journal(run.run_id, "stage-launch", stage=verification.CONTEXT,
+                           attempt=number, task=None)
+        execute, secrets, refused = self._session_credentials(
+            run, execute, settings.timeout_seconds)
+        target_redact = getattr(execute, "redact", str)
+
+        def redact(text: str) -> str:
+            """Mask the values that the job's environment and this session hold."""
+            return redact_output(target_redact(text), secrets)
+        if refused is not None:
+            return refused, redact
+        diff = io_dir / verification.DIFF_FILE
+        options, grace = self._cancel_options(run, execute)
+        if self.config.container.system_packages:
+            options["package_secrets"] = secrets
+        try:
+            files, patch = self.worktrees.candidate_changes(run.run_id, run.candidate_base_ref)
+            patch, cut = verification.bounded_patch(patch)
+            write_agent_file(diff, patch)
+            prompt = verification.question(
+                self.prompts, iid=ticket.iid, title=ticket.title,
+                description=ticket.description, files=files,
+                report=run.validation_evidence.get("summary", ""), cut=cut,
+                diff=f"{getattr(execute, 'paths', ExecutionPaths()).io}/{diff.name}")
+            with self._watch_cancellation(run, grace=grace):
+                result = self.executor.run_gate(
+                    execute, run.worktree, io_dir, prompt, timeout=settings.timeout_seconds,
+                    archive_stem=f"{verification.CONTEXT}-attempt-{number}",
+                    session=SessionOptions(READ_ONLY_TOOLS, settings.model, settings.thinking),
+                    **options)
+        except ExecutionRecoveryError:
+            raise
+        except (IsolationError, OSError) as exc:
+            result = GateRun(exit_code=1, stderr=f"Verification session: {exc}",
+                             model=verifier_model(self.config)[0])
+        finally:
+            with contextlib.suppress(OSError):
+                diff.unlink(missing_ok=True)
+        self._journal_usage(run, verification.CONTEXT, result)
+        self._journal_artifacts(run, verification.CONTEXT, result)
+        return result, redact
+
+    def _changed_by_itself(self, run: RunState) -> bool:
+        """
+        Whether the last verdict became void although the target did not move.
+        Then something in the job's own environment changed the candidate during the session.
+                    Another session could go on until one passes, so only a person can ask
+                    for it. The target was fetched again since, so a reference that was
+                    changed only in the shared clone does not count as moved.
+        """
+        last = next((event for event in reversed(list(self.store.read_journal(run.run_id)))
+                     if event.get("event") in {
+                         "stage-launch", "verification-discarded", "verification-result"}), {})
+        return (last.get("event") == "verification-discarded"
+                and last.get("target") == run.candidate_base_ref)
+
+    def _candidate_unchanged(self, run: RunState, record: dict[str, Any]) -> bool:
+        """
+        Check that a result still belongs to the stored candidate and target.
+        Returns: False when either changed during the session: the result is void and the
+                    new state must be integrated first. Also when Git failed, which fails
+                    the job.
+        """
+        try:
+            # A file that a left-over process wrote joins the candidate at the next checkpoint.
+            current = None if self.worktrees.is_dirty(run.run_id) else (
+                self.worktrees.candidate_fingerprint(run.run_id, run.base_ref),
+                self.worktrees.ref_head(run.base_ref))
+        except IsolationError as exc:
+            self._fail_immediately(run, "CANDIDATE_FINGERPRINT", exc)
+            return False
+        if current == (run.candidate_fingerprint, run.candidate_base_ref):
+            return True
+        self.store.journal(run.run_id, "verification-discarded", **record)
+        return False
+
+    def _begin_correction(self, run: RunState, record: dict[str, Any]) -> None:
+        """Return a rejected candidate to build with the findings of its verdict."""
+        verification.begin_correction(run.validation_evidence, record)
+        run.stage = "build"
+        self.store.save(run)
+        self.store.journal(run.run_id, "verification-correction", fingerprint=record["fingerprint"],
+                           round=verification.corrections_made(run.validation_evidence))
+
+    def _correct_stopped_candidate(self, run: RunState) -> bool:
+        """
+        Continue a job that its verdict stopped with one more correction.
+        Only Retry brings a rejected candidate here without human approval. The check uses
+                    the target of the verdict, so a target that moved since then costs no
+                    second verification of a candidate that is known to be wrong.
+        Returns: False when there is no rejection, or a person changed the candidate since.
+                    True when the correction starts, or when the budget allows none: the job
+                    then fails and keeps its candidate and verdict.
+        Raises IsolationError: The candidate cannot be read.
+        """
+        record = verification.saved_record(run.validation_evidence)
+        if (record is None or record["result"] != verification.CHANGES
+                or not self._verifies(run) or self.config.delivery.require_human_approval
+                or self.worktrees.candidate_fingerprint(run.run_id, record["target"])
+                != record["fingerprint"]):
+            return False
+        budget = self._budget_exceeded(run, measured=0)
+        if budget:
+            self._fail_immediately(run, "BUDGET_EXHAUSTED", budget)
+        else:
+            self._begin_correction(run, record)
+        return True
 
     def _conduct_task(
         self, run: RunState, ticket: Ticket, client: AegisClient, thread: str,
@@ -2044,23 +2264,10 @@ class Orchestrator:
         timeout = self.config.workflow.stage_timeout_overrides.get(
             run.stage, self.config.budgets.per_gate_timeout_seconds
         )
-        if self.config.executor.provider == CHATGPT:
-            # The server's ChatGPT sign-in never enters the container: this gate
-            # alone receives an access token that outlives the stage limit.
-            try:
-                token = self.chatgpt_token(timeout + chatgpt.TOKEN_MARGIN_SECONDS)
-            except chatgpt.ChatGptError as exc:
-                self.log(f"{run.run_id}: ChatGPT token unavailable ({exc.code})")
-                return GateRun(exit_code=1, stderr=f"ChatGPT sign-in: {exc.sentence()}",
-                               failure="sign-in")
-            execute = self.backend.bind(
-                run.container, {**self._container_env(run), chatgpt.TOKEN_VARIABLE: token},
-                run.execution.get("resource") or None, secrets=(token,))
-        # An executor that watches the cancel marker itself (Pi over RPC sends
-        # `abort`) gets that grace before the container is stopped underneath it.
-        grace_of = getattr(self.executor, "cancel_grace_seconds", None)
-        cancel_grace = grace_of(execute) if grace_of is not None else None
-        options = {} if cancel_grace is None else {"cancel": self._cancel_check(run)}
+        execute, secrets, refused = self._session_credentials(run, execute, timeout)
+        if refused is not None:
+            return refused
+        options, cancel_grace = self._cancel_options(run, execute)
         instructions = InstructionDelivery(
             InstructionInbox(self.store.run_dir(run.run_id)), self.prompts,
             on_delivery=lambda: self._record_instruction_deliveries(run),
@@ -2082,9 +2289,7 @@ class Orchestrator:
                 archive_stem=f"{run.stage}-attempt-{run.stage_failures + 1}",
                 instructions=instructions,
                 context_key=current_context,
-                **({"package_secrets": {**self.secrets,
-                                        **({chatgpt.TOKEN_VARIABLE: token}
-                                           if self.config.executor.provider == CHATGPT else {})}}
+                **({"package_secrets": secrets}
                    if self.config.container.system_packages else {}),
                 **options,
             )
@@ -2100,6 +2305,42 @@ class Orchestrator:
             # The executor has exited, so no container writer can race human ownership.
             raise _CheckpointHalted("human handoff requested")
         return result
+
+    def _session_credentials(
+        self, run: RunState, execute: Any, timeout: float,
+    ) -> tuple[Any, dict[str, str], GateRun | None]:
+        """
+        Give one session the credentials that its target does not hold.
+        execute: Target bound to the job's environment.
+        timeout: Time limit of the session in seconds.
+        Returns: The target to use, every known model credential for redaction, and the
+                    failed result when the provider's sign-in is not usable.
+        """
+        if self.config.executor.provider != CHATGPT:
+            return execute, dict(self.secrets), None
+        # The server's ChatGPT sign-in never enters the container: this session
+        # alone receives an access token that outlives its time limit.
+        try:
+            token = self.chatgpt_token(timeout + chatgpt.TOKEN_MARGIN_SECONDS)
+        except chatgpt.ChatGptError as exc:
+            self.log(f"{run.run_id}: ChatGPT token unavailable ({exc.code})")
+            return execute, {}, GateRun(
+                exit_code=1, stderr=f"ChatGPT sign-in: {exc.sentence()}", failure="sign-in")
+        credential = {chatgpt.TOKEN_VARIABLE: token}
+        execute = self.backend.bind(
+            run.container, {**self._container_env(run), **credential},
+            run.execution.get("resource") or None, secrets=(token,))
+        return execute, {**self.secrets, **credential}, None
+
+    def _cancel_options(self, run: RunState, execute: Any) -> tuple[dict[str, Any], float | None]:
+        """
+        Let an executor that watches the cancel marker itself end its session.
+        Returns: The option for `run_gate`, and the grace that it gets (Pi over RPC sends
+                    `abort`) before the container is stopped underneath it.
+        """
+        grace_of = getattr(self.executor, "cancel_grace_seconds", None)
+        grace = grace_of(execute) if grace_of is not None else None
+        return {} if grace is None else {"cancel": self._cancel_check(run)}, grace
 
     @contextlib.contextmanager
     def _watch_cancellation(self, run: RunState, *, grace: float | None = None) -> Iterator[None]:
@@ -2239,6 +2480,9 @@ class Orchestrator:
         if failure_context:
             parts.append(self.prompts.render("stage/recovery-context.md",
                                              context=_sanitize(failure_context)))
+        findings = verification.correction_prompt(self.prompts, run.validation_evidence)
+        if findings:
+            parts.append(findings)
         if thread:
             parts.append(self.prompts.render("stage/human-thread.md", thread=thread))
         if instructions:
@@ -2433,7 +2677,7 @@ class Orchestrator:
         if run.workflow == "direct":
             return (
                 f"{self.identity.tag} Candidate ready for ticket #{ticket.iid}.\n\n"
-                + self._direct_candidate_body(run)
+                + self._direct_candidate_body(run, _VERDICT_COMMENT)
                 + "\n\nADORE will never merge it. To approve this exact candidate, freshly add "
                 f"`{self.config.delivery.approval_label}` after this presentation. New reviews "
                 f"open as {'draft' if self.config.delivery.draft else 'ready for review'}.\n"
@@ -2504,7 +2748,9 @@ class Orchestrator:
         """
         evidence = run.validation_evidence
         if run.workflow == "direct":
-            return (set(evidence) == {"summary", "implementation", "changed_files"}
+            return (set(evidence) - {"verification", "verification_round"}
+                    == {"summary", "implementation", "changed_files"}
+                    and verification.valid_evidence(evidence)
                     and evidence.get("implementation") == "completed"
                     and isinstance(evidence.get("summary"), str)
                     and type(evidence.get("changed_files")) is int
@@ -2556,6 +2802,12 @@ class Orchestrator:
         if target != run.candidate_base_ref or fingerprint != run.candidate_fingerprint:
             self._invalidate_approval(run, ticket, "candidate or target changed after validation")
             return False
+        if self._verifies(run):
+            record = verification.current_record(evidence, fingerprint, target)
+            if record is None or record["result"] != verification.PASS:
+                self._invalidate_approval(
+                    run, ticket, "this candidate has not passed the model verification")
+                return False
         self.store.journal(run.run_id, "automatic-publication-authorized",
                            fingerprint=run.candidate_fingerprint, target=target)
         return True
@@ -2572,8 +2824,9 @@ class Orchestrator:
         run.lifecycle = "working"
         run.stage = "validate"
         run.validation_evidence = (
-            {key: value for key, value in run.validation_evidence.items()
-             if key in {"summary", "implementation"}}
+            {**{key: value for key, value in run.validation_evidence.items()
+                if key in {"summary", "implementation"}},
+             **verification.lasting_evidence(run.validation_evidence, findings=False)}
             if run.workflow == "direct" else {"agent_review_required": True}
         )
         run.candidate_fingerprint = ""
@@ -2744,7 +2997,8 @@ class Orchestrator:
         """Render a traceable human-review MR/PR description."""
         if run.workflow == "direct":
             return (
-                f"Delivery for ticket #{ticket.iid}.\n\n" + self._direct_candidate_body(run)
+                f"Delivery for ticket #{ticket.iid}.\n\n"
+                + self._direct_candidate_body(run, _VERDICT_REVIEW)
                 + "\n\nThis MR/PR was opened by ADORE "
                 "and must be reviewed and merged by a human.\n\n"
                 + self.identity.make_marker(run.run_id, "delivery")
@@ -2769,10 +3023,18 @@ class Orchestrator:
         )
 
     @staticmethod
-    def _direct_candidate_body(run: RunState) -> str:
-        """Render durable agent-reported checks without claiming verification."""
+    def _direct_candidate_body(run: RunState, limit: int) -> str:
+        """
+        Render what the verifier said about this candidate, if anything, and the agent's report.
+        The report is Markdown of the agent and could hide or imitate a verdict below it.
+        limit: Largest length of the verifier's part.
+        """
         evidence = run.validation_evidence
+        record = verification.current_record(
+            evidence, run.candidate_fingerprint, run.candidate_base_ref)
+        verdict = f"{verification.verdict_text(record, limit)}\n\n" if record else ""
         return (
+            f"{verdict}"
             f"Agent summary (including its own checks):\n{evidence.get('summary', '')}\n\n"
             f"Changed files: {evidence.get('changed_files', '?')}\n\n"
             f"Candidate fingerprint: `{run.candidate_fingerprint}`\n\n"
@@ -2840,14 +3102,18 @@ class Orchestrator:
         )
         return False
 
-    def _fail_immediately(self, run: RunState, code: str, evidence: Any) -> None:
-        """Fail without stage retries for integrity, policy or budget breaches."""
+    def _fail_immediately(self, run: RunState, code: str, evidence: Any, *,
+                          failure: str = "") -> None:
+        """
+        Fail without stage retries for integrity, policy or budget breaches.
+        failure: Provider failure class behind it (`GateRun.failure`), if any.
+        """
         self.store.journal(
             run.run_id,
             "immediate-failure",
             code=code,
             evidence=_sanitize(evidence),
-            **self._diagnosis_mark(code),
+            **self._diagnosis_mark(code, failure),
         )
         self._terminal_failure(run, code, _sanitize(evidence))
 

@@ -45,6 +45,13 @@ saved checkpoint lease and verified absence afterwards. An absent remote can
 succeed with allow_absent; an unproven present branch remains untouched.
 See [Orchestrator](Component_Orchestrator.md) for publication/merge policy.
 
+`candidate_changes(run_id, target)` reads what the committed candidate changes against its
+target commit: every changed file with Git's status letter, a rename as a deletion and an
+addition, and the complete patch as bytes. It uses `git diff-tree` without replacement objects,
+external diff or text conversion drivers and with every submodule. So nothing that the agent can
+write in the clone's `.git`, `.gitattributes` or `.gitmodules` runs a program or shortens the
+list; a file marked as binary is listed without its diff. The [verification](Component_Verification.md) uses it.
+
 ## Byte-exact progress evidence
 
 `worktree_progress_fingerprint` hashes the original bytes of `git diff --binary

@@ -123,6 +123,11 @@ saved. Turning it off drops their unsaved drafts, so a hidden value can neither 
 saved nor block Save. The offered levels follow the model being edited; the server
 validates the saved pair.
 
+The **Verification before PR** switch works the same way and stands with the publication settings.
+It shows model, reasoning effort, correction rounds and time limit of the
+[verification](Component_Verification.md). Changing the switch asks for confirmation as a change of
+the publication policy.
+
 Agent and model configures Pi, provider/model, an optional OpenAI-compatible
 endpoint, thinking level, internet access, web search, credential names and
 execution environment. Provider credentials are private Save/Disconnect inputs;

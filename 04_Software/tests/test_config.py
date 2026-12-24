@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from adore.config import Config, egress_policy, load_config, validate_config
+from adore.config import Config, egress_policy, load_config, validate_config, verifier_model
 from adore.pi_providers import secret_names
 import pytest
 
@@ -754,18 +754,20 @@ def test_budget_maxima_apply_to_file_configuration(tmp_path, key, value):
     assert any(key in item for item in validate_config(load_config(_write_config(tmp_path, text))))
 
 
-def _diagnosis_issues(tmp_path: Path, settings: str, *, executor: str = "") -> list[str]:
+def _diagnosis_issues(tmp_path: Path, settings: str, *, executor: str = "",
+                      section: str = "diagnosis") -> list[str]:
     """
     Validate a [diagnosis] table in an otherwise valid project.
     settings: TOML body of the table.
     executor: Replacement for the project's provider and model lines.
+    section: Name of the table.
     Returns: All reported issues.
     """
     text = MINIMAL_VALID
     if executor:
         text = text.replace('provider = "openai"\nmodel = "gpt-5.4-fast"', executor)
     return validate_config(load_config(_write_config(
-        tmp_path, text + f"\n[diagnosis]\n{settings}\n")))
+        tmp_path, text + f"\n[{section}]\n{settings}\n")))
 
 
 def test_diagnosis_is_off_by_default_and_uses_the_project_model(tmp_path: Path) -> None:
@@ -830,6 +832,36 @@ def test_a_hidden_diagnosis_level_does_not_block_the_project_model(tmp_path: Pat
     assert _diagnosis_issues(tmp_path, settings.format("false"), executor=executor) == []
     issues = _diagnosis_issues(tmp_path, settings.format("true"), executor=executor)
     assert len(issues) == 1 and issues[0].startswith("[diagnosis] thinking 'high'"), issues
+
+
+def test_verification_is_off_by_default_with_one_correction_round(tmp_path: Path) -> None:
+    """Without the section no candidate is verified; empty values mean the project's own."""
+    config = load_config(_write_config(tmp_path, MINIMAL_VALID))
+    assert config.to_dict()["verifier"] == {
+        "enabled": False, "model": "", "thinking": "", "max_rounds": 1, "timeout_seconds": 900}
+    assert verifier_model(config) == (config.executor.model, config.executor.thinking)
+    config.verifier.model = "review-model"
+    assert verifier_model(config) == ("review-model", config.executor.thinking)
+
+
+@pytest.mark.parametrize(("settings", "named"), [
+    ("enabled = true\nmax_rounds = 0\ntimeout_seconds = 60", ""),
+    ("enabled = true\nmax_rounds = 3\ntimeout_seconds = 3000", ""),
+    ('enabled = true\nmodel = "gpt-5.4"\nthinking = "low"', ""),
+    ('model = "gpt-4.1"\nthinking = "high"', ""),
+    ('enabled = "true"', "enabled"), ("max_rounds = -1", "max_rounds"),
+    ("max_rounds = 4", "max_rounds"), ("max_rounds = true", "max_rounds"),
+    ("max_rounds = 1.0", "max_rounds"), ("timeout_seconds = 59", "timeout_seconds"),
+    ("timeout_seconds = 3001", "timeout_seconds"), ('model = "--tools"', "model"),
+    ('thinking = "extreme"', "thinking"),
+    ('enabled = true\nmodel = "gpt-4.1"\nthinking = "high"', "thinking"),
+    ('provider = "openai"', "unknown key 'provider'"),
+])
+def test_verifier_settings_have_closed_values(tmp_path: Path, settings: str, named: str) -> None:
+    """A refused value is one issue that names its key; a hidden level is not checked."""
+    issues = _diagnosis_issues(tmp_path, settings, section="verifier")
+    assert len(issues) == bool(named), issues
+    assert all(issue.startswith(f"[verifier] {named}") for issue in issues), issues
 
 
 def test_diagnosis_section_must_be_a_table(tmp_path: Path) -> None:

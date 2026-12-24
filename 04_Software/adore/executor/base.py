@@ -80,7 +80,10 @@ class GateRun:
              optionally carries host-normalized operational streams for safe viewing.
              `model` is the model id given to the launch ("" when unknown).
              `failure` is the class of a provider failure, as `pi_rpc` names
-             it; "" for every other end.
+             it; "" for every other end. `final_message` is the last assistant
+             message as `pi_rpc` received it, for `final_json_object`; `output`
+             may have lost it, and the archived recording is agent-writable. It
+             is not redacted: mask every text taken from it before it is kept.
     """
 
     exit_code: int
@@ -100,6 +103,7 @@ class GateRun:
     diagnostics: dict[str, str] | None = None
     model: str = ""
     failure: str = ""
+    final_message: str = field(default="", repr=False)
 
     @property
     def ok(self) -> bool:

@@ -66,6 +66,11 @@ resulting level (`diagnosis_level_issue`); with the switch off only `diagnose` c
 Settings hides both fields. A problem of the project's own pair is reported once, for `[executor]`. The settings are for
 [Failure diagnosis](Component_Failure_Diagnosis.md).
 
+`VerifierConfig` owns `enabled` (default false), `model`, `thinking`, `max_rounds` (0..3, default 1)
+and `timeout_seconds` (60..3000, default 900) for the
+[verification of a candidate](Component_Verification.md). `verifier_model(config)` replaces an empty
+model or level with the project's own. Model and level are checked with the rules of `[diagnosis]`.
+
 `DeliveryConfig.approval_label` defaults to `agent-approved`, must be nonempty
 and cannot collide with lifecycle/control labels. `delivery.draft` is a strict boolean: true (default) creates drafts; false creates ready reviews. Fresh human approval is required when the project policy enables it.
 `publish_checkpoints` is a strict boolean, on by default for CLI and web.
@@ -204,8 +209,8 @@ unknown-key refusal as any other unsupported input; no file is rewritten.
 
 ## 5. Validation and Tests
 
-`tests/test_config.py` covers defaults, recovery bounds, `[diagnosis]` types,
-limits and supported levels, AEGIS stage names,
+`tests/test_config.py` covers defaults, recovery bounds, `[diagnosis]` and
+`[verifier]` types, limits and supported levels, AEGIS stage names,
 approval-label collisions, forge credential denial, container trust boundaries
 and existing cross-platform configuration rules. `tests/test_pi_providers.py`
 covers the shipped catalog (including `chatgpt_models`), provider/model/endpoint

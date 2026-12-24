@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-FUNC-afbb41c5"
+
+title = "Deliver a candidate that passed verification"
+
+status = "active"
+
+requirement = """When the verifier passes a Direct candidate, the conductor shall request approval or, without human approval, publish it, and shall state the passed verification with the model's name in the approval comment and in the MR/PR description."""
+
+verification = "Offline in both approval modes: the comment and the description contain `Model verification: passed` with the model and the sentence that ADORE ran no repository tests."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_pass_is_presented_and_published_with_its_verdict", "04_Software/tests/test_verification.py::test_a_pass_is_published_without_human_approval"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

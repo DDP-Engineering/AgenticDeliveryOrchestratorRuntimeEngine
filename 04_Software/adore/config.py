@@ -127,6 +127,7 @@ KNOWN_SECTIONS = frozenset(
         "workflow",
         "recovery",
         "diagnosis",
+        "verifier",
         "budgets",
         "delivery",
         "review",
@@ -477,6 +478,21 @@ class DiagnosisConfig:
 
 
 @dataclass
+class VerifierConfig:
+    """
+    [verifier] - a second model checks a finished Direct candidate before its MR/PR.
+    An empty `model` or `thinking` means the project's own value. `max_rounds` limits how
+             often requested changes return the job to build.
+    """
+
+    enabled: bool = False
+    model: str = ""
+    thinking: str = ""
+    max_rounds: int = numeric_default("verifier.max_rounds")
+    timeout_seconds: int = numeric_default("verifier.timeout_seconds")
+
+
+@dataclass
 class BudgetsConfig:
     """
     [budgets] - hard bounds so a run can never thrash forever.
@@ -563,6 +579,7 @@ class Config:
     workflow: WorkflowConfig = field(default_factory=WorkflowConfig)
     recovery: RecoveryConfig = field(default_factory=RecoveryConfig)
     diagnosis: DiagnosisConfig = field(default_factory=DiagnosisConfig)
+    verifier: VerifierConfig = field(default_factory=VerifierConfig)
     budgets: BudgetsConfig = field(default_factory=BudgetsConfig)
     delivery: DeliveryConfig = field(default_factory=DeliveryConfig)
     review: ReviewConfig = field(default_factory=ReviewConfig)
@@ -593,6 +610,7 @@ class Config:
                 "workflow",
                 "recovery",
                 "diagnosis",
+                "verifier",
                 "budgets",
                 "delivery",
                 "review",
@@ -770,6 +788,7 @@ def load_config(path: str | Path) -> Config:
         workflow=_build_section(WorkflowConfig, raw.get("workflow")),
         recovery=_build_section(RecoveryConfig, raw.get("recovery")),
         diagnosis=_build_section(DiagnosisConfig, raw.get("diagnosis")),
+        verifier=_build_section(VerifierConfig, raw.get("verifier")),
         budgets=_build_section(BudgetsConfig, raw.get("budgets")),
         delivery=_build_section(DeliveryConfig, raw.get("delivery")),
         review=_build_section(ReviewConfig, raw.get("review")),
@@ -894,7 +913,7 @@ def _unknown_key_issues(raw: dict) -> list[str]:
         ("polling", PollingConfig), ("readiness", ReadinessConfig),
         ("clarification", ClarificationConfig), ("worktree", WorktreeConfig),
         ("workflow", WorkflowConfig), ("recovery", RecoveryConfig),
-        ("diagnosis", DiagnosisConfig),
+        ("diagnosis", DiagnosisConfig), ("verifier", VerifierConfig),
         ("delivery", DeliveryConfig),
         ("review", ReviewConfig),
         ("metrics", MetricsConfig),
@@ -994,8 +1013,22 @@ def diagnosis_model(config: Config) -> tuple[str, str]:
     config: Loaded configuration.
     Returns: The [diagnosis] values, each replaced by the project's own when empty.
     """
-    return (config.diagnosis.model or config.executor.model,
-            config.diagnosis.thinking or config.executor.thinking)
+    return _session_model(config, config.diagnosis)
+
+
+def verifier_model(config: Config) -> tuple[str, str]:
+    """
+    The model and thinking level that verify a candidate.
+    config: Loaded configuration.
+    Returns: The [verifier] values, each replaced by the project's own when empty.
+    """
+    return _session_model(config, config.verifier)
+
+
+def _session_model(config: Config, section: DiagnosisConfig | VerifierConfig) -> tuple[str, str]:
+    """The model and level of a section that may leave them to the project."""
+    return (section.model or config.executor.model,
+            section.thinking or config.executor.thinking)
 
 
 def diagnosis_level_issue(config: Config) -> str:
@@ -1005,43 +1038,49 @@ def diagnosis_level_issue(config: Config) -> str:
     Returns: The issue, naming the key, or "". A problem of the project's own model and
                 level is left to the [executor] check.
     """
-    if not config.diagnosis.model and not config.diagnosis.thinking:
+    return _level_issue(config, "diagnosis")
+
+
+def _level_issue(config: Config, name: str) -> str:
+    """The issue of `diagnosis_level_issue` for the section of this name."""
+    section = getattr(config, name)
+    if not section.model and not section.thinking:
         return ""
-    model, thinking = diagnosis_model(config)
+    model, thinking = _session_model(config, section)
     try:
         supported = thinking_levels(config.executor.provider, model)
     except CatalogError:
         return ""  # The [executor] check reports an unreadable catalog.
     if not thinking or thinking in supported:
         return ""
-    source = "" if config.diagnosis.thinking else " (the project's level)"
-    return (f"[diagnosis] thinking {thinking!r}{source} is unsupported for model "
+    source = "" if section.thinking else " (the project's level)"
+    return (f"[{name}] thinking {thinking!r}{source} is unsupported for model "
             f"{model!r}; supported levels: {', '.join(supported) or 'none known'}")
 
 
-def _diagnosis_issues(config: Config) -> list[str]:
+def _session_section_issues(config: Config, name: str) -> list[str]:
     """
-    Validate [diagnosis] with the model rules of the project.
+    Validate [diagnosis] or [verifier] with the model rules of the project.
     While the switch is off, Settings hides the model and the level. Their combination
-                is then checked only when a diagnosis starts, so that it cannot
+                is then checked only when a session starts, so that it cannot
                 block a change of the project's own model.
     config: Loaded configuration.
+    name: Section name.
     Returns: One issue per problem, naming the key.
     """
-    diagnosis = config.diagnosis
+    section = getattr(config, name)
     issues: list[str] = []
-    if type(diagnosis.enabled) is not bool:
-        issues.append(f"[diagnosis] enabled must be true or false: {diagnosis.enabled!r}")
-    if not isinstance(diagnosis.model, str) or (
-            diagnosis.model and not MODEL_ID_RE.fullmatch(diagnosis.model)):
-        return [*issues, f"[diagnosis] model {diagnosis.model!r} must be empty (the project's "
+    if type(section.enabled) is not bool:
+        issues.append(f"[{name}] enabled must be true or false: {section.enabled!r}")
+    if not isinstance(section.model, str) or (
+            section.model and not MODEL_ID_RE.fullmatch(section.model)):
+        return [*issues, f"[{name}] model {section.model!r} must be empty (the project's "
                 "model) or one model id without spaces, quotes or control characters (at most "
                 "200 characters)"]
-    if not isinstance(diagnosis.thinking, str) or diagnosis.thinking not in (
-            "", *THINKING_LEVELS):
-        return [*issues, f"[diagnosis] thinking must be empty (the project's level) or one of "
-                f"{', '.join(THINKING_LEVELS)}: {diagnosis.thinking!r}"]
-    if diagnosis.enabled is True and (issue := diagnosis_level_issue(config)):
+    if not isinstance(section.thinking, str) or section.thinking not in ("", *THINKING_LEVELS):
+        return [*issues, f"[{name}] thinking must be empty (the project's level) or one of "
+                f"{', '.join(THINKING_LEVELS)}: {section.thinking!r}"]
+    if section.enabled is True and (issue := _level_issue(config, name)):
         issues.append(issue)
     return issues
 
@@ -1208,7 +1247,8 @@ def _config_issues(config: Config) -> list[str]:
         f"[executor] env_keys must not expose forge credentials to executors: {forge_keys}",
     )
     issues.extend(_provider_issues(config))
-    issues.extend(_diagnosis_issues(config))
+    issues.extend(_session_section_issues(config, "diagnosis"))
+    issues.extend(_session_section_issues(config, "verifier"))
     runtime_tokens = config.container.runtime.split()
     check(
         bool(runtime_tokens) and runtime_tokens[-1] in ("docker", "podman"),

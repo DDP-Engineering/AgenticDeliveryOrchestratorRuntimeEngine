@@ -796,7 +796,7 @@ Native control/auth route to local-execution.md. Focused proof:
 - `04_Software/tests/test_retry_revalidation.py`: explicit Retry and bound outcome proof.
 
 - `04_Software/adore/web/settings_batch.py`: closed batch parsing; authority and final configuration validation remain in app.py.
-- `04_Software/web/src/settingsSave.ts`: typed local drafts, meaningful equality, recovery, preview binding and four-locale Save copy. `REQ-UX-63dcb47e`: `withoutHiddenDiagnosis` drops drafts of the fields that the Failure diagnosis switch hides (`settings.ts::diagnosisRowVisible`).
+- `04_Software/web/src/settingsSave.ts`: typed local drafts, meaningful equality, recovery, preview binding and four-locale Save copy. `REQ-UX-63dcb47e`, `REQ-UX-92530aac`: `withoutHiddenSettings` drops drafts of the fields that the switch of `[diagnosis]` or `[verifier]` hides (`settings.ts::switchedRowVisible`).
 - `04_Software/adore/web/implementation_settings.py`: exact command text, strict retry/map domain and semantic single-setting TOML writers.
 - `04_Software/web/src/implementationSettings.ts`: typed Implementation drafts and localized editor terminology.
 

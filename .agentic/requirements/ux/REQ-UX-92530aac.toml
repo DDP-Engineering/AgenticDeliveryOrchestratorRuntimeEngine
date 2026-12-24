@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-UX-92530aac"
+
+title = "Set up verification beside publication"
+
+status = "active"
+
+requirement = """The Settings page shall show the switch Verification before PR beside the publication settings, show the verifier's other fields only while it is on, and say in English, French, German and Romanian that it applies to Direct jobs only."""
+
+verification = "Browser test: the fields appear with the switch and a save sends them; hidden fields are not sent; unit test: help exists in four languages."
+
+affected_paths = ["04_Software/web/src/settings.ts", "04_Software/web/src/settingHelp.ts", "04_Software/web/src/App.tsx", "04_Software/adore/web/app.py"]
+
+linked_tests = ["04_Software/web/e2e/settings.spec.ts", "04_Software/web/tests/settings.test.mjs", "04_Software/web/tests/settingsSave.test.mjs", "04_Software/tests/test_web_pending_config.py::test_verifier_settings_have_choices_limits_and_validation"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-eb84c20f"
+
+title = "Read the verdict from the session itself"
+
+status = "active"
+
+requirement = """ADORE shall read a verdict from the final message that Pi sent to the conductor, whatever the size of the session, and not from a file in the exchange folder. It shall mask credentials only after it has read the verdict."""
+
+verification = "Offline: a session whose closing records exceed the retained output still returns its final message, also with long reasoning and text that redaction matches; known credential values are masked in the saved verdict; a malformed or oversized record after the final message returns none."
+
+affected_paths = ["04_Software/adore/executor/pi_rpc.py", "04_Software/adore/executor/launcher.py", "04_Software/adore/executor/base.py"]
+
+linked_tests = ["04_Software/tests/test_pi_rpc.py::test_the_final_message_outlives_the_retained_output", "04_Software/tests/test_verification.py::test_ticket_and_diff_texts_cannot_answer_for_the_verifier", "04_Software/tests/test_pi_rpc.py::test_redaction_and_limits_leave_the_final_message_whole", "04_Software/tests/test_verification.py::test_known_credentials_are_masked_in_a_verdict"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-24
+updated = 2026-12-24

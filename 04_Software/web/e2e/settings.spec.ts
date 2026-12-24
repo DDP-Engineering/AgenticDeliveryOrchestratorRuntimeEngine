@@ -1,7 +1,7 @@
 import {settingsSave,settingsImpact,saveSettings,discardSettings} from "./settings-actions";
 import {settingsSaveCopy} from "../src/settingsSave";
 import { agentSettingsCopy, internetCopy } from "../src/executorSettings";
-import { connectionRowVisible, settingVisible } from "../src/settings";
+import { connectionRowVisible, settingValue, settingVisible, switchedRowVisible } from "../src/settings";
 import { test, expect, type Page, type APIResponse, type Route, type Locator } from "@playwright/test";
 import { configurationResponse } from "./configuration";
 import { branchNamingCopy, implementationLabels, pipelineFailureCopy, statisticsDatabaseCopy } from "../src/settingsCopy";
@@ -723,7 +723,8 @@ for (const user of ["admin", "developer"]) {
   await expect(stateFolder).toContainText(configuration.config.state.store_root);
   await expect(stateFolder.getByRole("button")).toHaveCount(0);
   const shown = configuration.settings.filter((s:{key:string}) => settingVisible(s.key, false)
-    && connectionRowVisible(s.key, configuration.config.executor.provider));
+    && connectionRowVisible(s.key, configuration.config.executor.provider)
+    && switchedRowVisible(s.key, control => settingValue(configuration.config, control)));
   await expect(panel.locator(".setting-row[id]")).toHaveCount(shown.length);
   await expect(panel.locator(".setting-actions details")).toHaveCount(0);
   await expect(panel.getByRole("checkbox")).toHaveCount(0);
@@ -1093,6 +1094,63 @@ test("the failure diagnosis switch shows its settings and saves them", async ({p
  await row("enabled").getByRole("button").click();
  await row("enabled").getByRole("combobox").selectOption("false");
  await saveSettings(page);
+ expect(await read()).toEqual(before);
+});
+
+test("the verification switch beside the publication settings shows its settings and saves them", async ({page}) => {
+ await openSettings(page);
+ const read = async () => (await (await page.request.get("/api/v1/projects/alpha/config")).json()).config;
+ const before = await read();
+ const off = {enabled:false, model:"", thinking:"", max_rounds:1, timeout_seconds:900};
+ expect(before.verifier).toEqual(off);
+ const reviews = page.locator('[data-setting-purpose="reviews"]');
+ await ensureOpen(reviews);
+ const row = (name:string) => reviews.locator(`[id="setting-verifier.${name}"]`);
+ const fields = ["model", "thinking", "max_rounds", "timeout_seconds"];
+ await expect(row("enabled").locator("strong")).toHaveText("Verification before PR");
+ await expect(row("enabled").locator("code")).toHaveText("Off");
+ await expect(row("enabled")).toContainText("Direct jobs only");
+ await expect(reviews.locator('[id="setting-delivery.require_human_approval"]')).toBeVisible();
+ for (const field of fields) await expect(row(field)).toHaveCount(0);
+
+ await row("enabled").getByRole("button").click();
+ await row("enabled").getByRole("combobox").selectOption("true");
+ for (const field of fields) await expect(row(field)).toBeVisible();
+ await expect(row("model").locator("code")).toHaveText("The project's model");
+ await expect(row("thinking").locator("code")).toHaveText("The project's reasoning effort");
+
+ // More rounds than the limit cannot be saved; once hidden, the value neither blocks nor joins a save.
+ await row("max_rounds").getByRole("button").click();
+ await row("max_rounds").getByRole("spinbutton").fill("4");
+ await expect(settingsSave(page)).toBeDisabled();
+ await row("enabled").getByRole("combobox").selectOption("false");
+ for (const field of fields) await expect(row(field)).toHaveCount(0);
+ await expect(page.locator(".settings-save-bar")).toHaveCount(0);
+
+ // The levels follow the verifier's model, not the project's.
+ await row("enabled").getByRole("combobox").selectOption("true");
+ await row("model").getByRole("button").click();
+ await row("model").locator("input").fill("gpt-5.5-pro");
+ await row("thinking").getByRole("button").click();
+ await expect(row("thinking").locator("option")).toHaveText(["The project's reasoning effort", "medium", "high", "xhigh"]);
+ await row("thinking").getByRole("combobox").selectOption("high");
+ await row("max_rounds").getByRole("spinbutton").fill("0");
+ await saveSettings(page, true);
+ expect(await read()).toEqual({...before, verifier:{...off, enabled:true, model:"gpt-5.5-pro", thinking:"high", max_rounds:0}});
+
+ // Restore the shared fixture through the page.
+ await ensureOpen(reviews);
+ await row("model").getByRole("button").click();
+ await row("model").locator("input").fill("");
+ await row("thinking").getByRole("button").click();
+ await row("thinking").getByRole("combobox").selectOption("");
+ await row("max_rounds").getByRole("button").click();
+ await row("max_rounds").getByRole("spinbutton").fill("1");
+ await saveSettings(page);
+ await ensureOpen(reviews);
+ await row("enabled").getByRole("button").click();
+ await row("enabled").getByRole("combobox").selectOption("false");
+ await saveSettings(page, true);
  expect(await read()).toEqual(before);
 });
 
