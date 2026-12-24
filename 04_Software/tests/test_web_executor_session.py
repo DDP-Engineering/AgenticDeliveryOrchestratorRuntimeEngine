@@ -436,6 +436,17 @@ def test_recorded_session_replay_visibility_and_pagination(tmp_path, role):
         assert output.status_code == 200
 
 
+def test_the_session_that_returned_a_closed_task_is_listed_and_readable(tmp_path):
+    """It has the stage of the closed task."""
+    _, items, stores, app = _fixture(tmp_path)
+    folder = _archive(stores[0], "done-attempt-1-attempt1")
+    with TestClient(app) as client:
+        _login(client)
+        row, = client.get(_url(items[0])).json()["sessions"]
+        assert (row["id"], row["stage"], row["attempt"]) == (folder.name, "done", 1)
+        assert client.get(_url(items[0], "/" + row["id"])).json()["items"]
+
+
 def test_bad_lines_bounds_and_incomplete_tail_are_isolated(tmp_path):
     """Bad records are notices, retained text stays exact and unfinished data waits."""
     _, items, stores, app = _fixture(tmp_path)

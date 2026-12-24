@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 import json
 import math
 import os
@@ -74,8 +74,10 @@ class OneShotResult:
              credential-invalid, sign-in-required, subscription-refused,
              usage-limit, model-unavailable, connection-failed, rate-limited,
              provider-error, invalid-response or runtime-error.
-    session: Pi's redacted, bounded output and its token usage; None when Pi was
-             not started or its environment could not be released normally.
+    session: Pi's redacted, bounded output, its unredacted `final_message` and its
+             token usage; None when Pi was not started or its environment could not
+             be released normally.
+    redact: Masks the credentials of this session in a text of `final_message`.
     released: False when the removal of a native scope or its folder is not
              confirmed. A container in that state raises IsolationError instead.
     """
@@ -84,6 +86,7 @@ class OneShotResult:
     reason: str
     session: pi_rpc.PiRpcResult | None = None
     released: bool = True
+    redact: Callable[[str], str] = field(default=str, repr=False, compare=False)
 
 
 class _Ended(Exception):
@@ -152,7 +155,7 @@ def run_one_shot(
     except _Ended as end:
         return OneShotResult(executor.model, end.reason, released=end.released)
     reason = _reason(session, subscription=executor.provider == CHATGPT)
-    return OneShotResult(executor.model, reason, session)
+    return OneShotResult(executor.model, reason, session, redact=attempt.redact)
 
 
 def _reason(session: pi_rpc.PiRpcResult, *, subscription: bool) -> str:
@@ -219,6 +222,7 @@ class _Attempt:
     popen: Callable
     chatgpt_dir: Path | None
     cleanup: Callable[[], AbstractContextManager]
+    redact: Callable[[str], str] = str
 
     def check_cancelled(self) -> None:
         """End the session when the caller asked for it."""
@@ -255,6 +259,7 @@ class _Attempt:
         remaining = self.deadline - monotonic() - RESERVE_SECONDS
         if remaining <= 0:
             raise _Ended("timeout")
+        self.redact = redact
         return pi_rpc.run_pi_rpc(
             spawn, argv, env, self.prompt, timeout=max(1.0, min(self.timeout, remaining)),
             cancelled=self.cancelled, abort_grace=GRACE_SECONDS, exit_grace=GRACE_SECONDS,

@@ -73,7 +73,7 @@ return would use it up and a finished candidate would be lost; the rejection is 
 agent that leaves the task closed fails that attempt. After `max_stage_failures` such attempts the
 job stops with `REVALIDATION_ROUTE_MISSING`. A return straight to an earlier stage is refused with
 `FORBIDDEN_STAGE_TRANSITION`, as on this route without a verification. The session of the return
-runs at `done`, so it is, as before, outside the job's conversation; the next one is part of it.
+runs at `done` and, like every stage, in the job's conversation.
 Turning the option off during a correction does not end it: the findings still reach the agent.
 
 ### Retry
@@ -244,9 +244,10 @@ The route is described in [Web API](Component_Web_API.md), the panel in
   target or a changed setting. Otherwise the job is conducted again. An AEGIS task whose candidate is
   fresh and lacks only a verdict stays closed at `done` for that. A damaged record is
   `PUBLICATION_EVIDENCE_INVALID`.
-- An AEGIS candidate is not compared with a freshly fetched target before its session. A busy target
-  could otherwise return a job again and again. A target that moves after the completion was recorded
-  is found after the session or before publication.
+- A closed AEGIS candidate is recorded only when it contains the target that the clone knows then.
+  Otherwise the agent returns the task first, and no session of the verifier is used up. The target is
+  not fetched for this: a busy one could otherwise return a job again and again. A target that moves
+  after the completion was recorded is found after the session or before publication.
 - A verdict never replaces the human approval and is no condition of it: a candidate presented before
   the option was turned on can still be approved. Publication starts no session.
 - A verdict can only add a stop. Malformed answers, limits and provider errors never count as passed.

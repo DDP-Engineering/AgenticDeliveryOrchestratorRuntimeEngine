@@ -149,6 +149,7 @@ class FakeWorktrees:
 
     def __init__(self) -> None:
         self.target = "a" * 40
+        self.integrated = self.target
         self.fingerprint = "b" * 64
         self.progress_fingerprint = "initial"
         self.checkpoints: list[str] = []
@@ -194,7 +195,11 @@ class FakeWorktrees:
         return ""
 
     def merge(self, run_id, ref):
+        self.integrated = self.target
         return CommandResult(exit_code=0)
+
+    def contains(self, run_id, commit):
+        return commit == self.integrated
 
     def merge_in_progress(self, run_id):
         return False
@@ -3480,7 +3485,7 @@ def test_target_drift_invalidates_approval_and_revalidates_from_done(
     assert any(event["event"] == "approval-invalidated" for event in journal)
     assert saved.lifecycle == "awaiting-approval" and saved.stage == "done"
     assert len(executor.prompts) == 2
-    assert "target or candidate changed" in executor.prompts[0].lower()
+    assert "does not contain the current target" in executor.prompts[0].lower()
     assert TASK_ID in executor.prompts[0]
     assert "current stage: validate" in executor.prompts[1]
     assert len([event for event in journal if event["event"] == "strict-verification"]) == 0

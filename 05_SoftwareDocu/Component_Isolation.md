@@ -33,6 +33,8 @@ A failed target merge is returned for executor correction only when a successful
 bounded NUL-delimited index query proves unmerged paths. Git configuration errors,
 timeouts and missing or invalid conflict evidence raise `IsolationError`; they do
 not masquerade as content conflicts or spend another executor attempt.
+A checkpoint also concludes a merge whose conflicts were resolved to exactly the candidate. Nothing
+is left to commit then, but until that commit the candidate does not contain the target.
 Before staging and
 again before committing, NUL-delimited Git evidence checks untracked additions
 and the complete staged path set without rename inference. Suspicious whole
@@ -54,6 +56,9 @@ more. The comparison uses `git diff-tree` without replacement objects, external 
 conversion drivers and with every submodule. So nothing that the agent can write in the clone's
 `.git`, `.gitattributes` or `.gitmodules` runs a program or shortens the list; a file marked as
 binary is listed without its diff. The [verification](Component_Verification.md) uses it.
+
+`contains(run_id, commit)` says whether the committed candidate includes a target commit, with the
+same protection against a false history. An unknown commit is an `IsolationError`.
 
 ## Byte-exact progress evidence
 

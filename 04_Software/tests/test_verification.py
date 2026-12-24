@@ -625,6 +625,39 @@ def test_a_damaged_record_authorizes_nothing(job, damage):
     assert not subject.published()
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+def test_a_target_fetched_by_another_job_is_integrated_before_publication(job, enabled):
+    """It moved in the shared clone right after the integration; that costs no session at all."""
+    subject = job(*[PASSED] * enabled, enabled=enabled, approval=False)
+    work, commit = subject.worktrees, subject.worktrees.commit_all_if_dirty
+
+    def checkpoint(run_id, message, **options):
+        if message.startswith("ADORE integrate"):
+            work.target = "9" * 40
+        return commit(run_id, message, **options)
+    work.commit_all_if_dirty = checkpoint
+    run = subject.start()
+    assert (run.lifecycle, run.candidate_base_ref) == ("in-review", "9" * 40)
+    assert work.integrated == "9" * 40 and len(subject.executor.prompts) == 1
+    assert subject.events("approval-invalidated") == []
+
+
+def test_a_target_that_moves_at_each_integration_cannot_hold_the_job(job):
+    """A left-over process can write the reference; the job goes on with what it integrated."""
+    subject = job(enabled=False)
+    work, commit, merges = subject.worktrees, subject.worktrees.commit_all_if_dirty, []
+
+    def checkpoint(run_id, message, **options):
+        if message.startswith("ADORE integrate"):
+            merges.append(work.target)
+            work.target = f"{len(merges):040x}"
+        return commit(run_id, message, **options)
+    work.commit_all_if_dirty = checkpoint
+    run = subject.start()
+    assert run.lifecycle == "awaiting-approval" and len(merges) == 2
+    assert run.candidate_base_ref == merges[-1]
+
+
 @pytest.mark.parametrize("approval", [True, False])
 def test_a_moved_target_drops_the_verdict(job, approval):
     """The integrated candidate is verified anew; nothing goes out on the old verdict."""
@@ -928,15 +961,50 @@ def test_what_others_merged_meanwhile_is_no_change_of_the_candidate(tmp_path, is
     own = [{"status": "A", "path": "feature.txt"}]
     files, patch = manager.candidate_changes("run-1", target)
     assert files == own and b"other-team.txt" not in patch
+    assert manager.contains("run-1", manager.ref_head("main~1"))
+    assert not manager.contains("run-1", target)
     # The agent can write a false history into the clone; it hides nothing.
     grafts = clone / ".git" / "info" / "grafts"
     grafts.parent.mkdir(exist_ok=True)
     grafts.write_bytes(f"{target} {candidate}\n".encode())
     assert manager.candidate_changes("run-1", target)[0] == own
+    grafts.write_bytes(f"{candidate} {target}\n".encode())
+    assert not manager.contains("run-1", target)
+    grafts.unlink()
+    with pytest.raises(IsolationError):
+        manager.contains("run-1", "--output=x")
+    with pytest.raises(IsolationError):
+        manager.contains("run-1", "f" * 40)
+    git(work, "merge", "-q", "--no-edit", target)
+    assert manager.contains("run-1", target)
     git(clone, "checkout", "-q", "--orphan", "unrelated")
     unrelated = commit(clone, "new root.txt", "unrelated")
     assert {"status": "D", "path": "new root.txt"} in (
         manager.candidate_changes("run-1", unrelated)[0])
+
+
+def test_a_conflict_resolved_to_the_candidate_still_integrates_the_target(
+        tmp_path, isolated_git_config):
+    """Nothing is left to commit then, but only a concluded merge makes the target part of it."""
+    clone, root = tmp_path / "clone", tmp_path / "work"
+    clone.mkdir()
+    git(clone, "init", "-q", "-b", "main")
+    manager, work = WorktreeManager(clone, root), root / "run-1"
+
+    def commit(where, content):
+        (where / "shared.txt").write_bytes(content)
+        git(where, "add", "."), git(where, "commit", "-q", "-m", "change")
+    commit(clone, b"base\n")
+    git(clone, "worktree", "add", "-q", "-b", "job", str(work))
+    commit(work, b"ours\n"), commit(clone, b"theirs\n")
+    target = manager.ref_head("main")
+    assert not manager.merge("run-1", "main").ok
+    (work / "shared.txt").write_bytes(b"ours\n")
+    git(work, "add", ".")  # The agent resolves the conflict and leaves the commit to ADORE.
+    assert not manager.is_dirty("run-1") and not manager.contains("run-1", target)
+    assert manager.commit_all_if_dirty("run-1", "ADORE checkpoint")
+    assert manager.contains("run-1", target) and manager.merge("run-1", "main").ok
+    assert not manager.commit_all_if_dirty("run-1", "again")
 
 
 @pytest.mark.parametrize("history", ["two common commits", "shallow"])

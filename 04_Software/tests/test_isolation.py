@@ -1668,7 +1668,7 @@ def test_checkpoint_rechecks_all_staged_exchange_paths(tmp_path: Path, staged: s
 
 def test_checkpoint_exchange_only_is_noop(tmp_path: Path) -> None:
     """An untracked exchange file alone never authorizes an empty commit."""
-    runner = FakeRunner(_ok(), _ok(), _ok("?? ADORE_SUMMARY.md\0"))
+    runner = FakeRunner(_ok(), _ok(), _ok("?? ADORE_SUMMARY.md\0"), _fail("no MERGE_HEAD"))
     manager = WorktreeManager(tmp_path / "repo", tmp_path / "work", runner=runner)
     manager.path_for("run-1").mkdir(parents=True)
     assert not manager.commit_all_if_dirty("run-1", "checkpoint",

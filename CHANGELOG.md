@@ -20,6 +20,10 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Mask signed access tokens (JWT), the value after `Authorization: token`, `Digest` or `ApiKey`, and passwords in escaped JSON in job views too. Long unbroken text no longer slows this masking down.
 - Skip a journal line that a crash tore inside a character, as other damaged lines are skipped.
 - Name a used-up ChatGPT plan as a reached usage limit in the AI connection check.
+- Integrate a target that another job fetched during a validation before the candidate is approved or published. ADORE recorded that target as integrated although the candidate did not contain it. An AEGIS job needs two more launches for this, a Direct job none.
+- Conclude a merge whose conflicts were resolved to exactly the job's own version. A Direct job stopped with `GIT_INTEGRATION`, and an AEGIS candidate went out without the merge.
+- Continue an AEGIS job on Retry when its agent had not returned the closed task to validate. Without human approval and verification, each Retry stopped with `PUBLICATION_EVIDENCE_INVALID`.
+- Run the session that returns a closed AEGIS task in the job's conversation, as its prompt says, and list it in Agent sessions.
 
 ## [0.23.0] - 2026-12-21
 

@@ -27,7 +27,7 @@ False, missing or mismatched acknowledgements preserve Queued for the next sessi
 
 Two sessions get no instruction, neither in the prompt nor live. The
 [verifier](Component_Verification.md) of a finished candidate only reads and judges. The session that only
-returns a closed AEGIS task to validate changes nothing and is outside the job's conversation; it
+returns a closed AEGIS task to validate changes nothing; it
 gets none while the verifier is on or its findings are open. The record stays Queued for the next session
 that works on the change. When the candidate passes there may be none, and the page then says that no
 session received the message. A revision or Retry delivers it.

@@ -82,10 +82,8 @@ class Job:
         config.verifier.model = "review-model"
         config.verifier.thinking = "high"
         config.verifier.max_rounds = rounds
-        fingerprints = (FIRST, SECOND, THIRD, FOURTH)[:closes]
-        self.script(self.closes(fingerprints[0]))
-        for fingerprint in fingerprints[1:]:
-            self.script(self.goes("validate"), self.closes(fingerprint))
+        for number, fingerprint in enumerate((FIRST, SECOND, THIRD, FOURTH)[:closes]):
+            self.script(*[self.goes("validate")] * (number > 0), self.closes(fingerprint))
 
     # What the agent does in one session
 
@@ -494,6 +492,66 @@ def test_a_task_that_is_not_returned_fails_with_the_stable_error(job, approval):
     assert BLOCKING["problem"] in subject.prompts[-1] and subject.record["round"] == 1
 
 
+def test_retry_without_verifier_and_approval_asks_for_the_return_again(job):
+    """A task that still has to return is no damaged evidence."""
+    subject = job(enabled=False, approval=False, closes=0)
+    subject.engine.config.recovery.max_stage_failures = 1
+    work, remote = subject.worktrees, ["a" * 40]
+    work.fetch = lambda: setattr(work, "target", remote[-1])
+
+    def closing(root):
+        remote.append("9" * 40)  # Merged during the session; the publication fetches it.
+        return subject.closes(FIRST)(root)
+    subject.script(closing, subject.goes("done"))
+    assert subject.start().outcome.startswith("REVALIDATION_ROUTE_MISSING")
+    subject.script(subject.goes("validate"), subject.closes(SECOND))
+    run = subject.retry()
+    assert (run.lifecycle, run.candidate_base_ref) == ("in-review", "9" * 40)
+    assert run.published_fingerprint == SECOND and work.integrated == "9" * 40
+
+
+# The target of a candidate
+
+
+@pytest.mark.parametrize("approval", [True, False])
+@pytest.mark.parametrize("enabled", [True, False])
+def test_a_target_fetched_by_another_job_is_integrated_before_the_candidate_counts(
+        job, enabled, approval):
+    """The jobs share one clone, so its target can move while an agent validates."""
+    subject = job(*[PASSED] * enabled, enabled=enabled, approval=approval, closes=0)
+    work = subject.worktrees
+
+    def closing(root):
+        work.target = "9" * 40
+        return subject.closes(FIRST)(root)
+    subject.script(closing, subject.goes("validate"), subject.closes(SECOND))
+    run = subject.start()
+    assert run.lifecycle == ("awaiting-approval" if approval else "in-review")
+    assert run.candidate_base_ref == work.integrated == "9" * 40
+    assert run.candidate_fingerprint == SECOND and len(subject.executor.sessions) == enabled
+    assert subject.launches()[:3] == ["validate", "done", "validate"]
+    assert [event["fingerprint"] for event in subject.events("approval-presented")] == (
+        [SECOND] * approval)
+
+
+def test_a_task_closed_before_validate_integrates_a_newer_target_first(job):
+    """One session went from build to done, so ADORE has not integrated the target yet."""
+    subject = job(enabled=False, closes=0)
+    subject.journal.stage, work = "build", subject.worktrees
+    run = make_run(subject.engine)
+    run.stage = "build"
+    subject.engine.store.save(run)
+
+    def closing(root):
+        work.target = "9" * 40
+        subject.journal.log.append("validate: everything in one session")
+        return subject.closes(FIRST)(root)
+    subject.script(closing, subject.goes("validate"), subject.closes(SECOND))
+    subject.engine._conduct(run, subject.forge.ticket)
+    assert subject.run.lifecycle == "awaiting-approval" and work.integrated == "9" * 40
+    assert subject.launches() == ["build", "done", "validate"]
+
+
 # A verdict belongs to one candidate
 
 
@@ -528,6 +586,8 @@ def test_a_candidate_that_changed_by_itself_gets_no_second_verdict(job, approval
             work.target = "8" * 40
         return subject.closes(THIRD)(root)
     subject.script(subject.goes("validate"), closing)
+    if change == "local target again":  # The candidate does not contain that one.
+        subject.script(subject.goes("validate"), subject.closes(THIRD))
     # A target that moves on later was not the reason either.
     work.remote_branch_head = {"main": "7" * 40 if change == "commit" else target}.__getitem__
     read, fetch, commit = work.candidate_fingerprint, work.fetch, work.commit_all_if_dirty
@@ -567,10 +627,9 @@ def test_a_candidate_that_changed_by_itself_gets_no_second_verdict(job, approval
             subject.approval)
     else:
         assert run.outcome.startswith("VERIFICATION_UNAVAILABLE")
-        if change == "local target again":
-            return  # Publication fetches the target and has this candidate validated again.
+        prompts = len(subject.prompts)
         assert subject.retry().lifecycle == "in-review"  # The operator asked for another one.
-        assert len(subject.executor.sessions) == 2 and len(subject.prompts) == 3
+        assert len(subject.executor.sessions) == 2 and len(subject.prompts) == prompts
 
 
 def test_a_busy_target_does_not_use_up_the_launches(job):
@@ -745,7 +804,7 @@ def test_a_candidate_that_a_person_corrected_is_validated_and_verified(job):
         setattr(work, "fingerprint", THIRD) if work.dirty else None) or commit(*args, **options)
     run = subject.retry()
     assert run.lifecycle == "in-review" and subject.record["fingerprint"] == SECOND
-    assert "target or candidate changed" in subject.prompts[1]
+    assert "does not contain the current target" in subject.prompts[1]
     assert BLOCKING["problem"] not in "".join(subject.prompts)
 
 

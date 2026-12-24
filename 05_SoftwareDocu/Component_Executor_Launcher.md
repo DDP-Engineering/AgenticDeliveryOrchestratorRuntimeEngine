@@ -89,7 +89,8 @@ the launch. The conductor writes it to the usage records.
 ## One prompt outside a job
 
 `one_shot.run_one_shot` sends one prompt to Pi in a temporary environment and
-returns a `OneShotResult(model, reason, session)`. A container project gets a new
+returns a `OneShotResult(model, reason, session, released, redact)`; `redact` masks the
+credentials of that session in a text taken from `session.final_message`. A container project gets a new
 container with empty `repo`, `work` and `io` folders; a native project gets the
 owned scope of `local_probe`. The session receives the provider's credential and the
 variables of `executor.env_keys`, and loads no web tools. A container follows the
@@ -126,7 +127,8 @@ otherwise it raises `AnswerError`. The caller checks the fields.
 
 ## Private conversation contract
 
-Canonical stage-attempt archive stems select `io/pi-conversation/session.jsonl`
+Canonical stage-attempt archive stems, `done-attempt-N` of the session that returns a closed AEGIS
+task included, select `io/pi-conversation/session.jsonl`
 with `--session` and its explicit `--session-dir`. Non-job probes retain
 `--no-session`; no launch uses personal recent-session selection. The job-owned
 binding receipt pins schema 1, host IO, backend cwd, Pi session ID, required-history

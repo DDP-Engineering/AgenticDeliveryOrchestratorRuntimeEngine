@@ -248,7 +248,7 @@ class PiExecutor(Executor):
         # A separate session stays outside the job's conversation even when its
         # archive is named like a stage attempt.
         job_gate = session is None and re.fullmatch(
-            r"(frame|specify|design|build|validate)-attempt-[1-9][0-9]*", archive_stem)
+            r"(frame|specify|design|build|validate|done)-attempt-[1-9][0-9]*", archive_stem)
         conversation = (PiConversation(io_dir, worktree,
                                        getattr(execute, "paths", ExecutionPaths()),
                                        context_key=context_key)

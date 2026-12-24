@@ -560,14 +560,20 @@ def main() -> None:
                             roots[0].journal(run_id, "reset", stage="publishing")
                             if status == "retried":
                                 roots[0].journal(run_id, "operator-retry", stage="done")
+            # The next two modes have jobs of their own: the statistics remember the events of a
+            # job by its name, and no other mode may bring it back without them.
             if mode == "diagnosis":
-                run = roots[0].load("ux-failed")
-                run.outcome = "BUDGET_EXHAUSTED: iteration budget reached (40/40)"
-                roots[0].save(run)
-                roots[0].journal("ux-failed", "immediate-failure", ts=stamp,
+                roots[0].save(fixture_run(
+                    run_id="ux-diagnosed", ticket_iid=42, lifecycle="failed", stage="build",
+                    created_at=stamp, updated_at=stamp,
+                    outcome="BUDGET_EXHAUSTED: iteration budget reached (40/40)"))
+                roots[0].save_ticket("ux-diagnosed", {"iid": 42, "title": "Actual failed ticket"})
+                roots[0].journal("ux-diagnosed", "gate-started", stage="build", executor="pi",
+                                 ts=stamp)
+                roots[0].journal("ux-diagnosed", "immediate-failure", ts=stamp,
                                  code="BUDGET_EXHAUSTED", evidence="limit")
                 markup = "<img src=x onerror=\"window.diagnosisSentinel=true\"> [open](https://x.invalid)"
-                assert roots[0].save_diagnosis("ux-failed", {
+                assert roots[0].save_diagnosis("ux-diagnosed", {
                     "schema": 1, "failure": {"at": stamp, "code": "BUDGET_EXHAUSTED"},
                     "created_at": stamp, "model": "gpt-offline", "status": "completed",
                     "reason": "", "usage": None, "answer": {
@@ -585,8 +591,6 @@ def main() -> None:
                     "findings": [{**finding, "severity": "blocking"},
                                  {**finding, "severity": "note", "problem": "A small remark."}],
                     "fingerprint": "a" * 64, "target": "b" * 40, "at": stamp}
-                # Jobs of their own: the statistics remember the events of a job by its name, and
-                # no other mode may bring it back without them.
                 for run_id, saved in (("ux-verified", record),
                                       ("ux-damaged", {**record, "note": "NEVER_SHOWN"})):
                     roots[0].save(fixture_run(

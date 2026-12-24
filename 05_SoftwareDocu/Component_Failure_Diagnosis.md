@@ -122,11 +122,14 @@ and does not count toward the job's budgets or statistics.
 `final_json_object` accepts only a finished session whose last assistant message is, as a whole,
 one JSON object without duplicate keys. Text around it, a code fence, an answer cut at the length
 limit, or an unreadable record after that message raises `AnswerError`. It never searches prose.
+It reads `final_message` of the session, not its `output`: there a mask can replace a word of the
+closed lists, and Pi's closing records, which repeat the run, can push the answer out.
 
 `check_answer` then requires exactly the five fields. `category`, `confidence` and each `action`
 come from the closed lists `CATEGORIES`, `CONFIDENCES` and `ACTIONS`. `cause` has at most 2000
 characters, an evidence item 500 and a step text 1000; each list has at most 10 items. Control
-characters are refused. Known and recognizable credentials in an accepted answer are masked.
+characters are refused. Known and recognizable credentials in an accepted answer are masked,
+and those of the session itself, such as a ChatGPT token issued for it.
 
 ## The evidence packet
 

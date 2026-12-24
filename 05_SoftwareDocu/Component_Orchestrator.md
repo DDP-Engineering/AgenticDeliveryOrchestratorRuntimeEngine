@@ -160,9 +160,15 @@ enabled, a [second model](Component_Verification.md) checks that candidate befor
 presented or published. A durable
 completion marker can finish recovery without repeating a successful launch.
 AEGIS completion records the agent's done journal, task identity, deviations and
-bounded log evidence against the clean candidate/target. The same second model then
+bounded log evidence against the clean candidate/target. Jobs of one project share a clone, so another
+job can fetch a newer target while the agent validates. A candidate that does not contain the target
+that the clone knows is not recorded: the agent returns the task to validate, where ADORE integrates
+the target. Direct records the target commit it integrated. When the clone knows a newer one by then, it
+integrates that one too, once and without a launch; the next freshness check finds what moves later.
+The same second model then
 checks that candidate while the task stays at done. Only the agent returns a rejected
-task to validate, over the route that also serves a changed candidate. That session gets no queued
+task to validate, over the route that also serves a changed candidate. Retry asks for the return again
+when it failed, whether or not the project uses human approval or the verifier. That session gets no queued
 instruction while the verifier is on or its findings are open; the session that corrects the change gets it.
 
 ADORE runs no independent repository verification command and does not rerun an

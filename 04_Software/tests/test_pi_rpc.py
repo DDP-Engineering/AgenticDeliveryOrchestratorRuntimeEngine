@@ -672,6 +672,26 @@ def test_separate_session_leaves_the_job_conversation_unchanged(tmp_path, tools,
     assert "--no-context-files" not in fake.argv
 
 
+def test_the_session_that_returns_a_closed_task_continues_the_conversation(tmp_path: Path) -> None:
+    """Its prompt refers to the conversation instead of repeating the ticket."""
+    worktree, io_dir = _dirs(tmp_path)
+    fake = FakePi(tmp_path, "run_tool_calls_chatgpt")
+    executor, live = PiExecutor("gpt-5.4", provider="openai"), []
+
+    class Target(CopyTarget):
+        def spawn(self, argv, *, env=None):
+            live.append(json.loads((io_dir / "live.json").read_text("utf-8"))["archive_id"])
+            return super().spawn(argv, env=env)
+    for stem in ("validate-attempt-1", "done-attempt-1"):
+        before = (io_dir / "pi-conversation/session.jsonl").read_bytes() if live else b""
+        assert executor.run_gate(Target(fake), worktree, io_dir, PROMPT, timeout=30,
+                                 archive_stem=stem).ok
+        assert "--session" in fake.argv and "--no-session" not in fake.argv
+    after = (io_dir / "pi-conversation/session.jsonl").read_bytes()
+    assert before and after.startswith(before) and after != before
+    assert live == ["validate-attempt-1-attempt1", "done-attempt-1-attempt1"]
+
+
 def test_a_verifier_is_live_outside_the_job_conversation(tmp_path: Path) -> None:
     """People can follow it while it runs; the job's conversation keeps its bytes."""
     worktree, io_dir = _dirs(tmp_path)

@@ -376,7 +376,10 @@ def diagnose(
             reason, detail = "cleanup-unconfirmed", _NATIVE_LEFT
         elif not reason:
             try:
-                answer = clean.answer(check_answer(final_json_object(result.session.output)))
+                # Read as the model sent it: a mask can break the serialized answer, and
+                # Pi's closing records can push it out of the retained output.
+                answer = clean.answer(
+                    check_answer(final_json_object(result.session.final_message)), result.redact)
             except AnswerError as exc:
                 reason, detail = "invalid-answer", str(exc)
     record = {
@@ -557,10 +560,13 @@ class _Cleaner:
             child, limit, depth=depth + 1, secret=secret or _names_credential(str(key)))
             for key, child in list(item.items())[:40]}
 
-    def answer(self, answer: dict[str, Any]) -> dict[str, Any]:
-        """Mask a credential that a checked answer repeats, within the same limits."""
+    def answer(self, answer: dict[str, Any], redact: Callable[[str], str]) -> dict[str, Any]:
+        """
+        Mask a credential that a checked answer repeats, within the same limits.
+        redact: Masks the credentials of the session, which can be newer than the known ones.
+        """
         def mask(value: str, limit: int) -> str:
-            return self._redact(value)[:limit]
+            return self._redact(redact(value))[:limit]
 
         return {**answer, "cause": mask(answer["cause"], CAUSE_CHARS),
                 "evidence": [mask(item, EVIDENCE_CHARS) for item in answer["evidence"]],

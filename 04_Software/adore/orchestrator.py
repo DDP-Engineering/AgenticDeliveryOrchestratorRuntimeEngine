@@ -1020,13 +1020,13 @@ class Orchestrator:
         """
         Whether Retry has to conduct an AEGIS job at done instead of publishing its candidate.
         True while its verdict is missing or negative and no person approves it, and while the
-                    task is being corrected or, with the verifier on, returned to validate.
+                    task is being corrected or has to return to validate.
         """
         evidence = run.validation_evidence
         if run.workflow == "direct" or not evidence:
             return False
         if not self._task_closed(run):
-            return self._verifies() or verification.corrections_made(evidence) > 0
+            return True
         record = verification.saved_record(evidence)
         return (self._verifies() and not self.config.delivery.require_human_approval
                 and verification.valid_evidence(evidence)
@@ -1631,6 +1631,7 @@ class Orchestrator:
         thread: Human clarification or review discussion for the next bounded attempt.
         """
         failure_context = ""
+        integrated_again = False
         try:
             while run.lifecycle == "working":
                 if self._handoff_at_boundary(run) or self._cancel_if_requested(run):
@@ -1707,6 +1708,7 @@ class Orchestrator:
                     run.validation_evidence["implementation"] = "completed"
                     verification.close_findings(run.validation_evidence)
                     failure_context = ""  # Dealt with; a later correction has its own reason.
+                    integrated_again = False
                     # Persist completion and its recovery stage in one state write:
                     # Retry must not spend another launch after durable success.
                     self._successful_transition(run, "build", "validate")
@@ -1717,7 +1719,8 @@ class Orchestrator:
                 self._checkpoint(run, "ADORE direct implementation")
                 if self._correct_stopped_candidate(run):
                     continue
-                if not self._integrate_target(run):
+                target = self._integrate_target(run)
+                if not target:
                     if run.lifecycle != "working":
                         return
                     run.stage = "build"
@@ -1734,7 +1737,14 @@ class Orchestrator:
                     run.candidate_fingerprint = self.worktrees.candidate_fingerprint(
                         run.run_id, run.base_ref,
                     )
-                    run.candidate_base_ref = self.worktrees.ref_head(run.base_ref)
+                    run.candidate_base_ref = target
+                    if not integrated_again and self.worktrees.ref_head(run.base_ref) != target:
+                        # Another job fetched a newer target meanwhile. Integrate it before a
+                        # verifier or a person looks. Only once for each session of the agent:
+                        # a left-over process could move the reference each time. A later
+                        # freshness check finds what moves after that.
+                        integrated_again = True
+                        continue
                 except IsolationError as exc:
                     self._fail_immediately(run, "CANDIDATE_FINGERPRINT", exc)
                     return
@@ -2147,8 +2157,11 @@ class Orchestrator:
                         run.validation_evidence)
                     self.store.save(run)
                     continue
-                if not self._task_closed(run) and not self._record_aegis_completion(run, task):
-                    return
+                if not self._task_closed(run):
+                    if not self._record_aegis_completion(run, task):
+                        return
+                    if not self._task_closed(run):
+                        continue
                 run.validation_evidence["deviations"] = list(task.deviations)
                 self.store.save(run)
                 if self._cancel_if_requested(run):
@@ -2687,36 +2700,55 @@ class Orchestrator:
 
     # Integration, validation, approval and publication
 
-    def _integrate_target(self, run: RunState) -> bool:
-        """Fetch and integrate the target before each final validation."""
+    def _integrate_target(self, run: RunState) -> str:
+        """
+        Fetch and integrate the target before each final validation.
+        Returns: The target commit that the candidate now contains, or "" when it could not be
+                    integrated.
+        """
         try:
             self._transient(run, "git-fetch", self.worktrees.fetch)
+            target = self.worktrees.ref_head(run.base_ref)
             result = self.worktrees.merge(run.run_id, run.base_ref)
         except _CheckpointHalted:
-            return False
+            return ""
         except IsolationError as exc:
             self._fail_immediately(run, "GIT_INTEGRATION", exc)
-            return False
+            return ""
         if result.ok:
             self._checkpoint(run, f"ADORE integrate {run.base_ref}")
-            return True
+            return target
         evidence = result.stderr or result.stdout or "target merge reported conflicts"
         self._stage_failure(run, "INTEGRATION_CONFLICT", evidence)
-        return False
+        return ""
 
 
     def _record_aegis_completion(
         self, run: RunState, task: AegisTask, *, checkpoint: bool = True,
     ) -> bool:
-        """Record the agent's done journal and exact candidate without running tests."""
+        """
+        Record the agent's done journal and exact candidate without running tests.
+        A candidate without the newest known target is not recorded: another job fetched it
+                    during the validation, or the agent closed the task before ADORE integrated
+                    anything. The agent then has to return the task to validate.
+        Returns: False when the job failed.
+        """
         if checkpoint:
             self._checkpoint(run, f"ADORE completed {run.active_task_id}")
         try:
-            fingerprint = self.worktrees.candidate_fingerprint(run.run_id, run.base_ref)
             target = self.worktrees.ref_head(run.base_ref)
+            integrated = self.worktrees.contains(run.run_id, target)
+            fingerprint = self.worktrees.candidate_fingerprint(run.run_id, run.base_ref)
         except IsolationError as exc:
             self._fail_immediately(run, "CANDIDATE_FINGERPRINT", exc)
             return False
+        if not integrated:
+            run.validation_evidence = self._return_to_validate(run)
+            run.candidate_fingerprint = run.candidate_base_ref = ""
+            self.store.save(run)
+            self.log(f"{run.run_id}: the target moved on to {target[:12]} before the task was "
+                     "closed; it is integrated and validated again")
+            return True
         run.validation_evidence = {
             "source": "agent-aegis-journal", "stage": "done", "task_id": task.task_id,
             "deviations": list(task.deviations),

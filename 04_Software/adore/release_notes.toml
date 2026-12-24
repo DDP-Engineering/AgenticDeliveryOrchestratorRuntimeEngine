@@ -21,6 +21,16 @@ category = "new"
 topic = { en = "Verification before PR", fr = "Vérification avant la PR", de = "Prüfung vor dem PR", ro = "Verificare înainte de PR" }
 text = { en = "A second model can check a job’s change. The job page shows its verdict; ADORE runs no tests.", fr = "Un second modèle peut vérifier la modification. Son verdict est sur la page ; aucun test exécuté.", de = "Ein zweites Modell kann die Änderung prüfen. Die Jobseite zeigt das Urteil; ADORE testet nicht.", ro = "Un al doilea model poate verifica modificarea. Verdictul e pe pagina lucrării; ADORE nu testează." }
 
+[[release.entry]]
+category = "fixed"
+topic = { en = "Target branch", fr = "Branche cible", de = "Zielbranch", ro = "Branch țintă" }
+text = { en = "A target branch that moved during validation is integrated before approval or publication.", fr = "Une branche cible modifiée pendant la validation est intégrée avant l’approbation ou la publication.", de = "Ein Zielbranch, der sich bei der Validierung änderte, wird vor Freigabe oder PR integriert.", ro = "Un branch țintă schimbat în timpul validării este integrat înainte de aprobare sau publicare." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "AEGIS jobs", fr = "Tâches AEGIS", de = "AEGIS-Aufträge", ro = "Lucrări AEGIS" }
+text = { en = "Retry continues a job whose closed task must be validated again. That session is listed too.", fr = "Réessayer poursuit une tâche dont le travail clos doit être revalidé. Cette session est listée.", de = "Wiederholen setzt einen Auftrag fort, dessen Aufgabe neu zu validieren ist. Sitzung ist gelistet.", ro = "Reîncearcă poate continua o lucrare al cărei task se validează din nou. Sesiunea apare în listă." }
+
 [[release]]
 version = "0.23.0"
 date = "2026-12-21"

@@ -249,6 +249,26 @@ def test_prose_and_unknown_words_from_the_model_save_no_answer(job, answer):
     assert "gremlins" not in (job.folder / "diagnosis.json").read_text("utf-8")
 
 
+@pytest.mark.parametrize("key", [SECRET, "budget"])
+@pytest.mark.parametrize("closing", [[], [{"type": "agent_end", "messages": ["x" * 1_100_000]}]])
+def test_a_valid_answer_survives_masking_and_the_closing_records(job, key, closing):
+    """
+    The answer is read as the model sent it, and masked after that.
+    In the serialized answer a mask can replace a word of the closed lists, here for the key of
+                an own server, and Pi's closing records repeat the run and can push it out.
+    """
+    job.env_file.write_text(f"OPENAI_API_KEY={key}\n", encoding="utf-8")
+    runtime = fake_runtime(job.tmp_path, changed(evidence=[f"key {key}"]))
+    lines = runtime.fixture.read_text("utf-8").splitlines(keepends=True)
+    lines[-2:-2] = [json.dumps({"t_ms": 0, "dir": "stdout", "record": record}) + "\n"
+                    for record in closing]
+    runtime.fixture.write_text("".join(lines), encoding="utf-8")
+    record = job.run(runtime=runtime).record
+    assert (record["status"], record["reason"]) == ("completed", "")
+    assert record["answer"]["category"] == "budget"
+    assert record["answer"]["evidence"] == ["key [REDACTED]"]
+
+
 # Which failure
 
 
@@ -716,11 +736,12 @@ def test_tokens_of_the_chatgpt_sign_in_are_masked(job, monkeypatch):
     job.config.executor.provider = "chatgpt"
     monkeypatch.setattr("adore.chatgpt.bearer_token", lambda *_args, **_kwargs: "new-token-3")
     recording(job.store, tool_end(f"env: fake-access-token-1 fake-refresh-1 {SIGNED}", error=True))
-    runtime = fake_runtime(job.tmp_path)
-    diagnose(job.config, job.store, RUN_ID, runtime.runner, job.env_file, popen=runtime.popen,
-             chatgpt_dir=directory)
+    runtime = fake_runtime(job.tmp_path, changed(cause="Pi holds new-token-3."))
+    record = diagnose(job.config, job.store, RUN_ID, runtime.runner, job.env_file,
+                      popen=runtime.popen, chatgpt_dir=directory).record
     packet, _ = sent_packet(runtime)
     assert packet["session"]["last_tool_error"]["text"] == "env: [REDACTED] [REDACTED] [REDACTED]"
+    assert record["answer"]["cause"] == "Pi holds [REDACTED]."  # Issued for this session only.
 
 
 @pytest.mark.parametrize("credential", [SECRET, "glpat-abcdefghij0123456789"])

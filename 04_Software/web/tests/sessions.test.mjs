@@ -19,6 +19,11 @@ test("a verifier session is one of the job's sessions, live and saved",()=>{
     assert.throws(()=>readSessions({sessions:[bad]}),bad.id);
 });
 
+test("the session that returns a closed task is one of the job's sessions",()=>{
+  const saved={...session,id:"done-attempt-1-attempt1",stage:"done",attempt:1};
+  assert.deepEqual(readSessions({sessions:[saved,session]}).map(row=>row.stage),["done","build"]);
+});
+
 test("unfinished tools and thinking survive cursor pages without text deltas",()=>{
   let state={thinking:false,tools:{}};
   state=applySessionActivity(state,{items:[],thinking:true});

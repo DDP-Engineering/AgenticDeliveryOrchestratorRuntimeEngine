@@ -968,6 +968,26 @@ class WorktreeManager:
                              base, "HEAD")
         return files, patch.stdout_bytes
 
+    def contains(self, run_id: str, commit: str) -> bool:
+        """
+        Whether the committed candidate includes a commit of the target.
+        The agent can write the clone's `.git`, so substituted objects, grafts and a commit
+                    graph written there count for nothing.
+        run_id: Stable run identifier.
+        commit: Exact commit identifier.
+        Raises IsolationError: Invalid or unknown commit, or a Git failure.
+        """
+        if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit) is None:
+            raise IsolationError("invalid candidate target commit")
+        self.scrub_container_worktree_config()
+        result = self.runner(
+            ["git", "-C", str(self.path_for(run_id)), "--no-replace-objects",
+             "-c", "core.commitGraph=false", "merge-base", "--is-ancestor", commit, "HEAD"],
+            env={**os.environ, "GIT_GRAFT_FILE": "/dev/null"})
+        if result.timed_out or result.exit_code not in {0, 1}:
+            raise IsolationError("git merge-base failed", result.argv, result.stderr)
+        return result.ok
+
     def ref_head(self, ref: str) -> str:
         """
         Resolve a ref to its exact commit identifier.
@@ -1313,7 +1333,9 @@ class WorktreeManager:
             # Unlike restore, path-limited reset also succeeds for an absent index
             # entry. It never changes working files and removes staged additions.
             git("reset", "-q", "HEAD", "--", *(f":(top,literal){name}" for name in excluded))
-        if not status():
+        # Conflicts resolved to exactly the candidate leave nothing to commit, yet the merge
+        # has to be concluded: until then the candidate does not contain the target.
+        if not status() and not self.merge_in_progress(run_id):
             return False
         untracked = git("ls-files", "--others", "--exclude-standard", "-z")
         additions = git(*staged)
@@ -1329,7 +1351,7 @@ class WorktreeManager:
             if any(path == name or path.startswith(name + "/")
                    for path in all_staged for name in excluded):
                 raise IsolationError("exchange path remained staged; checkpoint refused")
-        if not status():
+        if not status() and not self.merge_in_progress(run_id):
             return False
         git("commit", "-m", message)
         return True

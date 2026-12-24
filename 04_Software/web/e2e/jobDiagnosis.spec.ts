@@ -18,19 +18,19 @@ async function open(page: Page, locale: Locale = "en") {
   await expect(page.locator(".shell")).toBeVisible();
   const me = await (await page.request.get("/api/v1/me")).json();
   expect((await page.request.patch("/api/v1/me/preferences", { headers: { "X-CSRF-Token": me.csrf }, data: { language: locale, theme: "light" } })).ok()).toBe(true);
-  await page.goto("/jobs?project=alpha&run=ux-failed");
+  await page.goto("/jobs?project=alpha&run=ux-diagnosed");
   await page.locator(".job-detail-tabs [role=tab]").nth(2).click();
 }
 
 /** Answer the diagnosis requests with a state that the test changes. */
 async function serve(page: Page, state: View, onStart = () => {}) {
-  await page.route("**/api/v1/jobs/*/ux-failed/diagnosis", async route => {
+  await page.route("**/api/v1/jobs/*/ux-diagnosed/diagnosis", async route => {
     if (route.request().method() === "POST") {
       expect(route.request().headers()["x-csrf-token"]).toBeTruthy();
       onStart();
     }
     const [, project] = route.request().url().match(/jobs\/([0-9a-f]{32})\//)!;
-    await route.fulfill({ json: { project_id: project, run_id: "ux-failed", ...state } });
+    await route.fulfill({ json: { project_id: project, run_id: "ux-diagnosed", ...state } });
   });
 }
 
@@ -103,7 +103,7 @@ for (const locale of ["en", "fr", "de", "ro"] as Locale[]) {
   test(`a diagnosis of an earlier failure says so in ${locale}`, async ({ page }) => {
     const state: View = { diagnosis: { ...saved, status: "running", answer: null, current: false }, can_start: false };
     await serve(page, state);
-    await page.route("**/api/v1/jobs/*/ux-failed", async route => {
+    await page.route("**/api/v1/jobs/*/ux-diagnosed", async route => {
       const response = await route.fetch(), data = await response.json();
       data.job.lifecycle = "working"; data.job.status_group = "active"; data.job.outcome = "";
       await route.fulfill({ response, json: data });
@@ -126,17 +126,17 @@ test("a refused request is explained and a job without a diagnosis shows no pane
   await open(page);
   await expect(page.locator(".job-result")).toBeVisible();
   await expect(page.locator(".job-diagnosis")).toHaveCount(0);
-  await page.unroute("**/api/v1/jobs/*/ux-failed/diagnosis");
+  await page.unroute("**/api/v1/jobs/*/ux-diagnosed/diagnosis");
   let reads = 0;
   Object.assign(state, { diagnosis: null, can_start: true });
-  await page.route("**/api/v1/jobs/*/ux-failed/diagnosis", async route => {
+  await page.route("**/api/v1/jobs/*/ux-diagnosed/diagnosis", async route => {
     if (route.request().method() === "POST") {
       state.diagnosis = { ...saved, status: "running", answer: null };
       return route.fulfill({ status: 409, json: { detail: { code: "diagnosis_active" } } });
     }
     reads++;
     const [, project] = route.request().url().match(/jobs\/([0-9a-f]{32})\//)!;
-    await route.fulfill({ json: { project_id: project, run_id: "ux-failed", ...state } });
+    await route.fulfill({ json: { project_id: project, run_id: "ux-diagnosed", ...state } });
   });
   await page.reload();
   await page.locator(".job-detail-tabs [role=tab]").nth(2).click();
@@ -154,8 +154,8 @@ test("a refused request is explained and a job without a diagnosis shows no pane
 
 test("a failed read is reported for a failed job only", async ({ page }) => {
   let working = true, reads = 0;
-  await page.route("**/api/v1/jobs/*/ux-failed/diagnosis", route => { reads++; return route.fulfill({ status: 503, json: { detail: { code: "diagnosis_corrupt" } } }); });
-  await page.route("**/api/v1/jobs/*/ux-failed", async route => {
+  await page.route("**/api/v1/jobs/*/ux-diagnosed/diagnosis", route => { reads++; return route.fulfill({ status: 503, json: { detail: { code: "diagnosis_corrupt" } } }); });
+  await page.route("**/api/v1/jobs/*/ux-diagnosed", async route => {
     const response = await route.fetch(), data = await response.json();
     if (working) Object.assign(data.job, { lifecycle: "working", status_group: "active", outcome: "" });
     await route.fulfill({ response, json: data });
