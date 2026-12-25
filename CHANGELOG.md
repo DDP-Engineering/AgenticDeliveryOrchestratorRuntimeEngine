@@ -17,6 +17,8 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Count the corrections after an AI review on their own in Statistics and its CSV export.
 - Serve HTTPS directly on a network address with `adore-web --tls-cert <file> --tls-key <file>`. The key must be readable only by the account that runs ADORE. Plain HTTP stays limited to loopback, also behind a TLS proxy.
 - Show the source commit of the installed package under About, with `dirty` when it contains uncommitted changes. Without a package About says "Source checkout" or why the commit is unknown. Only signed-in users see it; the health check is unchanged.
+- Install the offline Linux package as two systemd services with `./adore-server.sh install`, over HTTPS with `--listen`, `--tls-cert` and `--tls-key`. The same command repairs an installation, and a failed start leaves no units behind. `--dry-run` shows the steps and changes nothing.
+- Show the state of a server with `adore-server status`: version and commit, services, health, address, active jobs, and the Pi version of each project image.
 - Record the source commit and the dirty mark in a package's `manifest.json`. The package check refuses a missing or malformed commit.
 
 ### Changed

@@ -37,6 +37,11 @@ topic = { en = "Running build", fr = "Build en cours", de = "Laufender Build", r
 text = { en = "About shows the commit of the installed package, to tell builds of one version apart.", fr = "À propos affiche le commit du paquet installé pour distinguer les builds d’une même version.", de = "Über ADORE zeigt den Commit des Pakets und unterscheidet so Builds derselben Version.", ro = "Despre arată commitul pachetului instalat, ca să deosebești build-urile aceleiași versiuni." }
 
 [[release.entry]]
+category = "new"
+topic = { en = "Linux server", fr = "Serveur Linux", de = "Linux-Server", ro = "Server Linux" }
+text = { en = "One command installs ADORE as services on a Linux server; another shows their state.", fr = "Une commande installe ADORE comme services sur un serveur Linux ; une autre montre leur état.", de = "Ein Befehl installiert ADORE als Dienste auf einem Linux-Server, ein anderer zeigt den Zustand.", ro = "O comandă instalează ADORE ca servicii pe un server Linux; alta le arată starea." }
+
+[[release.entry]]
 category = "improved"
 topic = { en = "Revision limit", fr = "Limite de révisions", de = "Revisionslimit", ro = "Limita reviziilor" }
 text = { en = "Without a round or budget left, the revision label gets a comment; the job stays in review.", fr = "Sans tour ni budget restant, l’étiquette reçoit un commentaire ; la tâche reste en revue.", de = "Ohne Runde oder Budget erhält das Label einen Kommentar; der Auftrag bleibt im Review.", ro = "Fără runde sau buget, eticheta primește un comentariu; lucrarea rămâne în review." }

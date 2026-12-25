@@ -1,0 +1,28 @@
+# Written by adore-server. Do not edit it or add override files:
+# adore-server compares this file with its own text.
+[Unit]
+Description=ADORE worker
+Wants=network-online.target
+After=network-online.target docker.service
+RequiresMountsFor=@ROOT@ @HOME@
+
+[Service]
+Type=simple
+User=@USER@
+UMask=0077
+LimitNOFILE=524288
+# Native jobs run in their own control groups below this service.
+Delegate=yes
+Environment=ADORE_LOCAL_CGROUP_ROOT=/sys/fs/cgroup/system.slice/adore-web-worker.service
+Environment=ADORE_HOME=@HOME@
+Environment=HOME=@ACCOUNT_HOME@
+Environment=PATH=@PATH@
+Environment=PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+UnsetEnvironment=PYTHONPATH PYTHONHOME PYTHONSTARTUP VIRTUAL_ENV WEB_CONCURRENCY
+ExecStart=@PYTHON@ -I -B -m adore.web.commands --home @HOME@
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

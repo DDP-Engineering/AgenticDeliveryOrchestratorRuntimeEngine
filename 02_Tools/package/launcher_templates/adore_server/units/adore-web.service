@@ -1,0 +1,26 @@
+# Written by adore-server. Do not edit it or add override files:
+# adore-server compares this file with its own text.
+[Unit]
+Description=ADORE web interface
+Wants=network-online.target
+After=network-online.target docker.service
+RequiresMountsFor=@ROOT@ @HOME@
+
+[Service]
+Type=simple
+User=@USER@
+UMask=0077
+LimitNOFILE=524288
+NoNewPrivileges=yes
+Environment=ADORE_HOME=@HOME@
+Environment=HOME=@ACCOUNT_HOME@
+Environment=PATH=@PATH@
+Environment=PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+UnsetEnvironment=PYTHONPATH PYTHONHOME PYTHONSTARTUP VIRTUAL_ENV WEB_CONCURRENCY
+ExecStart=@PYTHON@ -I -B -m adore.web.server --home @HOME@ @LISTEN@
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

@@ -49,6 +49,12 @@ for the included launcher and runtime contracts.
   static-asset licensing/fingerprints. `package/launcher_templates/` owns the
   shipped Start/Stop/CLI wrappers and launcher. Existing distribution-contract
   tests live in `package/tests/`.
+- `package/launcher_templates/adore-server.sh` with the folder `adore_server/` installs an
+  extracted Linux package as systemd services, see
+  [Server installation](Component_Portable_Distribution.md#server-installation). The builder copies
+  both into the Linux package only. `check_release_consistency.py` lists the files in
+  `SERVER_FILES`; a missing, additional or misplaced one makes an archive invalid. A new file
+  of the command must be added there.
 
 ## 3. Inputs and outputs
 
@@ -153,7 +159,8 @@ adore-web-worker for the same absolute home/account. That supervisor owns projec
 workers and configuration work. Never run an additional standalone CLI poller for
 a profile managed by the web supervisor. Custom service supervision follows the
 same pair/ownership boundary. See [Web worker](Component_Web_Worker.md) and
-[Portable distribution](Component_Portable_Distribution.md).
+[Portable distribution](Component_Portable_Distribution.md). On a Linux server,
+`adore-server` of the package installs this pair as services.
 
 Setup/service scripts are maintained directly as repository tools. Do not add or
 run automated deployment/environment setup tests for them.

@@ -2,7 +2,8 @@
 
 Sources: `02_Tools/package/create_delivery_package.py`, `02_Tools/package/launcher_templates/`,
 `02_Tools/package/source_revision.py`, `02_Tools/package/verify_delivery_package.py`,
-`02_Tools/package/tests/test_delivery_package.py`.
+`02_Tools/package/tests/test_delivery_package.py`. `adore-server` is described in
+[Server installation](#server-installation).
 
 ## 1. Purpose
 
@@ -28,7 +29,8 @@ Application code remains in `04_Software/`.
 
 Offline native delivery includes Node 22.23.4, Pi 1.11.0, pi-web-access 0.46.0, fd 10.5.1
 and ripgrep 15.2.0. Git, forge authentication, project toolchain provisioning, model credentials,
-containers and service-manager installation remain project/operator setup.
+and containers remain project/operator setup. The Linux package can install itself as
+systemd services.
 `--runtime-mode online` omits the native payload. It still includes Python and
 application dependencies, so the interface opens offline; native execution needs
 host Node 22.23.4+ in the 22.x line with npm and registry access for `pi install`.
@@ -139,13 +141,67 @@ Linux can use `python3` for these tooling commands. User startup is
 `Start-ADORE.cmd` on Windows or `./start-adore.sh` on Linux. See the copied
 `02_Tools/package/launcher_templates/README.md` for data, logs, updates, shutdown and optional flags.
 
+## Server installation
+
+`adore-server.sh` starts the folder `adore_server/` with the package's Python. Its modules:
+`layout.py` (folders, `deployment.json`, release identity), `services.py` (units, sudo, health),
+`checks.py`, `install.py`, `status.py` and the templates in `units/`. Only the offline Linux x64
+package with systemd is supported. Commands: `install` and `status`; options are in the
+package README.
+
+```text
+<root>/                        default ~/apps/adore, mode 0700
+  releases/<version>-<commit>/ one package, never changed; a copy in progress is .incoming-*
+  current -> releases/...      the only program path in the units
+  deployment.json              schema 1: current, previous, time, result, settings
+  backups/<time>/              unit files that --replace-units replaced
+```
+
+- `<commit>` has the eight characters that About shows. A dirty build gets
+  `-dirty-<8 characters of the manifest's SHA-256>`, because two dirty builds of one commit can
+  differ. A release folder that holds another build of the same commit is refused.
+- `settings` in `deployment.json` holds data folder, address, port and certificate paths. They are
+  the only source for options that a later `install` leaves out, and for `status`.
+- `install` checks everything first and changes nothing when it refuses: account (not root), host,
+  package, paths, file owners, other `current`, unit files, another ADORE on the data folder,
+  address and certificate, free space, full package verification, then `sudo`.
+- Unit files with other content, linked or masked units and override files are never overwritten.
+  `--replace-units` replaces only plain files of stopped services. The message names the
+  directives of the old file without their values, which can be secrets.
+- One command works on a host at a time (`flock` on `/etc/systemd/system`, no lock file).
+- A failed or stopped installation removes its units and `current`; a repair returns to the state
+  before it. The verified release folder stays. After a killed command, or when the terminal is
+  lost while the services start and `sudo` cannot ask again, the same command finishes.
+- `sudo` runs only `install`, `mv`, `rm`, `systemctl` and `journalctl`, never a shell.
+
+The worker has `Delegate=yes`, and `ADORE_LOCAL_CGROUP_ROOT` names its own control group, because
+native jobs run in control groups below it. The web service needs neither: it only stores requests
+such as Test AI, and the worker runs them. Only the web service has `NoNewPrivileges`.
+
+`status` reads the services, the public health and readiness addresses, job states and
+`web.db` in read-only mode. For the Pi version it starts a short-lived container of each project
+image without network. A part that cannot be read is named as such. A job counts as active in the
+states working, publishing and handoff-pending, or while a process conducts it.
+
+Reuse for update and rollback: `Layout.switch`, `read_release`, `check_release`, `render_units`,
+`check_units`, `write_unit`, `Sudo.systemctl`, `wait_until_running`, `read_active_work` and
+`read_images`. The printed optional sudo rule allows exactly `systemctl start` and `stop` for one
+unit per call, so these calls must keep that form.
+
+There is no uninstall command. To remove an installation, stop and disable both units, delete
+their files in `/etc/systemd/system`, run `systemctl daemon-reload`, then delete `<root>` and
+`~/.local/bin/adore-server`. The data folder is separate.
+
+Deployment scripts have no automated tests; they are checked live on an Ubuntu 24.04 with systemd.
+
 ## 9. Validation And Tests
 
 `python -m unittest discover -s 02_Tools/package/tests -p test_delivery_package.py -v` covers
 complete manifests, tampering, missing/unlisted files, invalid external paths,
 host/schema mismatches, malformed launch limits and unsupported output overrides. It also covers
 the source commit: clean, changed and marked checkouts in temporary repositories, copies without
-Git data, and archives whose manifest has a missing or malformed commit.
+Git data, and archives whose manifest has a missing or malformed commit. The files of
+`adore-server` must be in the Linux package and must not be in the Windows package.
 
 The commit is checked by `verify_delivery_package.py`, `check_release_consistency.py` and the
 launcher's `--verify`. Normal startup does not check it: a damaged commit never keeps ADORE from

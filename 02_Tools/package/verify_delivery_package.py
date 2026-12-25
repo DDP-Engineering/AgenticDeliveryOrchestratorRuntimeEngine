@@ -149,6 +149,10 @@ def test_archive(argv: list[str] | None, resources: ExitStack) -> int:
     print(f"Package source: commit {commit}{', dirty' if dirty else ''}", flush=True)
     result = run(cli, ["--help"])
     check(result.returncode == 0, "included CLI runs with no installed Python")
+    if not WINDOWS:
+        result = run("adore-server.sh", ["--help"])
+        check(result.returncode == 0 and "install" in result.stdout and "status" in result.stdout,
+              "included server command runs with no installed Python")
     result = subprocess.run([str(python), "-I", "-c",
                              "import adore.web.commands, sys; print(sys.dont_write_bytecode)"],
                             cwd=work, env=env, capture_output=True, text=True,

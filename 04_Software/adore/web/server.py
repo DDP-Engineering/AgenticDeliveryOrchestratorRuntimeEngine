@@ -139,20 +139,33 @@ def _check_address(host: str, port: int, *, secure: bool) -> None:
             f"cannot listen on {host} port {port}: this host does not have the address")
 
 
+def check_listener(host: str, port: int, cert: Path | None,
+                   key: Path | None) -> ssl.SSLContext | None:
+    """
+    Refuse listen options that would stop the start, without opening the ADORE home.
+    Returns: The loaded TLS context, or None for plain HTTP on loopback.
+    Raises StartError: One line with the cause.
+    """
+    if (cert is None) != (key is None):
+        raise StartError("--tls-cert and --tls-key must be given together")
+    context = None
+    if cert is not None and key is not None:
+        context = _tls_context(cert, key)
+    elif host not in _LOOPBACK:
+        raise _plain_http_refused(host)
+    _check_address(host, port, secure=context is not None)
+    return context
+
+
 def _start(args: argparse.Namespace) -> None:
     """Check everything that can refuse the start, then serve until the process is stopped."""
-    if (args.tls_cert is None) != (args.tls_key is None):
-        raise StartError("--tls-cert and --tls-key must be given together")
-    if args.tls_cert is not None:
-        context = _tls_context(args.tls_cert, args.tls_key)
+    context = check_listener(args.host, args.port, args.tls_cert, args.tls_key)
+    if context is not None:
         # The browser is connected directly, so nobody may speak for another client.
         options = {"proxy_headers": False, "timeout_graceful_shutdown": _STOP_SECONDS,
                    "ssl_context_factory": lambda _config, _default: context}
-    elif args.host in _LOOPBACK:
-        options = {"proxy_headers": True, "forwarded_allow_ips": "127.0.0.1,::1"}
     else:
-        raise _plain_http_refused(args.host)
-    _check_address(args.host, args.port, secure=args.tls_cert is not None)
+        options = {"proxy_headers": True, "forwarded_allow_ips": "127.0.0.1,::1"}
     try:
         app = create_app(args.home)
     except (WebStoreError, OSError) as exc:

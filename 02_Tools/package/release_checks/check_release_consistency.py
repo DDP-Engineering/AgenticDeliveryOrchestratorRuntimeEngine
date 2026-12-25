@@ -51,6 +51,13 @@ EXPECTED_ARTIFACTS = {
 EXPECTED_IMAGE_ARTIFACTS = {
     f"adore-{EXPECTED_VERSION}-{role}-linux-x64.tar.gz" for role in ("executor-base",)
 }
+#: The command that runs ADORE as services; only the Linux package has it.
+SERVER_FILES = {
+    "adore-server.sh",
+    *(f"adore_server/{name}.py" for name in (
+        "__init__", "__main__", "checks", "install", "layout", "services", "status")),
+    *(f"adore_server/units/{name}.service" for name in ("adore-web", "adore-web-worker")),
+}
 TEXT_SUFFIXES = {
     ".bat",
     ".cfg",
@@ -360,6 +367,22 @@ def _check_artifacts(root: Path, require_artifacts: bool, issues: list[str]) -> 
             issues.append(f"{name}: invalid image archive: {exc}")
 
 
+def _check_server_files(system: str, files: object) -> None:
+    """
+    Require the server command in the Linux package and refuse it in the Windows package.
+    system: "windows" or "linux".
+    files: File inventory of the package manifest.
+    Raises ValueError: The message names the files.
+    """
+    names = set(files) if isinstance(files, dict) else set()
+    found = {name for name in names
+             if name == "adore-server.sh" or name.startswith("adore_server/")}
+    wrong = found ^ (SERVER_FILES if system == "linux" else set())
+    if wrong:
+        raise ValueError("server command files are missing or unexpected: "
+                         + ", ".join(sorted(wrong)))
+
+
 def _check_portable_artifact(artifact: Path, issues: list[str]) -> None:
     """
     Check archive release metadata and an optional adjacent SHA-256 file.
@@ -404,6 +427,7 @@ def _check_portable_artifact(artifact: Path, issues: list[str]) -> None:
             or not isinstance(metadata.get("dirty"), bool)
         ):
             raise ValueError("portable manifest does not name a valid source commit")
+        _check_server_files(system, metadata.get("files"))
         checksum = artifact.with_name(artifact.name + ".sha256")
         if checksum.exists() or checksum.is_symlink():
             if checksum.is_symlink() or checksum.stat().st_size > 4096:

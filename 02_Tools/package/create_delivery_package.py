@@ -63,6 +63,24 @@ def copy_user_documentation(destination: Path, *, source: Path | None = None) ->
         shutil.copy2(path, destination / name)
 
 
+def copy_launcher_files(destination: Path, system: str) -> None:
+    """
+    Copy the start files of one system; only the Linux package gets the server command.
+    destination: Top folder of the staged package.
+    system: "windows" or "linux".
+    """
+    templates = REPO / "02_Tools/package/launcher_templates"
+    foreign = {".pth", ".sh" if system == "windows" else ".cmd"}
+    for source in templates.iterdir():
+        if source.is_file() and source.suffix not in foreign:
+            shutil.copy2(source, destination / source.name)
+            if source.suffix == ".sh":
+                (destination / source.name).chmod(0o755)
+    if system == "linux":
+        shutil.copytree(templates / "adore_server", destination / "adore_server",
+                        ignore=shutil.ignore_patterns("__pycache__"))
+
+
 def run(argv: list[str], cwd: Path) -> str:
     """
     Run a build command with a thirty-minute upper bound.
@@ -331,17 +349,7 @@ def main(argv: list[str] | None = None) -> int:
             ],
             bundle,
         )
-        for source in (REPO / "02_Tools/package/launcher_templates").iterdir():
-            if (
-                source.is_file()
-                and source.suffix != ".pth"
-                and (system == "windows" or source.suffix != ".cmd")
-            ):
-                if system == "windows" and source.suffix == ".sh":
-                    continue
-                shutil.copy2(source, bundle / source.name)
-                if source.suffix == ".sh":
-                    (bundle / source.name).chmod(0o755)
+        copy_launcher_files(bundle, system)
         shutil.copy2(REPO / "LICENSE.txt", bundle / "LICENSE.txt")
         shutil.copy2(REPO / "REUSE.toml", bundle / "REUSE.toml")
         shutil.copytree(

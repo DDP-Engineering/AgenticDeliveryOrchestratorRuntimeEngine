@@ -213,14 +213,16 @@ class SourceCommit(unittest.TestCase):
         build.assert_not_called()
 
 
-class ArchiveSourceCommit(unittest.TestCase):
-    """The check of a finished archive requires its source commit."""
+class ArchiveContract(unittest.TestCase):
+    """The check of a finished archive requires its source commit and the files of its system."""
 
     def check(self, system: str, changes: dict) -> list[str]:
         """Check a minimal archive; a change to None removes the field."""
         manifest = {"schema": 1, "version": RELEASE.EXPECTED_VERSION, "commit": "a" * 40,
                     "dirty": False, "system": system, "architecture": "x64",
-                    "runtime_delivery": "offline", **changes}
+                    "runtime_delivery": "offline",
+                    "files": dict.fromkeys(RELEASE.SERVER_FILES if system == "linux" else (),
+                                           "0" * 64), **changes}
         name = f"adore-{RELEASE.EXPECTED_VERSION}-offline-{system}-x64"
         with tempfile.TemporaryDirectory(prefix="portable-unit-", dir=WORK) as temporary:
             data = json.dumps({key: value for key, value in manifest.items()
@@ -248,6 +250,31 @@ class ArchiveSourceCommit(unittest.TestCase):
                     issues = self.check(system, changes)
                     self.assertEqual(len(issues), 1)
                     self.assertIn("source commit", issues[0])
+
+    def test_server_command_belongs_only_to_the_linux_package(self) -> None:
+        """A missing part, a leftover and any part in the Windows package are named."""
+        complete = dict.fromkeys(RELEASE.SERVER_FILES, "0" * 64)
+        for name in sorted(RELEASE.SERVER_FILES):
+            with self.subTest(name=name):
+                (missing,) = self.check("linux", {"files": {
+                    key: value for key, value in complete.items() if key != name}})
+                self.assertIn(name, missing)
+                (unexpected,) = self.check("windows", {"files": {name: "0" * 64}})
+                self.assertIn(name, unexpected)
+        (leftover,) = self.check("linux", {"files": {**complete, "adore_server/old.py": "0" * 64}})
+        self.assertIn("adore_server/old.py", leftover)
+
+    def test_packager_copies_the_server_command_only_for_linux(self) -> None:
+        """The copied start files are exactly those of the system, without caches."""
+        for system, expected in (("linux", RELEASE.SERVER_FILES), ("windows", set())):
+            with self.subTest(system=system), tempfile.TemporaryDirectory() as temporary:
+                PACKAGER.copy_launcher_files(Path(temporary), system)
+                files = {path.relative_to(temporary).as_posix()
+                         for path in Path(temporary).rglob("*") if path.is_file()}
+                self.assertEqual({name for name in files if "server" in name}, expected)
+                self.assertIn("launch.py", files)
+                self.assertEqual("Start-ADORE.cmd" in files, system == "windows")
+                self.assertEqual("start-adore.sh" in files, system == "linux")
 
 
 class PortableDelivery(unittest.TestCase):

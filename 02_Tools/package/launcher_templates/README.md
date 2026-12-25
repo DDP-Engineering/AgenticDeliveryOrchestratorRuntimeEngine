@@ -32,6 +32,29 @@ in a browser on that machine. Press Ctrl+C or run `./stop-adore.sh` to stop.
 The server listens only on loopback. The administrator guide describes HTTPS
 access from other machines.
 
+## Linux server with systemd
+
+`adore-server.sh` in the offline Linux package runs ADORE as two services that start
+with the server. Run it as the account that will run ADORE, not as root. It asks for
+`sudo` only to install, start and stop the services.
+
+```sh
+./adore-server.sh install --listen 192.0.2.10:18443 --tls-cert <file> --tls-key <file>
+adore-server status
+```
+
+- Without `--listen`, ADORE listens on `127.0.0.1:8765`. Another address needs a certificate.
+- `--dry-run` checks everything, shows the steps and both unit files, and changes nothing.
+- `--root <folder>` selects the installation folder (default `~/apps/adore`),
+  `--home <folder>` the data folder. Paths must not contain spaces, quotes, `%` or backslashes.
+- The package is copied; you can delete the extracted folder afterwards.
+- The same command again repairs missing parts, also after an interruption. Options that you
+  leave out keep their values.
+- A unit file with other content stops the installation and is shown. `--replace-units`
+  saves such a file in `<root>/backups/` and replaces it; stop its service first.
+- `status` needs no `sudo`. It ends with code 0 only when both services run and are ready.
+- Do not use the start and stop scripts for the data folder of the services.
+
 ## Package verification
 
 Normal startup checks package metadata and the application version, then starts
