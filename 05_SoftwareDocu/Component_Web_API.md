@@ -10,10 +10,8 @@ services rather than implementing a second orchestration engine.
 
 Three small modules beside it belong to this component:
 
-- `adore/web/server.py` is the `adore-web` entry point. It takes `--home`,
-  `--host` and `--port`, refuses any host but loopback and runs Uvicorn with
-  forwarded headers trusted from loopback only, so remote access goes through a
-  TLS reverse proxy on the same host.
+- `adore/web/server.py` is the `adore-web` entry point; see
+  [Listener and HTTPS](#listener-and-https).
 - `adore/web/tickets.py` holds the helpers of the ticket routes: `ticket_view`
   lists a project's open tickets with their pickup eligibility and job state,
   `comment_view` reads one ticket's comments, and `existing_job` and
@@ -27,6 +25,33 @@ Three small modules beside it belong to this component:
 The application's generated OpenAPI contract is the route/parameter reference.
 This document records ownership and trust boundaries; specialized contracts live
 in the linked component documents.
+
+## Listener and HTTPS
+
+`adore-web` takes `--home`, `--host`, `--port`, `--tls-cert` and `--tls-key`.
+
+| Start | Address | Forwarding headers |
+|---|---|---|
+| Without TLS options | loopback only | trusted from loopback, for a TLS reverse proxy on the same host |
+| With both TLS options | any address of the host | ignored from every client |
+
+HTTPS uses TLS 1.2 or newer. The session cookie is Secure because the request
+itself is HTTPS, and the sign-in limit counts the address of the connection. At
+a stop, open HTTPS requests get 30 seconds.
+
+`_tls_context` loads certificate and key once and gives Uvicorn the finished
+context. The key must be a regular file without a passphrase. On POSIX it must
+belong to the account that runs ADORE and give no access to group or others; a
+symbolic link is followed and the file behind it is checked. The checked and the
+loaded key are the same open file. ADORE keeps paths only, and no message
+contains key content. Windows has no POSIX modes: ADORE starts and prints one
+warning that it does not check who can read the key.
+
+A refused start prints one line, `adore-web: error: <cause>`, and exits with
+code 2. This covers options, certificate, key, address and an ADORE home that
+cannot be opened. The address is tested before the home is opened. If another
+program takes it in the moment before Uvicorn listens, Uvicorn reports that and
+exits with code 3.
 
 ## Authentication and authorization
 

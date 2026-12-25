@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-0b250f45"
+
+title = "Say that Windows key permissions are not checked"
+
+status = "active"
+
+requirement = """Where the host has no POSIX file modes, the web server shall start with the given TLS key and print one warning that it does not check who can read the key file."""
+
+verification = """Start with a valid certificate and key while the platform is Windows: the start succeeds and standard error has one warning line that names the key file. On POSIX there is no such line."""
+
+affected_paths = ["04_Software/adore/web/server.py"]
+
+linked_tests = ["04_Software/tests/test_web_server.py::test_https_start_trusts_no_proxy_and_warns_only_on_windows"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-25
+updated = 2026-12-25

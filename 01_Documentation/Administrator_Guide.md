@@ -134,10 +134,40 @@ history. There is no automatic job-history expiry or individual GUI Delete actio
 
 ## Access and advanced commands
 
-The portable launcher listens on loopback. Remote access requires administrator-
-managed TLS reverse-proxy deployment; a browser on another computer does not
-change where jobs execute. Keep remote deployment and service configuration under
-host administration.
+The portable launcher listens on loopback. For access from other computers, run
+the web service `adore-web` in one of the two ways below, next to one
+`adore-web-worker` with the same `--home`. Jobs still run on the ADORE host.
+Change the initial administrator password on loopback before you open the address.
+
+The delivery package has no `adore-web` command. In its folder on Linux, use
+`python/bin/python3.12 -I -B -m adore.web.server` for `adore-web` and
+`python/bin/python3.12 -I -B -m adore.web.commands` for `adore-web-worker`; on
+Windows, use `python\python.exe` with the same arguments.
+
+### HTTPS from ADORE
+
+```sh
+adore-web --home <ADORE_HOME> --host 192.0.2.10 --port 18443 --tls-cert <file> --tls-key <file>
+```
+
+- Both files are PEM. The certificate file holds the server certificate first, then
+  its chain, and never the key: ADORE does not check who can read this file.
+  ADORE creates no certificates.
+- The key has no passphrase, belongs to the account that runs ADORE and has mode
+  `0600`. ADORE refuses a key that other accounts can open. A symbolic link is
+  allowed; the file behind it counts.
+- On Windows, ADORE cannot check this and prints a warning. Restrict the key to the
+  service account in the file's security settings.
+- Restart the web service after a certificate renewal; it keeps the old one until then.
+- Forwarding headers are ignored. Do not put a proxy in front of this address.
+
+A refused start prints one line with the cause and exits with code 2.
+
+### A reverse proxy in front of ADORE
+
+Without the two TLS options, ADORE serves plain HTTP on loopback only. Run the TLS
+proxy on the same host and let it overwrite `X-Forwarded-Proto` and
+`X-Forwarded-For`; ADORE trusts these headers from loopback.
 
 For command help, use **ADORE.cmd --help** on Windows or **./adore.sh --help** on
 Linux. The package-root README documents launcher arguments. The in-app help

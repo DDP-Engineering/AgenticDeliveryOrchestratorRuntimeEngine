@@ -11,9 +11,9 @@ title = "Enforce the web listener and secure session-cookie boundary"
 
 status = "active"
 
-requirement = "The web server shall reject a plain-HTTP non-loopback listener, issue secure protected session cookies for trusted HTTPS requests and ignore forwarding headers from untrusted clients."
+requirement = "The web server shall refuse to listen outside loopback without a TLS certificate and key, issue secure protected session cookies for trusted HTTPS requests, and accept forwarding headers only from a loopback proxy in front of its plain-HTTP listener."
 
-verification = "Use offline server and API fixtures to cover loopback startup, non-loopback refusal and cookie/header handling without installing a service or proxy."
+verification = "Use offline server and API fixtures to cover loopback startup, refusal of a network address without a certificate, and cookie/header handling without installing a service or proxy."
 
 affected_paths = ["04_Software/adore/web/server.py", "04_Software/adore/web/app.py"]
 
@@ -27,4 +27,4 @@ rationale = ""
 
 created = 2026-09-30
 
-updated = 2026-11-15
+updated = 2026-12-25

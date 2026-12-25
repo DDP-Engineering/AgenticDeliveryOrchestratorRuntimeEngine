@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-PLAT-3f7b7801"
+
+title = "Serve HTTPS with an own certificate"
+
+status = "active"
+
+requirement = """When the operator starts the web server with --tls-cert and --tls-key, the server shall serve only HTTPS with that certificate on the chosen loopback or network address and ignore the forwarding headers of every client."""
+
+verification = """Start the real server with a certificate made during the test on an address that plain HTTP may not use, and on a network address of the host where the test system has one. Sign in over HTTPS with verified certificate: the cookie is Secure. A plain HTTP request gets no answer. Forged X-Forwarded-Proto and X-Forwarded-For headers from a loopback client change neither the Secure cookie nor the address of the sign-in limit."""
+
+affected_paths = ["04_Software/adore/web/server.py"]
+
+linked_tests = ["04_Software/tests/test_web_server.py::test_https_serves_and_ignores_forged_forwarding_headers", "04_Software/tests/test_web_server.py::test_https_serves_on_a_network_address", "04_Software/tests/test_web_server.py::test_https_start_trusts_no_proxy_and_warns_only_on_windows"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-25
+updated = 2026-12-25

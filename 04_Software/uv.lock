@@ -36,7 +36,7 @@ requires-dist = [
     { name = "pydantic", marker = "extra == 'web'", specifier = ">=2.13,<3" },
     { name = "starlette", marker = "extra == 'web'", specifier = ">=1.7,<2" },
     { name = "tzdata", marker = "extra == 'web'", specifier = ">=2026.4" },
-    { name = "uvicorn", marker = "extra == 'web'", specifier = ">=0.35,<1" },
+    { name = "uvicorn", marker = "extra == 'web'", specifier = ">=0.54,<1" },
 ]
 provides-extras = ["web"]
 

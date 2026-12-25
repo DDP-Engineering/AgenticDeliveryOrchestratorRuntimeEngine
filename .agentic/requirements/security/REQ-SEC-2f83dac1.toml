@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-2f83dac1"
+
+title = "Refuse a TLS key that other accounts can read"
+
+status = "active"
+
+requirement = """If the TLS key file on a host with POSIX file modes belongs to another account than the one that runs the web server or grants its group or others any access, then the web server shall refuse to start and name the file and mode 0600."""
+
+verification = """On POSIX, start with a key of mode 0640, 0604 and 0620, with a symbolic link to such a key and with a key owned by another account: each start is refused with the file name and 0600. Modes 0600 and 0400 are accepted, also through a symbolic link."""
+
+affected_paths = ["04_Software/adore/web/server.py"]
+
+linked_tests = ["04_Software/tests/test_web_server.py::test_key_open_to_other_accounts_is_refused", "04_Software/tests/test_web_server.py::test_key_of_another_account_is_refused", "04_Software/tests/test_web_server.py::test_private_key_behind_a_link_is_accepted"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-25
+updated = 2026-12-25

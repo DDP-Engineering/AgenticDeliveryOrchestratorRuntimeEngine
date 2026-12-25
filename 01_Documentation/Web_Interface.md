@@ -298,7 +298,9 @@ Run one supervisor per home, without another CLI loop over those profiles. The
 portable application's Start/Stop manages the process tree. Service-host setup is
 in [deployment tools](../02_Tools/setup/README.md).
 
-Use HTTPS for access beyond a trusted local endpoint. Protect the home, logs,
+Use HTTPS for access from other computers: with ADORE's own certificate options or
+through a TLS proxy, see [Administration](Administrator_Guide.md#access-and-advanced-commands).
+Protect the home, logs,
 backups, TLS material and credentials with the service account's permissions.
 Do not expose session recordings or raw exports as public files.
 

@@ -27,6 +27,11 @@ topic = { en = "AI review cost", fr = "Coût de la revue IA", de = "Kosten des K
 text = { en = "Each review and each correction uses the model and the job's budget. ADORE runs no tests.", fr = "Chaque revue et chaque correction consomment modèle et budget. ADORE n’exécute aucun test.", de = "Jedes Review und jede Korrektur kostet Modellnutzung und Budget. ADORE führt keine Tests aus.", ro = "Fiecare review și corectare consumă modelul și bugetul lucrării. ADORE nu rulează teste." }
 
 [[release.entry]]
+category = "new"
+topic = { en = "HTTPS", fr = "HTTPS", de = "HTTPS", ro = "HTTPS" }
+text = { en = "The web server can serve HTTPS on the network with your certificate, without a proxy.", fr = "Le serveur web peut servir HTTPS sur le réseau avec votre certificat, sans proxy.", de = "Der Webserver kann HTTPS mit Ihrem Zertifikat im Netzwerk anbieten, ohne Proxy.", ro = "Serverul web poate oferi HTTPS în rețea cu certificatul tău, fără proxy." }
+
+[[release.entry]]
 category = "improved"
 topic = { en = "Revision limit", fr = "Limite de révisions", de = "Revisionslimit", ro = "Limita reviziilor" }
 text = { en = "Without a round or budget left, the revision label gets a comment; the job stays in review.", fr = "Sans tour ni budget restant, l’étiquette reçoit un commentaire ; la tâche reste en revue.", de = "Ohne Runde oder Budget erhält das Label einen Kommentar; der Auftrag bleibt im Review.", ro = "Fără runde sau buget, eticheta primește un comentariu; lucrarea rămâne în review." }

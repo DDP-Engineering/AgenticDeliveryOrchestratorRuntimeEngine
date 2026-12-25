@@ -196,8 +196,9 @@ and isolated accounts.
 ## 10. Limitations
 
 This is a single-host store. There is no email password recovery or
-multi-host dispatch. The account lockout key uses the direct client address;
-a reverse proxy should preserve a stable trusted address policy.
+multi-host dispatch. The account lockout key uses the address of the client.
+Behind a proxy on loopback it comes from `X-Forwarded-For`, which the proxy must
+overwrite; with direct HTTPS it is the address of the connection.
 
 ## Deleted-job usage projection boundary
 

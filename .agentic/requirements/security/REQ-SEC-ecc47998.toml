@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-SEC-ecc47998"
+
+title = "Serve with the TLS key that was checked and never show it"
+
+status = "active"
+
+requirement = """The web server shall load the TLS key once from the opened file that it checked, keep only its path outside the TLS library, and never write key content to its output."""
+
+verification = """Replace the key path after the check and before the load: the server uses the checked file. Search the complete output of every refused start and of a served HTTPS session for the lines of the key file: none appears."""
+
+affected_paths = ["04_Software/adore/web/server.py"]
+
+linked_tests = ["04_Software/tests/test_web_server.py::test_the_checked_key_is_the_loaded_key", "04_Software/tests/test_web_server.py::test_unusable_certificate_or_key_is_refused", "04_Software/tests/test_web_server.py::test_https_serves_and_ignores_forged_forwarding_headers"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-25
+updated = 2026-12-25

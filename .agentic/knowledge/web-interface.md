@@ -272,9 +272,11 @@ SQLite bytes, authorization, scope and financial redaction.
   The immediate creation ref lock prevents double submit. Completion explains
   stopped pickup and separate activation; persistent readiness retains current server-issued draft evidence or is checked
   separately. `enrollmentCopy.ts` preserves EN/FR/DE/RO and existing themes/branding.
-- `adore-web --home ...` binds loopback; remote traffic uses a TLS proxy.
-  Uvicorn accepts forwarded context only from loopback proxy peers, and HTTPS
-  login emits a Secure session cookie.
+- `adore-web --home ...` serves plain HTTP on loopback only and accepts forwarded
+  context from loopback proxy peers. With `--tls-cert` and `--tls-key` it serves HTTPS
+  on any address and ignores forwarded context. HTTPS login emits a Secure session
+  cookie. A refused start is one line with exit code 2. Contract: Component_Web_API.md,
+  "Listener and HTTPS"; tests: test_web_server.py.
 - `adore-web-worker --home ...` polls profiles and queued operations.
 - `WebStore(home / "web.db")` owns accounts, sessions, grants, audit and queue.
 - `02_Tools/package/create_delivery_package.py` creates a complete native portable archive;

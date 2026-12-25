@@ -1,0 +1,23 @@
+schema = 1
+
+id = "REQ-REL-cf95680c"
+
+title = "Explain a refused web server start in one line"
+
+status = "active"
+
+requirement = """If the web server cannot start because of its options, its certificate or key, its address or its ADORE home, then it shall exit with code 2 after one line on standard error that names the cause, without a traceback and without asking for input."""
+
+verification = """Start with only one of the two TLS options, a missing certificate, a missing key, a file that is no certificate, a file that is no key, a key of another certificate of the same and of another key type, an encrypted key in both PEM forms, an address in use, an address the host does not have, a name that does not resolve, a port out of range, a home that cannot be created and an unsupported web database. Each gives code 2 and exactly one line that names its cause."""
+
+affected_paths = ["04_Software/adore/web/server.py"]
+
+linked_tests = ["04_Software/tests/test_web_server.py::test_one_tls_option_alone_is_refused", "04_Software/tests/test_web_server.py::test_unusable_certificate_or_key_is_refused", "04_Software/tests/test_web_server.py::test_a_folder_is_no_key_file", "04_Software/tests/test_web_server.py::test_a_pipe_as_key_does_not_block_the_start", "04_Software/tests/test_web_server.py::test_address_in_use_is_refused", "04_Software/tests/test_web_server.py::test_unusable_address_is_refused", "04_Software/tests/test_web_server.py::test_unusable_port_is_refused", "04_Software/tests/test_web_server.py::test_unsupported_home_is_one_line", "04_Software/tests/test_web_server.py::test_unusable_home_folder_is_one_line", "04_Software/tests/test_web_server.py::test_a_line_break_in_an_option_keeps_one_line"]
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-25
+updated = 2026-12-25

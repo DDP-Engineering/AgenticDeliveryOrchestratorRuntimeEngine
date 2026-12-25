@@ -29,8 +29,8 @@ Extract the TAR.GZ, enter its folder and run:
 
 On a desktop, ADORE opens the browser. On a server, open the displayed address
 in a browser on that machine. Press Ctrl+C or run `./stop-adore.sh` to stop.
-The server listens only on loopback; use the documented TLS reverse-proxy
-configuration for access from other machines.
+The server listens only on loopback. The administrator guide describes HTTPS
+access from other machines.
 
 ## Package verification
 
