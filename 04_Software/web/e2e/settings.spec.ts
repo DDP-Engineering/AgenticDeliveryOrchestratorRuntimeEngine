@@ -273,7 +273,8 @@ for (const user of ["admin", "developer"]) {
   await expect(rules.getByText("Maximum revision rounds", { exact: true })).toHaveCount(0);
   await expect(row).toContainText("5");
   await expect(row).toContainText("Initial implementation does not count");
-  await expect(row).toContainText("REVIEW_LIMIT");
+  await expect(row).toContainText("corrections after an AI review share this budget");
+  await expect(row).toContainText("the job stays in review");
   const acceptance = rules.locator(".setting-row").filter({ has: page.getByText("Require ticket acceptance criteria", { exact: true }) });
   await expect(acceptance).toContainText("false");
   if (user === "developer") {
@@ -1104,12 +1105,12 @@ test("the verification switch beside the publication settings shows its settings
  await openSettings(page);
  const read = async () => (await (await page.request.get("/api/v1/projects/alpha/config")).json()).config;
  const before = await read();
- const off = {enabled:false, model:"", thinking:"", max_rounds:1, timeout_seconds:900};
+ const off = {enabled:false, model:"", thinking:"", timeout_seconds:900};
  expect(before.verifier).toEqual(off);
  const reviews = page.locator('[data-setting-purpose="reviews"]');
  await ensureOpen(reviews);
  const row = (name:string) => reviews.locator(`[id="setting-verifier.${name}"]`);
- const fields = ["model", "thinking", "max_rounds", "timeout_seconds"];
+ const fields = ["model", "thinking", "timeout_seconds"];
  await expect(row("enabled").locator("strong")).toHaveText("AI review");
  await expect(row("enabled").locator("code")).toHaveText("Off");
  await expect(row("enabled")).toContainText("AEGIS and Direct jobs");
@@ -1122,9 +1123,9 @@ test("the verification switch beside the publication settings shows its settings
  await expect(row("model").locator("code")).toHaveText("The project's model");
  await expect(row("thinking").locator("code")).toHaveText("The project's reasoning effort");
 
- // More rounds than the limit cannot be saved; once hidden, the value neither blocks nor joins a save.
- await row("max_rounds").getByRole("button").click();
- await row("max_rounds").getByRole("spinbutton").fill("4");
+ // More time than the limit cannot be saved; once hidden, the value neither blocks nor joins a save.
+ await row("timeout_seconds").getByRole("button").click();
+ await row("timeout_seconds").getByRole("spinbutton").fill("3001");
  await expect(settingsSave(page)).toBeDisabled();
  await row("enabled").getByRole("combobox").selectOption("false");
  for (const field of fields) await expect(row(field)).toHaveCount(0);
@@ -1137,9 +1138,9 @@ test("the verification switch beside the publication settings shows its settings
  await row("thinking").getByRole("button").click();
  await expect(row("thinking").locator("option")).toHaveText(["The project's reasoning effort", "medium", "high", "xhigh"]);
  await row("thinking").getByRole("combobox").selectOption("high");
- await row("max_rounds").getByRole("spinbutton").fill("0");
+ await row("timeout_seconds").getByRole("spinbutton").fill("600");
  await saveSettings(page, true);
- expect(await read()).toEqual({...before, verifier:{...off, enabled:true, model:"gpt-5.5-pro", thinking:"high", max_rounds:0}});
+ expect(await read()).toEqual({...before, verifier:{...off, enabled:true, model:"gpt-5.5-pro", thinking:"high", timeout_seconds:600}});
 
  // Restore the shared fixture through the page.
  await ensureOpen(reviews);
@@ -1147,8 +1148,8 @@ test("the verification switch beside the publication settings shows its settings
  await row("model").locator("input").fill("");
  await row("thinking").getByRole("button").click();
  await row("thinking").getByRole("combobox").selectOption("");
- await row("max_rounds").getByRole("button").click();
- await row("max_rounds").getByRole("spinbutton").fill("1");
+ await row("timeout_seconds").getByRole("button").click();
+ await row("timeout_seconds").getByRole("spinbutton").fill("900");
  await saveSettings(page);
  await ensureOpen(reviews);
  await row("enabled").getByRole("button").click();

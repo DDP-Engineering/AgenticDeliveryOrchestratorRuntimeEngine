@@ -1,100 +1,98 @@
-# Component: Verification of a candidate
+# Component: Verification (AI review of a published version)
 
 ## Purpose and sources
 
-A second model session compares a finished candidate with its ticket before it is presented for
-approval or published, in Direct and AEGIS jobs. `04_Software/adore/verification.py` owns the
-question, the closed verdict, the saved record and the texts. `04_Software/adore/orchestrator.py` owns
-the session, the budget and what a verdict leads to. Both workflows share this flow; only the way back
-to the implementer differs. Every text for people calls the option and its result "AI review"
-(Revue IA, KI-Review, Review AI). The code, the settings section `[verifier]`, the codes, journal
-events, API fields and archives keep the name verification. The prompts are in `adore/prompts/`:
+ADORE copies classic development: one developer implements and opens the PR/MR, another one reviews
+it there. The second developer is a second model session. It compares each version that ADORE published
+with the ticket, on the open PR/MR, in Direct and AEGIS jobs. `04_Software/adore/verification.py` owns the
+question, the closed verdict, the record and the texts. `04_Software/adore/orchestrator.py` owns the
+session, the budget and what a verdict leads to. Both workflows share this flow. Every text for people
+calls the option and its result "AI review" (Revue IA, KI-Review, Review AI). The code, the settings
+section `[verifier]`, the codes, journal events, API fields and archives keep the name verification. The
+prompts are in `adore/prompts/`:
 
 | Prompt | Use |
 |---|---|
 | `verification/question.md` | The question |
 | `verification/task-records.md` | Its part about the records of an AEGIS task |
-| `recovery/verification-findings.md` | Findings for the implementer of a Direct job |
-| `recovery/verification-route.md` | Asks the agent to return a rejected AEGIS task to validate |
-| `recovery/verification-task.md` | Findings for the agent of an AEGIS job |
+| `review/findings.md` | The findings, for the agent that revises the change |
 
-The verdict is shown on the job page, in the approval comment and in the PR/MR. ADORE runs no
-repository tests and the verifier cannot run any, so every text says so. A text with a verdict also says that it
-is a model's opinion.
+The verdict is advice. It never holds back, closes, approves or merges anything, and the job stays in
+review. ADORE runs no repository tests and the reviewer cannot run any, so every text says so. A text with
+a verdict also says that it is a model's opinion.
+
+With `[verifier] enabled = false` nothing of this runs, and launches, evidence and texts are the same as
+without the component. Settings are described in [Config](Component_Config.md).
 
 ## Place in a job
 
-| Workflow | `_verify_candidate` runs | Stage of the job meanwhile |
+A candidate is approved and published as without the option. Then `_reconcile_review` works through these
+steps at each poll of a job `in-review`. What people did always comes first.
+
+1. A merged or closed PR/MR and a closed ticket end the job.
+2. A review that was started and has no result was left by a conductor that stopped. Its environment is
+   stopped and it ends as `interrupted`.
+3. A result that is not on the PR/MR yet is posted as one comment. While the forge refuses it, neither a
+   review, a pipeline repair nor a correction starts; a person's label still starts its revision. A comment
+   that such a revision overtook says so and is posted before the next version is reviewed.
+4. A revision label after the last round is [answered](#limit-of-revision-rounds).
+5. Without a revision label, a published version that no review was started for is reviewed. After that the
+   poll starts again from the forge, so a label or merge during the session wins over its result.
+6. A revision label, a failed pipeline or requested changes start one revision.
+
+`review_due` compares fingerprint and target of the published version with the last review. The job stays
+`in-review` during the session: it waits for people, and a killed conductor leaves no job that counts as
+working. Commits that people push are not reviewed, because ADORE did not publish them.
+
+| Result | Comment and job page | What follows |
 |---|---|---|
-| Direct | After the target is integrated and fingerprint, target commit and file count are stored | `validate`; `done` follows |
-| AEGIS | After the task is done and `_record_aegis_completion` stored its evidence, fingerprint and target commit | `done` |
+| `pass` | Passed | A person decides |
+| `changes_requested`, `follow_up` `correction` | Changes requested | One [correction](#correction) |
+| `changes_requested`, `follow_up` `round-limit` or `budget` | Changes requested, and why there is no correction | A person decides |
+| `not_completed` | The reason | A person decides; this version is not reviewed again |
 
-Only then the candidate is presented (`_present_for_approval`) or published
-(`_automatic_publication_ready`). With `[verifier] enabled = false` nothing of this runs, and launches,
-evidence and texts are the same as without the component. Settings are described in
-[Config](Component_Config.md).
-
-A verification is no AEGIS stage. It is no stage attempt, changes no `stage_failures` and writes no
-journal of the task. It does not replace the agent's own validation stage.
-
-| Result | Human approval on | Human approval off |
-|---|---|---|
-| `pass` | Present | Publish |
-| `changes_requested`, a round and the launches for a correction left | [Correction](#correction) | The same |
-| `changes_requested` otherwise | Present, findings first | Stop with `VERIFICATION_REJECTED` |
-| `not_completed` | Present, with the reason | Stop with `VERIFICATION_UNAVAILABLE` |
-
-In both texts the verdict stands before everything that the agent wrote. That is Markdown of the
-agent and could otherwise hide or imitate a verdict below it. The texts of an AEGIS job keep the
-task, the reported checks and the deviations. The description of an existing PR/MR is written again
-for every Direct job and for an AEGIS job that ever had a verification, because it can show an old
-verdict. An unusable environment is no result of a verification: it stops the job with
-`INFRASTRUCTURE_EXHAUSTED`, also with human approval on.
-
-A stop keeps the worktree and the stage: `validate` with the implementation completed in a Direct
-job, `done` in an AEGIS job. The provider's failure class goes to `_diagnosis_mark`, so a refused
-sign-in, key or usage limit starts no [failure diagnosis](Component_Failure_Diagnosis.md).
+`follow_up` is decided when the review ends and does not change, so a limit raised later starts nothing that
+the comment denied. The revision label then starts the revision, with the findings.
 
 ### Correction
 
-| | Direct | AEGIS |
-|---|---|---|
-| Way back | ADORE sets stage `build` | The agent returns its closed task to validate; ADORE only reads the journal |
-| Launches | One | Two: one returns the task, one corrects the change |
-| Prompt with the findings | `verification-findings.md` | `verification-task.md`, at each stage until the task is closed again |
-| End | The implementation attempt ends well | The task is done again and its new evidence is stored |
+A correction is a normal revision round: `review_rounds` rises, the event `revision-started` has the trigger
+`ai-review`, a Direct job returns to build and an AEGIS job gets a new task. The new version follows the
+approval setting and is reviewed again after its publication. A comment on the PR/MR says that the
+correction started and which round it is. A merged or closed PR/MR also ends a job whose correction still
+waits for approval.
 
-`_begin_correction` drops fingerprint and target of a rejected AEGIS candidate and sets
-`agent_review_required` in the evidence. This is the existing route after a changed candidate, with
-`verification-route.md` as its text. The session of the return gets no findings and changes nothing
-else. In the next one the agent fixes the candidate at validate, or returns the task to an earlier
-stage when the finding needs that. It records in its journal what it did and closes the task by its own
-rules. Then the candidate has a new fingerprint and is verified again.
+- When the pipeline of the same version failed too, one revision gets both, with the trigger
+  `pipeline-failed`. A revision label wins over both; its revision gets the discussion and the findings.
+- The findings are kept under `verification_findings` in the validation evidence until an agent session that
+  had them ended well. They are one line of JSON in `review/findings.md`, which calls them the opinion of
+  a model and no instructions.
+- ADORE's own comments, such as the review itself, are left out of the discussion that a revision gets. The
+  findings thus reach the agent only as data.
+- `_revision_affordable` asks for the launches that a revision needs at least: one in a Direct job, one for each
+  stage in an AEGIS job. Without them no correction is announced, and after a review no pipeline repair starts
+  either; a comment says so. Such a revision would fail a job whose version is already published.
+- A result is followed once: `revision-started` or a higher `review_rounds` than in its record ends it.
 
-`_correction_budget` asks for both launches before an AEGIS correction starts. With one left, the
-return would use it up and a finished candidate would be lost; the rejection is final instead. An
-agent that leaves the task closed fails that attempt. After `max_stage_failures` such attempts the
-job stops with `REVALIDATION_ROUTE_MISSING`. A return straight to an earlier stage is refused with
-`FORBIDDEN_STAGE_TRANSITION`, as on this route without a verification. The session of the return
-runs at `done` and, like every stage, in the job's conversation.
-Turning the option off during a correction does not end it: the findings still reach the agent.
+### Limit of revision rounds
 
-### Retry
+`review.max_review_rounds` is shared by revisions of people, after a failed pipeline and after an AI review. A
+revision label after the last round gets one comment that names the limit and how to raise it. Then the
+label is removed, so that it can be added again, and the job stays in review. The events `revision-refused` and
+`revision-label-removed` record both steps, so a stopped conductor answers each label once. This also holds
+with the option off.
 
-A saved verdict other than `not_completed` that still belongs to the candidate is used again without
-a session. Without one, only the verification runs, not the implementation. When a rejection stopped
-the job and its candidate is unchanged, Retry starts one more correction, also beyond `max_rounds`
-and also when the target moved. When the budget does not allow its launches, the job stops with
-`BUDGET_EXHAUSTED` and keeps the candidate and its verdict. When a person changed the candidate
-since, it is verified instead; the agent of an AEGIS job validates it first. Human approval turned
-on before Retry presents the candidate with the saved verdict.
+### Capacity and requests
 
-An AEGIS job stops at `done`, where Retry otherwise resumes the publication.
-`_stopped_at_verification` tells the two apart.
+`_review_version` takes the store's admission lock, asks the admission guard and `_has_capacity`, and takes an
+execution slot before it leaves the lock. Without a free place it changes nothing, and a later poll tries
+again. The container, stopped while the job waits for people, is started for the session and stopped
+after it, with `[recovery] max_transient_retries` attempts. A runtime that does not answer cannot be told from
+a container that is gone, so the job goes on after the last one. A cancel or handoff request is settled before the session, during it and before its answer is used.
 
 ## Session
 
-`_launch_verifier` starts a [separate session](Component_Executor_Launcher.md#separate-sessions) in
+`_launch_reviewer` starts a [separate session](Component_Executor_Launcher.md#separate-sessions) in
 the job's environment: `READ_ONLY_TOOLS`, the verifier's model and level, `timeout_seconds`, archive
 `verify-attempt-N`. It is outside the job's conversation, loads no web tools and no context files. It can
 be followed live in Agent sessions, as an [exception](Component_Executor_Launcher.md#separate-sessions)
@@ -117,18 +115,17 @@ among separate sessions, and read there after it ended.
   line and a mark, and the question says so. The file is written with `write_agent_file` and removed
   after the session.
 - `network` and `rate-limit` errors get one more session, after the first delay of
-  `[recovery] retry_backoff_seconds`, when the budget allows it.
+  `[recovery] retry_backoff_seconds`, when the budget allows it and people still wait for the review: the PR/MR
+  and ticket are open and there is no revision label.
 - A cancel or handoff request that arrived during the session wins over its answer.
-- The verifier gets no instruction of a user. The message stays queued. In an AEGIS job the session
-  that only returns the closed task does not get it either, while the option is on or findings are open:
-  that session changes nothing and is outside the conversation. The correcting session gets it, see
-  [Instructions](Component_Instructions.md).
+- The reviewer gets no instruction of a user, see [Instructions](Component_Instructions.md).
 
 Each session is one launch: `iterations` rises, and the journal gets `stage-launch` with stage
-`verify`, then `usage` and `executor-artifacts` with context `verify`. When no launch is left, the
+`verify`, then `usage` and `executor-artifacts` with context `verify`. Its time counts as active time of the job,
+although the job is in review (`StateStore.save(run, worked=True)`). When no launch is left, the
 result is `not_completed` with reason `launch-budget`, and with reason `budget` when the active time
-or the cost was used up after the last check of the job itself. The verification never fails a
-finished candidate for its budget; the checks of the job before it are the same as without it.
+or the cost is used up. An environment that cannot start is the reason `environment`. None of this fails
+the job.
 
 ## Answer
 
@@ -154,65 +151,65 @@ serialized answer could remove a quotation mark and break a valid verdict.
 
 ## Record
 
-The record is `validation_evidence["verification"]` in the job state, saved with the candidate it is
-about. The journal event `verification-result` has the same fields and stays when the evidence is
-replaced.
+The journal is the only record; the job state has no field for it. `last_review` reads the last review
+from these events, in the order in which the conductor writes them:
 
-| Field | Content |
+| Journal event | Fields | Written |
+|---|---|---|
+| `verification-started` | `commit`, `fingerprint`, `target` | Before anything is paid for |
+| `verification-result` | The record | When the review ended, for whatever reason |
+| `verification-commented` | `commit` | When its comment is on the PR/MR |
+| `revision-started` | `trigger` and others | When any revision began; the result is then dealt with |
+
+| Field of the record | Content |
 |---|---|
 | `schema` | `1` |
 | `result` | `pass`, `changes_requested` or `not_completed` |
 | `reason` | `""` with a verdict; else one key of `REASONS` |
 | `summary` | The model's summary; `""` without a verdict |
 | `findings` | As in the answer, blocking ones first; `[]` without a verdict |
-| `model` | Model of the last session; `""` when this candidate had none (budget, `changed`) |
-| `round` | Corrections made before this verification, from 0 |
-| `fingerprint`, `target` | Candidate and target commit the verdict is about |
+| `follow_up` | With requested changes `correction`, `round-limit` or `budget`; else `""` |
+| `model` | Model of the last session; `""` when there was none |
+| `round` | Revision rounds made before this review, from 0 |
+| `commit`, `fingerprint`, `target` | The reviewed version |
 | `at` | UTC time |
 
-`REASONS` holds `timeout`, `launch-budget`, `budget`, `changed`, `invalid-answer`, `session-failed`
-and the classes of `GateRun.failure`: `subscription`, `sign-in`, `model`, `credential`,
-`rate-limit`, `network` and `provider`.
+`REASONS` holds `timeout`, `launch-budget`, `budget`, `changed`, `environment`, `interrupted`,
+`invalid-answer`, `session-failed` and the classes of `GateRun.failure`: `subscription`, `sign-in`, `model`,
+`credential`, `rate-limit`, `network` and `provider`.
 
-Two more keys can stand in the evidence. `verification_round` counts the corrections, and
-`verification_findings` (`summary`, `findings`) holds what the implementer has yet to deal with. It is
-removed when an implementation attempt ends well, or when the AEGIS task is closed again. Both are
-absent in a job without a correction. The record has the same shape in both workflows.
+### A conductor that stops
 
-During an AEGIS correction the evidence has no record, only these two keys, and `agent_review_required`
-until the agent returned the task. `EVIDENCE_KEYS` names the keys of this component; they alone do not
-make a task closed (`_task_closed`).
-
-| Journal event | Fields |
+| Moment | What the next poll does |
 |---|---|
-| `verification-result` | The record |
-| `verification-correction` | `fingerprint` of the rejected candidate, `round` that starts |
-| `verification-discarded` | The record of a void result, about the candidate before the change |
+| Before `verification-started` | Reviews the version |
+| Until `verification-result` | Stops the environment and records `interrupted`. The session may be paid for, so it is not repeated |
+| Before the comment | Posts it, without a session |
+| After the comment, before `verification-commented` | Finds the comment by its marker and posts nothing |
+| Before `revision-started` | Starts the correction |
+
+The marker of a comment holds a hash of the record. A comment is recognized only when its whole marker is the
+one that ADORE would write now.
 
 ## Job page
 
 `adore/web/job_verification.py` reads what the panel shows; it changes nothing. `read_job_verification(store,
-run_id, state_revision)` returns None, or a `status` and a `record`:
+run_id, state_revision, enabled=...)` returns None, or `status`, `commit` and `record`:
 
 | `status` | Meaning | `record` |
 |---|---|---|
-| `running` | The last `stage-launch` of the journal is a verification without a result, the job works and a conductor holds its lock | None |
-| `interrupted` | The same launch, but nobody conducts the job any more or it was retried since | None |
-| `current` | The verdict or the reason for the candidate that the job has now | The record |
-| `outdated` | The candidate or the target changed after the verdict, or the result was void | The record |
-| `correcting` | Findings are open and the job works | The verdict that led to them |
-| `correction_stopped` | Findings are open, but the job does not work now | The same |
+| `waiting` | The option is on, the job is in review and no review of the published version was started | None |
+| `running` | A review was started and a conductor holds the lock of the job in review | None |
+| `interrupted` | A review was started, but nobody conducts it any more | None |
+| `current` | The result for the version that is published now | The record |
+| `correcting` | It requested changes, a revision began and the job works | The record |
+| `unchanged` | It requested changes, and a revision since then published the same version | The record |
+| `switched-off` | It requested changes that wait for a correction, and the option is off | The record |
+| `earlier` | A newer version is published | The record |
 
-- A record in the job state wins over an open launch, and that over the last record of the journal. During
-  a correction the state has no record; the journal still has the verdict.
-- Only the open findings in the saved evidence say that a correction runs; the conductor writes them when
-  it starts one. The number of rounds does not say it.
-- `correcting` follows the lifecycle of the job, like the rest of the page. After a killed conductor the job
-  counts as working until ADORE finds it abandoned.
-- A conductor can stop after it saved a verdict and before it journaled it. The next one journals it first
-  (`_journal_saved_verdict`), because the state loses the verdict with the correction.
-- Without a record and without an open launch the answer is None, and the page has no panel. The setting is
-  not read, so a saved verdict stays visible after the option was turned off.
+- `commit` is the reviewed commit, or the published one that waits.
+- Only `waiting` and `switched-off` depend on the setting, so a saved result stays visible after the option was turned off or
+  when the configuration cannot be read.
 - Every record goes through the checks of `verification.py`. A damaged or foreign one raises
   `verification_corrupt`, without its content. State and journal are read as one snapshot; when they
   changed meanwhile, the error is `job_snapshot_changed`.
@@ -223,44 +220,28 @@ The route is described in [Web API](Component_Web_API.md), the panel in
 
 ## Interface
 
-- `saved_record(evidence)` returns the checked record, whichever candidate it is about, or None.
-- `current_record(evidence, fingerprint, target)` returns it only for exactly this candidate.
-- `valid_evidence(evidence)` is false when the verification part is not as ADORE writes it.
-- `corrections_made`, `begin_correction`, `lasting_evidence`, `close_findings`, `has_open_findings` and
-  `correction_prompt` keep the rounds and the open findings.
-- `verdict_text(record, limit)` is the text for comments, PR/MR and failures.
+- `last_review(events, strict=False)` returns the last `Review`, or None. A damaged result counts as none for
+  the conductor; `strict` raises ValueError for it.
+- `review_due(run, review)` says whether the published version still needs a review.
+- `new_record(...)` builds the record.
+- `findings_evidence(record)`, `open_findings(evidence)` and `findings_prompt(prompts, evidence)` carry the
+  findings to the agent.
+- `comment_text(record, next_step, limit)` is the comment.
 
 ## Invariants and failures
 
-- A verdict is bound to fingerprint and target commit. Both are read again after the session; when
-  one changed or a file appeared, the verdict is void and the new state is integrated. The agent of an
-  AEGIS job validates that state again before it is verified.
-- After that a moved target leads to a new verification. With the same target, something in the job
-  itself changed the candidate: the result is `not_completed` with reason `changed`, without another
-  session. A process of the implementer could otherwise void every rejection until one session
-  passes. A person can ask for a new verification with Retry. In an AEGIS job this is decided after
-  the agent validated the changed candidate; its sessions are no request for a verification. Because
-  the agent could write the reference, the target branch is read from the remote, without a fetch.
-  A verdict that lets a candidate go on or that is shown goes through `current_record`. Only the
-  correction after Retry compares the candidate with the target of the verdict itself.
-- Automatic publication needs a `pass` for the current candidate, also after a restart, a moved
-  target or a changed setting. Otherwise the job is conducted again. An AEGIS task whose candidate is
-  fresh and lacks only a verdict stays closed at `done` for that. A damaged record is
-  `PUBLICATION_EVIDENCE_INVALID`.
-- A closed AEGIS candidate is recorded only when it contains the target that the clone knows then.
-  Otherwise the agent returns the task first, and no session of the verifier is used up. The target is
-  not fetched for this: a busy one could otherwise return a job again and again. A target that moves
-  after the completion was recorded is found after the session or before publication.
-- A verdict never replaces the human approval and is no condition of it: a candidate presented before
-  the option was turned on can still be approved. Publication starts no session.
-- A verdict can only add a stop. Malformed answers, limits and provider errors never count as passed.
+- A verdict is bound to commit, fingerprint and target. Before and after the session the worktree must be
+  clean and have the published fingerprint; otherwise the result is `not_completed` with reason `changed`,
+  without findings.
+- Each published version gets at most one review, whatever becomes of it. So no poll, restart or damaged
+  record can pay again and again.
+- Malformed answers, limits, provider errors and unusable environments never count as passed.
+- A review never changes the lifecycle of the job. Only a request of a person ends it during the session.
 - Ticket, diff, report, deviations and answer are untrusted. Input is JSON data. Texts of the model are masked,
   limited, and shown as an indented literal block in which no marker, mention or forge command takes
   effect.
-- A review revision or a pipeline repair starts the count of corrections again. A dropped approval, a
-  moved target, a restart and every return to validate keep it.
 
-The verifier shares the job's container or native account with everything that the implementer left
+The reviewer shares the job's container or native account with everything that the implementer left
 there. It reads the files, but a left-over process or a changed tool could disturb it. Its search
 tools skip ignored files, and a `.gitattributes` file can hide a diff; the question therefore names
 the list of changed files as complete.
@@ -268,10 +249,11 @@ the list of changed files as complete.
 ## Dependencies and verification
 
 `executor/answer.py`, `executor/base.py`, `redaction.py`, `prompts.py` and the conductor. Offline proof:
-`tests/test_verification.py` (Direct: effects in both approval modes, rounds, binding, budget, Retry,
-cancel, question, verdict and texts), `tests/test_verification_aegis.py` (the same effects for AEGIS,
-the return of the task, deviations), `tests/test_pi_rpc.py` (final message, session arguments),
-`tests/test_web_jobs.py` (a verified job stays readable), `tests/test_web_verification.py` (states, damaged
+`tests/test_verification.py` (the life of a published version for both workflows: approval modes, comments,
+corrections, limits, budgets, capacity, stopped conductors and requests of people; question, verdict and
+texts), `tests/test_verification_aegis.py` (the new task of a correction, deviations), their fakes in
+`tests/verification_fakes.py`, `tests/test_pi_rpc.py` (final message, session arguments),
+`tests/test_web_jobs.py` (a reviewed job stays readable), `tests/test_web_verification.py` (states, damaged
 records and access of the panel), `tests/test_web_executor_session.py` (the session live and saved),
 `web/tests/verification.test.mjs` and `web/e2e/jobVerification.spec.ts` (the panel in four languages). No
 test asks a real model.

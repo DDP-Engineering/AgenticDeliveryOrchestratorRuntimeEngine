@@ -4,9 +4,11 @@ id = "REQ-REL-99187b84"
 
 title = "Continue a stopped verification on Retry"
 
-status = "active"
+status = "retired"
 
-requirement = """When a user retries a job that stopped at its verification, the conductor shall verify an unchanged unverified candidate again without a new implementation, and shall give the findings of a rejected candidate to the implementer. If the budget allows no launch, then the job shall keep the candidate and its verdict."""
+requirement = """When a user retries a job that stopped at its verification, the conductor shall verify an unchanged unverified candidate again without a new implementation, and shall give the findings of a rejected candidate to the implementer. If the budget allows no launch, then the job shall keep the candidate and its verdict.
+
+Retired 2026-12-25: no job stops at its AI review any more."""
 
 verification = "Offline for each workflow: Retry after `VERIFICATION_UNAVAILABLE` starts one verification and no implementation session; Retry after `VERIFICATION_REJECTED` starts one correction with the findings, also when the target moved; without the launches for it both stay, and human approval turned on then presents the candidate."
 
@@ -20,4 +22,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

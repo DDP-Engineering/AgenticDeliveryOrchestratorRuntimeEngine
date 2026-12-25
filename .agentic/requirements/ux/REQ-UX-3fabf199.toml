@@ -2,13 +2,13 @@ schema = 1
 
 id = "REQ-UX-3fabf199"
 
-title = "Say where an instruction goes while a verifier runs"
+title = "Say how to ask for changes during an AI review"
 
 status = "active"
 
-requirement = """While a verifier session runs, the message box of the job shall say that the verifier gets no messages and where a message goes, and shall offer only to queue it."""
+requirement = """While a reviewer session runs, the agent sessions of the job shall say that the reviewer gets no messages and that a comment on the PR/MR with the revision label asks the agent for changes."""
 
-verification = "Browser: the text stands in four languages, Send now is disabled and Queue message works."
+verification = "Browser: the text stands in four languages and no message can be sent or queued."
 
 affected_paths = ["04_Software/web/src/SessionView.tsx", "04_Software/web/src/InstructionComposer.tsx", "04_Software/web/src/instructionCopy.ts"]
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

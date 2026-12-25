@@ -4,9 +4,11 @@ id = "REQ-UX-8bbf33e9"
 
 title = "Refresh the review description of a verified AEGIS job"
 
-status = "active"
+status = "retired"
 
-requirement = """When the conductor publishes a further candidate of an AEGIS job that was ever verified to its open MR/PR, it shall replace the description with the one of this candidate."""
+requirement = """When the conductor publishes a further candidate of an AEGIS job that was ever verified to its open MR/PR, it shall replace the description with the one of this candidate.
+
+Retired 2026-12-25: the MR/PR description carries no verdict."""
 
 verification = "Offline: after a revision the description holds the new verdict and fingerprint and not the old ones; an AEGIS job that was never verified gets no description update."
 
@@ -21,4 +23,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

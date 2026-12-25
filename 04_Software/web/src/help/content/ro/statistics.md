@@ -34,7 +34,7 @@ Carduri pentru **Lucrări începute**, **Lucrări terminate**, **Lucrări eșuat
 
 ### Calitate {#tab-quality}
 
-**Calitatea livrării** afișează **Refaceri cerute la revizie**, **Validare reușită din prima**, **Îmbinare fără refacere la revizie**, **Revizii încă deschise**, **Eșecuri de etapă** și **Reîncercări de operator**. Fiecare rată arată numărătorul și numitorul. **Revizii încă deschise** reflectă starea curentă și ignoră perioada. Dedesubt sunt **Revizii MR/PR cerute de om** și **Reparații de pipeline**, cu un tabel zilnic al zilelor active. Cu **Toate proiectele**, un tabel pe proiecte adaugă rundele de revizie.
+**Calitatea livrării** afișează **Refaceri cerute la revizie**, **Validare reușită din prima**, **Îmbinare fără refacere la revizie**, **Revizii încă deschise**, **Eșecuri de etapă** și **Reîncercări de operator**. Fiecare rată arată numărătorul și numitorul. **Revizii încă deschise** reflectă starea curentă și ignoră perioada. Dedesubt sunt **Revizii MR/PR cerute de om**, **Reparații de pipeline** și **Corectări după review-ul AI**, cu un tabel zilnic al zilelor active. Cu **Toate proiectele**, un tabel pe proiecte adaugă rundele de revizie.
 
 ### Tendințe {#tab-trends}
 

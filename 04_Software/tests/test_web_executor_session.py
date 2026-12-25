@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from tests.test_web_jobs import _fixture, _login
+from tests.test_web_jobs import _fixture, _login, _state
 
 
 def _archive(store, name="build-attempt-2-attempt1", records=None):
@@ -166,10 +166,12 @@ def _live(request, store, launch="a" * 32, records=b""):
     return marker, io / "output.jsonl"
 
 
-def test_live_complete_line_cursor_growth_and_visibility(tmp_path, request):
-    """Live pages keep partial records, exact text and role restrictions."""
+@pytest.mark.parametrize("lifecycle", ["working", "in-review"])
+def test_live_complete_line_cursor_growth_and_visibility(tmp_path, request, lifecycle):
+    """Live pages keep partial records, exact text and role restrictions, also in an AI review."""
     _, items, stores, app = _fixture(tmp_path)
     _archive(stores[0], records=[])
+    _state(stores[0], "same", lifecycle=lifecycle)
     first = b'{"type":"message_end","message":{"role":"user","content":"raw KEY=fake"}}\n'
     tail = b'{"type":"message_end","message":{"role":"assistant","content":"finished"}}'
     marker, source = _live(request, stores[0], records=first + tail)
@@ -198,7 +200,6 @@ def test_live_complete_line_cursor_growth_and_visibility(tmp_path, request):
                                     "marker", "finish", "missing", "abandoned"])
 def test_live_discontinuity_ends_without_mixing_attempts(tmp_path, request, change):
     """Replacement and same-inode equal-length rewrites cannot reuse a cursor."""
-    from tests.test_web_jobs import _state
     _, items, stores, app = _fixture(tmp_path)
     record = b'{"type":"message_end","message":{"role":"user","content":"first"}}\n'
     marker, source = _live(request, stores[0], records=record)

@@ -2,17 +2,17 @@ schema = 1
 
 id = "REQ-UX-1b0de242"
 
-title = "Name the verdict that a running correction answers"
+title = "Say what follows from requested changes"
 
 status = "active"
 
-requirement = """While the implementer corrects a rejected candidate, the job page shall say that the correction is running and show the verdict that started it."""
+requirement = """While an AI review with requested changes is shown, the job page shall say whether the agent will correct them, is correcting them or left the version unchanged in a revision since, or that the round limit, the budget or the switched-off option allows no further correction."""
 
-verification = "Offline: a Direct and an AEGIS job in a correction return the verdict from the journal as `correcting`, also at stage done and validate; a stopped job returns `correction_stopped`. A conductor that stopped before it journaled the verdict changes nothing. Browser: both texts in four languages."
+verification = "Offline: a Direct and an AEGIS job in a correction return the verdict as `correcting`; a finished one returns its next step. Browser: each text in four languages."
 
-affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/web/job_verification.py", "04_Software/web/src/JobVerification.tsx", "04_Software/web/src/verificationModel.ts", "04_Software/web/src/verificationCopy.ts"]
+affected_paths = ["04_Software/adore/web/job_verification.py", "04_Software/adore/verification.py", "04_Software/web/src/JobVerification.tsx", "04_Software/web/src/verificationModel.ts", "04_Software/web/src/verificationCopy.ts"]
 
-linked_tests = ["04_Software/tests/test_web_verification.py::test_a_correction_shows_the_verdict_that_it_answers", "04_Software/tests/test_web_verification.py::test_the_page_is_true_after_every_write_of_the_conductor", "04_Software/tests/test_web_verification.py::test_a_verdict_survives_a_conductor_that_stops_before_it_is_journaled", "04_Software/web/e2e/jobVerification.spec.ts"]
+linked_tests = ["04_Software/tests/test_web_verification.py::test_a_correction_shows_the_verdict_that_it_answers", "04_Software/tests/test_web_verification.py::test_the_page_is_true_after_every_write_of_the_conductor", "04_Software/web/tests/verification.test.mjs", "04_Software/web/e2e/jobVerification.spec.ts", "04_Software/tests/test_web_verification.py::test_a_correction_that_changed_nothing_is_not_announced_again", "04_Software/tests/test_web_verification.py::test_a_saved_verdict_does_not_depend_on_the_settings"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

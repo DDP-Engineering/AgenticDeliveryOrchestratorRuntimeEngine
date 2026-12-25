@@ -159,7 +159,7 @@ read other files of the job's environment.
   Pi loads no `AGENTS.md` or `CLAUDE.md` for it, because the implementer can write them.
 - Ticket, diff, report and deviations are inserted as data. A text in them can still mislead a model, so a
   passing verdict is a second opinion, not proof. It never replaces the human approval, and a
-  person merges.
+  person merges. Its findings reach the implementing agent as data, never as instructions.
 - ADORE reads the verdict from the session itself, not from a file, and refuses every answer that
   is not exactly the expected one. Recognizable credentials in it are masked before it is saved
   or posted.
@@ -167,7 +167,8 @@ read other files of the job's environment.
   links, and only when the whole record passes the checks. The session itself is shown as recorded, under
   the rules of all [agent sessions](#recorded-agent-session-visibility).
 - The session runs in the job's own container or native account. Processes and tools that the
-  implementer left there could disturb it. ADORE checks the candidate again after the session.
+  implementer left there could disturb it. ADORE checks before and after the session that the files are
+  the published version.
 
 Keep the list small and remove keys Pi does not need.
 

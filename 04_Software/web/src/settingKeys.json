@@ -95,7 +95,6 @@
   "review.revise_label",
   "state.store_root",
   "verifier.enabled",
-  "verifier.max_rounds",
   "verifier.model",
   "verifier.thinking",
   "verifier.timeout_seconds",

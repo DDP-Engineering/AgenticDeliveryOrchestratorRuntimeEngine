@@ -14,7 +14,7 @@ title = "Show Statistics quality as compact values"
 status = "active"
 
 requirement = """
-While a user views the Statistics Quality tab, the interface shall show delivery quality, administrator cost per job with evidence and MR/PR revision and pipeline repair totals as rows of compact label and bold-value items (rates keep their numerator/denominator), list daily revisions only for days with at least one revision or repair, and omit explanatory paragraphs and period or time zone side labels.
+While a user views the Statistics Quality tab, the interface shall show delivery quality, administrator cost per job with evidence and MR/PR revision, pipeline repair and AI review correction totals as rows of compact label and bold-value items (rates keep their numerator/denominator), list daily revisions only for days with at least one revision, repair or correction, and omit explanatory paragraphs and period or time zone side labels.
 """
 
 verification = "Automated: e2e opens Quality with analytical fixtures and finds the quality, cost and revision values in .metric-chips, no cohort or cost explanation, no All-time totals label, and a daily revision table with only the active day; Dev sees no cost values."
@@ -30,4 +30,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-10-11
-updated = 2026-10-11
+updated = 2026-12-25

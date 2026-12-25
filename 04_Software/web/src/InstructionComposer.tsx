@@ -9,7 +9,7 @@ import {startVisiblePolling} from "./polling";
 type Request=<T>(path:string,method?:string,body?:unknown,csrf?:string)=>Promise<T>;
 
 /** Own one draft and durable send statuses; the conversation owns message rendering. */
-export function InstructionComposer({project,run,locale,lifecycle,active,csrf,request,t,show,canSendNow,verifying,onRows,onSent}:{project:string;run:string;locale:Locale;lifecycle:string;active:boolean;csrf:string;request:Request;t:(key:MessageKey)=>string;show:boolean;canSendNow:boolean;verifying:boolean;onRows:(rows:Instruction[])=>void;onSent:()=>void}) {
+export function InstructionComposer({project,run,locale,lifecycle,active,csrf,request,t,show,canSendNow,onRows,onSent}:{project:string;run:string;locale:Locale;lifecycle:string;active:boolean;csrf:string;request:Request;t:(key:MessageKey)=>string;show:boolean;canSendNow:boolean;onRows:(rows:Instruction[])=>void;onSent:()=>void}) {
   const copy=instructionCopy[locale],chat=conversationCopy[locale],id=useId();
   const [text,setText]=useState(""),[rows,setRows]=useState<Instruction[]>([]),[notices,setNotices]=useState<string[]>([]);
   const [error,setError]=useState(""),[busy,setBusy]=useState(false);
@@ -49,9 +49,8 @@ export function InstructionComposer({project,run,locale,lifecycle,active,csrf,re
   return <>{!show&&error&&<p role="alert">{message}</p>}{!show&&notices.length>0&&<p role="alert">{copy.notice}</p>}<section className="instruction-composer" aria-label={chat.message} hidden={!show}>
     {error&&<p role="alert" id={`${id}-error`}>{message}{error!=="invalid"&&<button className="ghost" onClick={()=>{setError("");void load(true);}}>{t("retry")}</button>}</p>}
     {notices.length>0&&<p role="alert">{copy.notice}</p>}
-    {verifying&&<p className="field-hint" role="note" id={`${id}-verifying`}>{copy.verifying}</p>}
     <div className="instruction-input"><label htmlFor={`${id}-text`}>{chat.message}</label>
-    <textarea id={`${id}-text`} rows={2} value={text} disabled={busy} aria-invalid={error==="invalid"} aria-describedby={error?`${id}-error`:verifying?`${id}-verifying`:undefined} onChange={event=>{setText(event.target.value);if(error==="invalid")setError("");}} />
+    <textarea id={`${id}-text`} rows={2} value={text} disabled={busy} aria-invalid={error==="invalid"} aria-describedby={error?`${id}-error`:undefined} onChange={event=>{setText(event.target.value);if(error==="invalid")setError("");}} />
     </div>
     <div className="instruction-actions"><button className="primary" disabled={busy||!canSendNow||!text.length} onClick={()=>void send("now")}>{copy.now}</button><button className="ghost" disabled={busy||!text.length} onClick={()=>void send("after")}>{chat.queue}</button></div>
   </section></>;

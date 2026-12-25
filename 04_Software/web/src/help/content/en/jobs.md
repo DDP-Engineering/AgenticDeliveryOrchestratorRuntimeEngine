@@ -43,46 +43,47 @@ Direct **Implementation** uses the `build` override in `workflow.stage_timeout_o
 
 ## AI review {#verification}
 
-With **AI review** on in [Settings](/help/settings#groups), a second model session compares the finished change of a job with its ticket, with AEGIS and without it, before anybody is asked to approve it and before it is published. The session can read and search the files, but not change or run anything. ADORE runs no repository tests.
+With **AI review** on in [Settings](/help/settings#groups), a second model session reviews each version that ADORE publishes on the PR/MR, as another developer would. It compares the change with the ticket, for AEGIS and for direct jobs. The session can read and search the files, but not change or run anything. ADORE runs no repository tests.
+
+The review starts after publication, never before approval. When no place is free, it waits. ADORE writes the result as one comment on the PR/MR and shows it on the job page.
 
 | Verdict | What happens |
 |---|---|
-| Passed | The job goes on: it waits for approval or is published. |
-| Changes requested | The agent gets the findings and corrects the change, and the AI review runs again for the new change. A direct job returns to **Implementation** for that. In an AEGIS job the agent first returns the closed task to **Validate**, and closes it again after the correction. When no correction round is left, the change waits for approval with the findings first. Without human approval the job stops. |
-| Not completed | There is no valid verdict, for example because of a time limit, a provider error or a change that was made during the AI review. The change waits for approval with the reason. Without human approval the job stops. |
+| Passed | The PR/MR stays open. A person decides about it. |
+| Changes requested | The agent gets the findings and corrects the change on the same PR/MR, as one revision round. An AEGIS job gets a new task for it. The new version needs a fresh approval when your project asks for one, and is then reviewed again. |
+| Not completed | There is no valid verdict, for example because of a time limit or a provider error. The comment gives the reason. ADORE does not repeat the review of this version. |
 
-A correction of an AEGIS job takes two launches: one returns the task, one corrects the change. When fewer are left, the verdict is final. For an AEGIS job the session also gets the deviations that the task records. A recorded deviation is no reason to reject the change by itself.
+This goes on until the review passes or **Maximum revision rounds** is reached. Requests by people and pipeline repairs use the same rounds. When no round is left, or the job's budget is too small for a correction, the comment says so and the job stays in review.
 
-The verdict stands on the job page, in the approval comment on the ticket and in the description of the PR/MR.
-
-**Retry** after `VERIFICATION_UNAVAILABLE` repeats only the AI review. After `VERIFICATION_REJECTED` the agent gets the findings for one more correction.
+The verdict is advice. It never closes, approves or merges a PR/MR, and people come first: `agent-revise`, a merge, a closed PR/MR or ticket and **Cancel** win over a review that waits or runs. For an AEGIS job the session also gets the deviations that the task records. A recorded deviation is no reason to reject the change by itself.
 
 > A passing verdict is the opinion of a model and can be wrong. A person still decides whether to merge.
 
 ### Verdict on the job page {#verdict}
 
-**Job details** shows the panel **AI review** while an AI review runs and after it. The panel stays when the option is turned off later. A job without an AI review has no panel.
+**Job details** shows the panel **AI review** from the moment a published version waits for its review. The panel stays when the option is turned off later. A job without an AI review has no panel. The panel names the reviewed commit and one of these states:
 
-- **Running**: a second model compares the change with the ticket.
-- **Passed** or **Changes requested**: the summary, the model, the time and the corrections made before this result. Blocking findings come first, then notes, each with its file, line, problem and expected result.
+- **Waiting**: the review starts when a place is free.
+- **Running**: a second model compares the PR/MR with the ticket.
+- **Passed** or **Changes requested**: the summary, the model, the time and the revision rounds before this review. Blocking findings come first, then notes, each with its file, line, problem and expected result.
 - **Not completed**: the reason why there is no verdict.
 
-While the agent corrects the change, the panel says so and shows the verdict that led to the correction. When the change was modified after the verdict, the panel says that the result is for an earlier candidate. Findings are plain text: links and formatting in them are not active.
+After requested changes the panel says whether the agent corrects them, works on them now, or why there is no correction. Once a newer version is published, a result for an older one says so. Findings are plain text: links and formatting in them are not active.
 
 ### Cost and choice of the model {#verification-cost}
 
-Each AI review is one more launch and a complete model session. It reads the ticket, the change and files of the repository, so a large change uses more tokens. It counts toward the launches, active time and cost of the job, and the model provider may charge for it.
+Each AI review is one more launch and a complete model session. It reads the ticket, the change and files of the repository, so a large change uses more tokens. It counts toward the launches, active time and cost of the job, and the model provider may charge for it. Each correction costs as much as any other revision.
 
 | Course of the job | Direct job | AEGIS job |
 |---|---|---|
 | Passed at once | 1 more launch | 1 more launch |
-| One correction, then passed | 3 more launches | 4 more launches |
+| One correction, then passed | 3 more launches | about 7 more launches |
 
 A repeated session, for example after a network error, adds a launch.
 
 For **AI review model**, choose a model other than the one that implements the change. The same model easily misses its own mistakes a second time.
 
-> Before you turn the option on, check **Maximum executor launches per job** in Settings. When no launch is left, the AI review is not completed, and without human approval the job stops.
+> Before you turn the option on, check **Maximum executor launches per job** in Settings. When no launch is left, the AI review is not completed.
 
 ## Clarification {#clarification}
 
@@ -114,9 +115,9 @@ When disabled, ADORE checks the validated candidate and target and publishes wit
 
 After validation and any required approval, ADORE pushes the branch and opens the MR/PR against the target branch, requests review from the accounts in **Request review from**, and sets `agent-mr`. **PR/MR state at publication** chooses Draft (default) or Ready for review. The job shows **Publishing** and then **Human review**. ADORE never merges. After a person merges, ADORE sets `agent-done`, the job shows **Completed**, and by default the remote branch is removed. An MR/PR closed without a merge fails the job.
 
-To request changes, a reviewer adds `agent-revise` to the MR/PR. ADORE removes the label, starts new work on the same branch (a new task for AEGIS), and repeats validation and fresh approval before it pushes. **Maximum revision rounds** (5 by default) bounds this. A request beyond the limit fails the job.
+To request changes, a reviewer adds `agent-revise` to the MR/PR. ADORE removes the label, starts new work on the same branch (a new task for AEGIS), and repeats validation and fresh approval before it pushes. **Maximum revision rounds** (5 by default) bounds this. After the last round ADORE answers the label with a comment and removes it, and the job stays in review. Raise the limit and add the label again to continue.
 
-If CI checks fail on the MR/PR, **Action when PR/MR CI checks fail** decides: Automatic repair (default) starts a revision, Notify only posts a comment, and Ignore skips CI status. Automatic repairs share the revision budget; once it is spent, ADORE posts a notice and the job stays in review.
+If CI checks fail on the MR/PR, **Action when PR/MR CI checks fail** decides: Automatic repair (default) starts a revision, Notify only posts a comment, and Ignore skips CI status. Automatic repairs, requests by people and corrections after an [AI review](#verification) share the revision budget. Once it is spent, ADORE posts a notice and the job stays in review. When the pipeline fails and the AI review requests changes for the same version, one revision handles both.
 
 ## Failure and recovery {#failures}
 
@@ -200,7 +201,7 @@ Your message appears in the conversation with **Queued**, **Received by agent** 
 
 Unacknowledged instructions remain queued for a later session. Acknowledged delivery is saved in the job and posted to the ticket; temporary comment failures retry independently.
 
-An AI review gets no messages. While it runs, only **Queue message** is available, and ADORE gives the message to the agent's next session. If the change passes the AI review, there may be no such session. The message then stays **Queued**, and the conversation says that no session received it.
+An AI review gets no messages. While it runs, the job is in review and the page offers no message box. To ask for changes, comment on the PR/MR and add `agent-revise`. A message that was still **Queued** when the agent finished stays so, and the conversation says that no session received it.
 
 ## Job budgets {#budgets}
 

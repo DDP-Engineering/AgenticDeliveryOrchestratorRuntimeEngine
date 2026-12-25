@@ -59,12 +59,15 @@ Open its details and read the recorded failure or requested clarification. Check
 the host and saved configuration before using Retry. Approval applies to the
 exact displayed candidate; changed work can require fresh review.
 
-`VERIFICATION_REJECTED` means that the second model of the AI review found blocking problems; the failure
-comment and Job details list them. `VERIFICATION_UNAVAILABLE` means that the AI review gave no valid verdict;
-both name the reason, for example the time limit, the provider sign-in or a used-up budget.
-Correct that cause before Retry. "The candidate changed during the AI review" usually means
-that a process started by the agent still writes files; ignore or stop writing them. See
+An AI review that is **Not completed** gave no valid verdict. Its comment on the PR/MR and Job details name the
+reason, for example the time limit, the provider sign-in or a used-up budget. The PR/MR stays open, and ADORE
+does not repeat the review of that version; correct the cause before the next revision. "The job's files are no
+longer the published version" usually means that a process started by the agent still writes files; ignore or stop
+writing them. An AI review that stays **Waiting** has no free place within the limit of concurrent jobs. See
 [AI review](Configuration_Reference.md#ai-review).
+
+When ADORE answers `agent-revise` with a comment that the last revision round is used, raise **Maximum revision
+rounds** and add the label again.
 
 Pausing monitoring stops new automatic pickup. Use job actions explicitly to
 cancel or release existing work. Keep evidence and worktrees while diagnosing a

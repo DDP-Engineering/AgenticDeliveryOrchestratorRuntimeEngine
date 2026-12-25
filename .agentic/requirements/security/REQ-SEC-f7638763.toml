@@ -12,7 +12,7 @@ verification = "Offline: damaged evidence and a damaged journal record return 50
 
 affected_paths = ["04_Software/adore/web/job_verification.py", "04_Software/adore/web/app.py", "04_Software/web/src/JobVerification.tsx", "04_Software/web/src/verificationModel.ts", "04_Software/web/src/verificationCopy.ts", "04_Software/web/src/errors.ts"]
 
-linked_tests = ["04_Software/tests/test_web_verification.py::test_an_unchecked_record_never_leaves_the_server", "04_Software/tests/test_web_verification.py::test_evidence_that_adore_does_not_write_is_an_error", "04_Software/web/tests/verification.test.mjs", "04_Software/web/e2e/jobVerification.spec.ts"]
+linked_tests = ["04_Software/tests/test_web_verification.py::test_an_unchecked_record_never_leaves_the_server", "04_Software/web/tests/verification.test.mjs", "04_Software/web/e2e/jobVerification.spec.ts", "04_Software/tests/test_verification.py::test_a_damaged_result_is_no_verdict_and_starts_nothing"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

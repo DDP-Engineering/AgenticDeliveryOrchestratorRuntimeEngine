@@ -4,9 +4,11 @@ id = "REQ-FUNC-afbb41c5"
 
 title = "Deliver a candidate that passed verification"
 
-status = "active"
+status = "retired"
 
-requirement = """When the verifier passes a candidate, the conductor shall request approval or, without human approval, publish it, and shall state the passed verification with the model's name in the approval comment and in the MR/PR description."""
+requirement = """When the verifier passes a candidate, the conductor shall request approval or, without human approval, publish it, and shall state the passed verification with the model's name in the approval comment and in the MR/PR description.
+
+Retired 2026-12-25: the AI review runs only on the open MR/PR and decides nothing about approval or publication. The result is a comment on the MR/PR."""
 
 verification = "Offline for each workflow in both approval modes: the comment and the description contain `Model verification: passed` with the model and the sentence that ADORE ran no repository tests; the AEGIS comment keeps its task, checks and deviations."
 
@@ -20,4 +22,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

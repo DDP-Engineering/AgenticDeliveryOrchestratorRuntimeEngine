@@ -39,7 +39,7 @@ MR/PRs after fresh human approval. It never merges.
 Automatic workflow detection selects Direct when AEGIS is absent, and refuses
 an unusable installed payload. An explicit **Without AEGIS** choice or project
 `workflow.mode = "direct"` skips AEGIS even when installed. Candidates of either workflow
-get no repository tests from ADORE; a second model can compare them with the ticket when
+get no repository tests from ADORE; a second model can review the published PR/MR when
 [AI review](Configuration_Reference.md#ai-review) is on. Publication
 follows the project's approval policy. Both web enrollment and CLI setup accept
 Direct projects. Azure scope and authentication are described in

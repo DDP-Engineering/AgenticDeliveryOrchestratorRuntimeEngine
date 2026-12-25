@@ -34,7 +34,7 @@ export const messages = {
     directImplementationStage: "Implementation", directValidationStage: "Validation", verifyStage: "AI review",
     frameStage: "Frame", specifyStage: "Specify", designStage: "Design", buildStage: "Build", validateStage: "Validate",
 
-    mrRevisions: "MR/PR reviewer revisions", pipelineRepairs: "Pipeline repairs", unclassifiedRevisions: "Unclassified revisions", revisionCosts: "Cost by revision",
+    mrRevisions: "MR/PR reviewer revisions", pipelineRepairs: "Pipeline repairs", reviewCorrections: "Corrections after AI review", unclassifiedRevisions: "Unclassified revisions", revisionCosts: "Cost by revision",
     subtitle: "From issue to verified result", login: "Sign in", username: "Username", password: "Password",
     invalid: "Could not complete the request", overview: "Overview", projects: "Projects", projectDetails: "Project details", jobs: "Jobs",
     metrics: "Statistics", administration: "Administration", userAccounts: "Users", settings: "Settings", about: "About",
@@ -120,7 +120,7 @@ export const messages = {
     directImplementationStage: "Implémentation", directValidationStage: "Validation", verifyStage: "Revue IA",
     frameStage: "Cadrage", specifyStage: "Spécification", designStage: "Conception", buildStage: "Développement", validateStage: "Validation",
 
-    mrRevisions: "Révisions demandées sur MR/PR", pipelineRepairs: "Réparations du pipeline", unclassifiedRevisions: "Révisions non classées", revisionCosts: "Coût par révision",
+    mrRevisions: "Révisions demandées sur MR/PR", pipelineRepairs: "Réparations du pipeline", reviewCorrections: "Corrections après revue IA", unclassifiedRevisions: "Révisions non classées", revisionCosts: "Coût par révision",
     subtitle: "Orchestration des livraisons", login: "Se connecter", username: "Identifiant", password: "Mot de passe",
     invalid: "La demande a échoué", overview: "Vue d'ensemble", projects: "Projets", projectDetails: "Détails du projet", jobs: "Tâches",
     metrics: "Statistiques", administration: "Administration", userAccounts: "Utilisateurs", settings: "Paramètres", about: "À propos",
@@ -206,7 +206,7 @@ export const messages = {
     directImplementationStage: "Implementierung", directValidationStage: "Validierung", verifyStage: "KI-Review",
     frameStage: "Rahmen", specifyStage: "Spezifikation", designStage: "Entwurf", buildStage: "Umsetzung", validateStage: "Validierung",
 
-    mrRevisions: "MR/PR-Revisionen nach Prüfung", pipelineRepairs: "Pipeline-Reparaturen", unclassifiedRevisions: "Nicht klassifizierte Revisionen", revisionCosts: "Kosten pro Revision",
+    mrRevisions: "MR/PR-Revisionen nach Prüfung", pipelineRepairs: "Pipeline-Reparaturen", reviewCorrections: "Korrekturen nach KI-Review", unclassifiedRevisions: "Nicht klassifizierte Revisionen", revisionCosts: "Kosten pro Revision",
     subtitle: "Lieferungsorchestrierung", login: "Anmelden", username: "Benutzername", password: "Passwort",
     invalid: "Anfrage fehlgeschlagen", overview: "Übersicht", projects: "Projekte", projectDetails: "Projektdetails", jobs: "Aufträge",
     metrics: "Statistiken", administration: "Verwaltung", userAccounts: "Benutzer", settings: "Einstellungen", about: "Über ADORE",
@@ -292,7 +292,7 @@ export const messages = {
     directImplementationStage: "Implementare", directValidationStage: "Validare", verifyStage: "Review AI",
     frameStage: "Încadrare", specifyStage: "Specificare", designStage: "Proiectare", buildStage: "Construire", validateStage: "Validare",
 
-    mrRevisions: "Revizii MR/PR cerute de om", pipelineRepairs: "Reparații de pipeline", unclassifiedRevisions: "Revizii neclasificate", revisionCosts: "Cost pe revizie",
+    mrRevisions: "Revizii MR/PR cerute de om", pipelineRepairs: "Reparații de pipeline", reviewCorrections: "Corectări după review-ul AI", unclassifiedRevisions: "Revizii neclasificate", revisionCosts: "Cost pe revizie",
     subtitle: "Orchestrarea livrării", login: "Autentificare", username: "Utilizator", password: "Parolă",
     invalid: "Cererea nu a putut fi finalizată", overview: "Prezentare generală", projects: "Proiecte", projectDetails: "Detalii proiect", jobs: "Lucrări",
     metrics: "Statistici", administration: "Administrare", userAccounts: "Utilizatori", settings: "Setări", about: "Despre",

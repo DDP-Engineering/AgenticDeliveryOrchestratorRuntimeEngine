@@ -2,17 +2,17 @@ schema = 1
 
 id = "REQ-REL-203ef3b1"
 
-title = "Verify within the launch budget"
+title = "Review within the budgets of the job"
 
 status = "active"
 
-requirement = """The conductor shall count every verification session as one launch of the job, and shall treat the verification as not completed when no launch, active time or cost budget remains at its start."""
+requirement = """The conductor shall count every AI review session as one launch of the job and its duration as active time, and shall treat the review as not completed when no launch, active time or cost budget remains at its start."""
 
-verification = "Offline: with a budget of one launch the candidate is presented with `launch budget reached` and is not failed by the budget; used-up time or cost is named as such; with no launch left for a correction the rejection is final."
+verification = "Offline: with a budget of one launch the version is published and its review is not completed with `launch budget reached`; used-up time or cost is named as such; the job stays in review."
 
-affected_paths = ["04_Software/adore/orchestrator.py"]
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/state.py"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_no_launch_left_is_not_a_failure_of_the_candidate", "04_Software/tests/test_verification.py::test_each_verification_is_counted_once_under_its_own_model", "04_Software/tests/test_verification.py::test_another_used_up_budget_is_not_called_launch_budget"]
+linked_tests = ["04_Software/tests/test_verification.py::test_no_launch_left_is_named_and_ends_nothing", "04_Software/tests/test_verification.py::test_each_review_is_counted_once_under_its_own_model", "04_Software/tests/test_verification.py::test_another_used_up_budget_is_not_called_launch_budget", "04_Software/tests/test_verification.py::test_the_time_of_a_session_counts_as_work_of_the_job"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

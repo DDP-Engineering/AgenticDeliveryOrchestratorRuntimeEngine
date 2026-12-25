@@ -19,7 +19,17 @@ text = { en = "A model can explain on the job page why a job failed. Turn it on 
 [[release.entry]]
 category = "new"
 topic = { en = "AI review", fr = "Revue IA", de = "KI-Review", ro = "Review AI" }
-text = { en = "A second model can review a job’s change. The job page shows its verdict; ADORE runs no tests.", fr = "Un second modèle peut examiner la modification. Son verdict est sur la page ; aucun test exécuté.", de = "Ein zweites Modell kann die Änderung bewerten. Die Jobseite zeigt das Urteil; ADORE testet nicht.", ro = "Un al doilea model poate analiza modificarea. Verdictul e pe pagina lucrării; ADORE nu testează." }
+text = { en = "A second model can review each PR/MR of ADORE and comment there. The agent corrects its findings.", fr = "Un second modèle peut examiner chaque PR/MR d’ADORE et la commenter. L’agent corrige ses constats.", de = "Ein zweites Modell kann jeden PR/MR von ADORE prüfen und kommentieren. Der Agent korrigiert.", ro = "Un al doilea model poate analiza și comenta fiecare PR/MR ADORE. Agentul corectează problemele." }
+
+[[release.entry]]
+category = "new"
+topic = { en = "AI review cost", fr = "Coût de la revue IA", de = "Kosten des KI-Reviews", ro = "Costul review-ului AI" }
+text = { en = "Each review and each correction uses the model and the job's budget. ADORE runs no tests.", fr = "Chaque revue et chaque correction consomment modèle et budget. ADORE n’exécute aucun test.", de = "Jedes Review und jede Korrektur kostet Modellnutzung und Budget. ADORE führt keine Tests aus.", ro = "Fiecare review și corectare consumă modelul și bugetul lucrării. ADORE nu rulează teste." }
+
+[[release.entry]]
+category = "improved"
+topic = { en = "Revision limit", fr = "Limite de révisions", de = "Revisionslimit", ro = "Limita reviziilor" }
+text = { en = "The revision label after the last round gets a comment; the job stays in review instead of failing.", fr = "Après le dernier tour, l’étiquette reçoit un commentaire ; la tâche reste en revue sans échouer.", de = "Das Label nach der letzten Runde erhält einen Kommentar; der Auftrag bleibt offen im Review.", ro = "Eticheta pusă după ultima rundă primește un comentariu; lucrarea rămâne în review, nu eșuează." }
 
 [[release.entry]]
 category = "fixed"

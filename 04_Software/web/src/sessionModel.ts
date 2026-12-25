@@ -5,7 +5,7 @@ export type SessionItem = {kind:"prompt"|"assistant"|"reasoning"|"tool_call"|"to
 export type SessionPage = {session:AgentSession;items:SessionItem[];next_cursor:number|null;session_ended?:false;continuity?:string;thinking?:boolean|null;read_bound?:boolean};
 export type EndedSession = {session_ended:true;archive_id:string|null;items:SessionItem[];next_cursor:null};
 export type SessionActivity = {thinking:boolean;tools:Record<string,string>};
-export const shouldPollSession = (lifecycle:string,active:boolean,visible:boolean,live:boolean) => lifecycle==="working" && active && visible && live;
+export const shouldPollSession = (lifecycle:string,active:boolean,visible:boolean,live:boolean) => ["working","in-review"].includes(lifecycle) && active && visible && live;
 
 /** Apply completed tool boundaries and bounded thinking hints across cursor pages. */
 export function applySessionActivity(previous:SessionActivity,page:Pick<SessionPage,"items"|"thinking">):SessionActivity {

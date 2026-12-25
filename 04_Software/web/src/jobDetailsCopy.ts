@@ -20,8 +20,9 @@ const en = {
     "candidate-approved": "Candidate approved", "review-opened": "Review opened", completed: "Work completed",
     cancelled: "Cancellation recorded", failed: "Failure recorded",
     "verification-start": "AI review started", "verification-result": "AI review ended",
-    "verification-correction": "Correction requested by the AI review",
-    "verification-discarded": "AI review void: the candidate or its target changed" },
+    "verification-commented": "AI review commented on the PR/MR",
+    "revision-started": "Revision started", "revision-refused": "Revision label answered: limit reached",
+    "revision-label-removed": "Revision label removed" },
 };
 export const jobDetailsCopy: Record<Locale, typeof en> = {
   en,
@@ -45,8 +46,9 @@ export const jobDetailsCopy: Record<Locale, typeof en> = {
       "candidate-approved": "Candidat approuvé", "review-opened": "Revue ouverte", completed: "Travail terminé",
       cancelled: "Annulation enregistrée", failed: "Échec enregistré",
       "verification-start": "Revue IA démarrée", "verification-result": "Revue IA terminée",
-      "verification-correction": "Correction demandée par la revue IA",
-      "verification-discarded": "Revue IA annulée : le candidat ou sa cible a changé" },
+      "verification-commented": "Revue IA publiée sur la PR/MR",
+      "revision-started": "Révision démarrée", "revision-refused": "Réponse à l’étiquette de révision : limite atteinte",
+    "revision-label-removed": "Étiquette de révision retirée" },
   },
   de: {
     details:"Jobdetails", result:"Ergebnis", branch:"Branch", publishedCommit:"Letzter veröffentlichter Commit", review:"Review", diagnostic:"Diagnose", dataMissing:"Nicht verfügbare Daten", currentFailures:"Fehlversuche in der aktuellen Phase", mergedOutcome:"MR/PR von einer Person zusammengeführt", notRecorded:"Nicht aufgezeichnet", sources:{ticket:"Ticket",journal:"Aktivitätsverlauf",title:"Tickettitel",last_activity:"Zeit der letzten Aktivität"},
@@ -68,8 +70,9 @@ export const jobDetailsCopy: Record<Locale, typeof en> = {
       "candidate-approved": "Kandidat freigegeben", "review-opened": "Prüfung geöffnet", completed: "Arbeit abgeschlossen",
       cancelled: "Abbruch gespeichert", failed: "Fehler gespeichert",
       "verification-start": "KI-Review gestartet", "verification-result": "KI-Review beendet",
-      "verification-correction": "Korrektur vom KI-Review verlangt",
-      "verification-discarded": "KI-Review ungültig: Kandidat oder Ziel hat sich geändert" },
+      "verification-commented": "KI-Review am PR/MR kommentiert",
+      "revision-started": "Überarbeitung gestartet", "revision-refused": "Überarbeitungslabel beantwortet: Limit erreicht",
+    "revision-label-removed": "Überarbeitungslabel entfernt" },
   },
   ro: {
     details:"Detalii lucrare", result:"Rezultat", branch:"Branch", publishedCommit:"Ultimul commit publicat", review:"Review", diagnostic:"Diagnostic", dataMissing:"Date indisponibile", currentFailures:"Încercări eșuate în etapa curentă", mergedOutcome:"MR/PR integrat de o persoană", notRecorded:"Neînregistrat", sources:{ticket:"Tichet",journal:"Istoric de activitate",title:"Titlul tichetului",last_activity:"Ora ultimei activități"},
@@ -91,7 +94,8 @@ export const jobDetailsCopy: Record<Locale, typeof en> = {
       "candidate-approved": "Candidatul a fost aprobat", "review-opened": "A început verificarea umană", completed: "Lucrul s-a încheiat",
       cancelled: "S-a înregistrat anularea", failed: "S-a înregistrat un eșec",
       "verification-start": "A început review-ul AI", "verification-result": "Review-ul AI s-a încheiat",
-      "verification-correction": "Review-ul AI a cerut o corectare",
-      "verification-discarded": "Review AI anulat: candidatul sau ținta lui s-a schimbat" },
+      "verification-commented": "Review-ul AI a fost publicat pe PR/MR",
+      "revision-started": "A început o revizie", "revision-refused": "Răspuns la eticheta de revizie: limită atinsă",
+    "revision-label-removed": "Etichetă de revizie scoasă" },
   },
 };

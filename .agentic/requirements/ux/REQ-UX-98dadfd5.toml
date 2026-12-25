@@ -2,17 +2,17 @@ schema = 1
 
 id = "REQ-UX-98dadfd5"
 
-title = "Show the verification on the job page"
+title = "Show the AI review on the job page"
 
 status = "active"
 
-requirement = """When a job has a verification, the job page shall show it as running, passed, changes requested or not completed with its reason, and with a verdict its model, the corrections before it, time, summary, blocking findings and then notes, each finding with file, line, problem and expected result, in English, French, German and Romanian."""
+requirement = """When a published version of a job awaits or has an AI review, the job page shall show it as waiting, running, passed, changes requested or not completed with its reason, with the reviewed commit, and with a verdict its model, revision round, time, summary, blocking findings and then notes, each finding with file, line, problem and expected result, in English, French, German and Romanian."""
 
 verification = "Browser: every state in all four languages, wide and narrow; findings stand in the order blocking, note."
 
 affected_paths = ["04_Software/web/src/JobVerification.tsx", "04_Software/web/src/verificationModel.ts", "04_Software/web/src/verificationCopy.ts", "04_Software/web/src/JobDetails.tsx", "04_Software/web/src/JobWorkspace.tsx", "04_Software/adore/web/job_verification.py"]
 
-linked_tests = ["04_Software/web/e2e/jobVerification.spec.ts", "04_Software/web/tests/verification.test.mjs", "04_Software/tests/test_web_verification.py::test_a_member_reads_the_checked_verdict", "04_Software/tests/test_web_verification.py::test_a_verification_without_a_verdict_names_its_reason"]
+linked_tests = ["04_Software/web/e2e/jobVerification.spec.ts", "04_Software/web/tests/verification.test.mjs", "04_Software/tests/test_web_verification.py::test_a_member_reads_the_checked_verdict", "04_Software/tests/test_web_verification.py::test_a_review_without_a_verdict_names_its_reason", "04_Software/tests/test_web_verification.py::test_a_published_version_waits_for_its_review"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

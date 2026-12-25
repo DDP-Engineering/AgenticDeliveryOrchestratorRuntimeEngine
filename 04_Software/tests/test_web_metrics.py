@@ -945,8 +945,8 @@ def test_live_run_usage_is_in_project_totals(tmp_path):
         assert body["daily"][0]["cost_usd"] == 0.3
 
 
-def test_human_mr_revisions_and_pipeline_repairs_are_distinct(tmp_path):
-    """Quality metrics separate reviewer requests from CI repairs."""
+def test_revisions_are_counted_by_what_started_them(tmp_path):
+    """Quality metrics separate requests of people, CI repairs and AI review corrections."""
     profiles = ProfileStore(tmp_path / "home")
     profile = profiles.create("alpha", store_root=str(tmp_path / "state"))
     state = StateStore(profile.store_root)
@@ -955,6 +955,7 @@ def test_human_mr_revisions_and_pipeline_repairs_are_distinct(tmp_path):
     for stamp, trigger in (
         ("2026-01-05T00:00:00+00:00", "revise-label"),
         ("2026-01-05T12:00:00+00:00", "pipeline-failed"),
+        ("2026-01-05T13:00:00+00:00", "ai-review"),
         ("2026-01-06T00:00:00+00:00", "unrecognized"),
     ):
         state.journal("run-1", "revision-started", ts=stamp, trigger=trigger)
@@ -970,9 +971,11 @@ def test_human_mr_revisions_and_pipeline_repairs_are_distinct(tmp_path):
         assert body["totals"]["pipeline_repairs"] == 1
         assert body["daily"][0]["mr_revisions"] == 1
         assert body["daily"][0]["pipeline_repairs"] == 1
+        assert body["totals"]["review_corrections"] == 1
+        assert body["daily"][0]["review_corrections"] == 1
         assert body["coverage"]["revision_events_unclassified"] == 1
         exported = client.get("/api/v1/projects/alpha/metrics.csv").text
-        assert "mr_revisions,pipeline_repairs" in exported
+        assert "mr_revisions,pipeline_repairs,review_corrections" in exported
         assert "cost" not in exported.lower()
 
 

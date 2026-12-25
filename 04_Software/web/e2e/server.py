@@ -587,22 +587,26 @@ def main() -> None:
                            "expected": f"Expected\n{markup}"}
                 record = {
                     "schema": 1, "result": "changes_requested", "reason": "",
+                    "follow_up": "correction",
                     "summary": f"Summary {markup}", "model": "offline-verifier", "round": 1,
                     "findings": [{**finding, "severity": "blocking"},
                                  {**finding, "severity": "note", "problem": "A small remark."}],
-                    "fingerprint": "a" * 64, "target": "b" * 40, "at": stamp}
+                    "commit": "c" * 40, "fingerprint": "a" * 64, "target": "b" * 40, "at": stamp}
                 for run_id, saved in (("ux-verified", record),
                                       ("ux-damaged", {**record, "note": "NEVER_SHOWN"})):
                     roots[0].save(fixture_run(
-                        run_id=run_id, ticket_iid=42, lifecycle="awaiting-approval", stage="done",
-                        created_at=stamp, updated_at=stamp, approval_comment_id=8,
-                        approval_presented_at=stamp, candidate_fingerprint="a" * 64,
-                        candidate_base_ref="b" * 40,
-                        validation_evidence={"verification_round": 1, "verification": saved}))
+                        run_id=run_id, ticket_iid=42, lifecycle="in-review", stage="done",
+                        created_at=stamp, updated_at=stamp, mr_iid=9,
+                        candidate_fingerprint="a" * 64, published_fingerprint="a" * 64,
+                        candidate_base_ref="b" * 40, checkpoint_remote_commit="c" * 40))
                     roots[0].save_ticket(run_id, {"iid": 42, "title": "Actual verified ticket"})
                     roots[0].journal(run_id, "gate-started", stage="build", executor="pi", ts=stamp)
-                roots[0].journal("ux-verified", "stage-launch", stage="verify", attempt=2, ts=stamp)
-                roots[0].journal("ux-verified", "verification-result", **{**record, "ts": stamp})
+                    roots[0].journal(run_id, "verification-started", ts=stamp, **{
+                        name: record[name] for name in ("commit", "fingerprint", "target")})
+                    if run_id == "ux-verified":
+                        roots[0].journal(run_id, "stage-launch", stage="verify", attempt=2,
+                                         ts=stamp)
+                    roots[0].journal(run_id, "verification-result", **{**saved, "ts": stamp})
                 folder = (roots[0].run_dir("ux-verified") / "io" / "archive"
                           / "verify-attempt-2-attempt1")
                 folder.mkdir(parents=True)

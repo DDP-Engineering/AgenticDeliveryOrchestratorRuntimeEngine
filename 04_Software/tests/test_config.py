@@ -834,24 +834,23 @@ def test_a_hidden_diagnosis_level_does_not_block_the_project_model(tmp_path: Pat
     assert len(issues) == 1 and issues[0].startswith("[diagnosis] thinking 'high'"), issues
 
 
-def test_verification_is_off_by_default_with_one_correction_round(tmp_path: Path) -> None:
-    """Without the section no candidate is verified; empty values mean the project's own."""
+def test_ai_review_is_off_by_default(tmp_path: Path) -> None:
+    """Without the section no version is reviewed; empty values mean the project's own."""
     config = load_config(_write_config(tmp_path, MINIMAL_VALID))
     assert config.to_dict()["verifier"] == {
-        "enabled": False, "model": "", "thinking": "", "max_rounds": 1, "timeout_seconds": 900}
+        "enabled": False, "model": "", "thinking": "", "timeout_seconds": 900}
     assert verifier_model(config) == (config.executor.model, config.executor.thinking)
     config.verifier.model = "review-model"
     assert verifier_model(config) == ("review-model", config.executor.thinking)
 
 
 @pytest.mark.parametrize(("settings", "named"), [
-    ("enabled = true\nmax_rounds = 0\ntimeout_seconds = 60", ""),
-    ("enabled = true\nmax_rounds = 3\ntimeout_seconds = 3000", ""),
+    ("enabled = true\ntimeout_seconds = 60", ""),
+    ("enabled = true\ntimeout_seconds = 3000", ""),
     ('enabled = true\nmodel = "gpt-5.4"\nthinking = "low"', ""),
     ('model = "gpt-4.1"\nthinking = "high"', ""),
-    ('enabled = "true"', "enabled"), ("max_rounds = -1", "max_rounds"),
-    ("max_rounds = 4", "max_rounds"), ("max_rounds = true", "max_rounds"),
-    ("max_rounds = 1.0", "max_rounds"), ("timeout_seconds = 59", "timeout_seconds"),
+    ('enabled = "true"', "enabled"), ("max_rounds = 1", "unknown key 'max_rounds'"),
+    ("timeout_seconds = 59", "timeout_seconds"),
     ("timeout_seconds = 3001", "timeout_seconds"), ('model = "--tools"', "model"),
     ('thinking = "extreme"', "thinking"),
     ('enabled = true\nmodel = "gpt-4.1"\nthinking = "high"', "thinking"),

@@ -495,7 +495,7 @@ def test_execution_setting_direct_write_requires_review(tmp_path):
     ("diagnosis.timeout_seconds", "240", 240),
     ("verifier.enabled", "true", True),
     ("verifier.model", "offline-model", "offline-model"),
-    ("verifier.max_rounds", "0", 0),
+    ("verifier.timeout_seconds", "600", 600),
     ("workflow.stage_timeout_overrides", '{"build":5400,"validate":3600}',
      {"build": 5400, "validate": 3600}),
     ("workflow.stage_timeout_overrides",
@@ -565,13 +565,13 @@ def test_verifier_settings_have_choices_limits_and_validation(tmp_path):
         rows = {row["key"]: row for row in view["settings"] if row["key"].startswith("verifier.")}
         assert {key: row["default"] for key, row in rows.items()} == {
             "verifier.enabled": False, "verifier.model": "", "verifier.thinking": "",
-            "verifier.max_rounds": 1, "verifier.timeout_seconds": 900}
+            "verifier.timeout_seconds": 900}
         assert all(row["editable"] and not row["restart"] for row in rows.values())
         assert rows["verifier.thinking"]["choices"] == ["", *THINKING_LEVELS]
-        assert [(rows[key]["minimum"], rows[key]["maximum"]) for key in (
-            "verifier.max_rounds", "verifier.timeout_seconds")] == [(0, 3), (60, 3000)]
-        for key, value in (("verifier.enabled", "yes"), ("verifier.max_rounds", "4"),
-                           ("verifier.max_rounds", "-1"), ("verifier.timeout_seconds", "59"),
+        limits = rows["verifier.timeout_seconds"]
+        assert (limits["minimum"], limits["maximum"]) == (60, 3000)
+        for key, value in (("verifier.enabled", "yes"), ("verifier.max_rounds", "1"),
+                           ("verifier.timeout_seconds", "59"),
                            ("verifier.timeout_seconds", "3001"),
                            ("verifier.model", "two words"), ("verifier.thinking", "extreme")):
             refused = client.post(

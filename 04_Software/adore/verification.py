@@ -1,13 +1,14 @@
-"""Let a second model check a finished candidate: the question, its verdict and the record.
+"""Let a second model review a published version: the question, its verdict and the record.
 
-The conductor owns the session, the budget and what a verdict leads to. Everything that
-reaches this module from the ticket, the candidate or a model is untrusted. Whatever is not
-exactly a verdict is "not completed", never a pass.
+People know it as the AI review. The conductor owns the session, the budget and what a verdict
+leads to. Everything that reaches this module from the ticket, the candidate or a model is
+untrusted. Whatever is not exactly a verdict is "not completed", never a pass.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 import json
 import re
 import textwrap
@@ -17,22 +18,25 @@ from adore.executor.answer import AnswerError, final_json_object
 from adore.executor.base import GateRun
 from adore.prompts import PromptCatalog
 from adore.redaction import redact_text
+from adore.state import RunState
 from adore.util import utc_now_iso
 
 RECORD_SCHEMA = 1
-#: Stage name of a verification in launch, usage and artifact events of the journal.
+#: Stage name of a review in launch, usage and artifact events of the journal.
 CONTEXT = "verify"
-#: Name of the diff in the run's exchange folder while a verifier runs, and its size limit.
+#: Name of the diff in the run's exchange folder while a reviewer runs, and its size limit.
 DIFF_FILE = "verify.diff"
 DIFF_BYTES = 1024 * 1024
 PASS, CHANGES, NOT_COMPLETED = "pass", "changes_requested", "not_completed"
-#: Why a verification is not completed, as people read it; for them it is the AI review. The last
-#: seven are the failure classes of `GateRun.failure`.
+#: Why a review is not completed, as people read it. The last seven are the failure classes of
+#: `GateRun.failure`.
 REASONS = {
     "timeout": "time limit reached",
     "launch-budget": "launch budget reached",
     "budget": "active time or cost budget reached",
-    "changed": "the candidate changed during the AI review",
+    "changed": "the job's files are no longer the published version",
+    "environment": "the environment of the job could not start",
+    "interrupted": "ADORE was stopped during the review",
     "invalid-answer": "the model gave no valid verdict",
     "session-failed": "the session failed",
     "subscription": "the provider refused the subscription",
@@ -45,13 +49,16 @@ REASONS = {
 }
 #: Provider errors that can be over a moment later.
 TRANSIENT = frozenset({"network", "rate-limit"})
+#: What requested changes lead to: a correction, or why there is none.
+CORRECTION, ROUND_LIMIT, BUDGET = "correction", "round-limit", "budget"
 MAX_FINDINGS = 20
 #: Longest accepted texts, in characters; the question states them.
 TEXT_CHARS, FILE_CHARS = 2000, 500
 
-_ROUND, _FINDINGS, _RECORD = "verification_round", "verification_findings", "verification"
-#: What this module keeps in `RunState.validation_evidence`; it completes no candidate.
-EVIDENCE_KEYS = frozenset({_ROUND, _FINDINGS, _RECORD})
+#: Key in `RunState.validation_evidence` for the findings that a revision has yet to deal with.
+FINDINGS = "verification_findings"
+#: What a review is about: the published commit, and the candidate and target it was made from.
+_IDENTITY = ("commit", "fingerprint", "target")
 _LINE_LIMIT = 2**31 - 1
 _NOT_TEXT = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff]")
 _CUT_MARK = b"\n[ADORE cut the diff here; the list of changed files is complete]\n"
@@ -66,7 +73,7 @@ def question(prompts: PromptCatalog, *, iid: int, title: str, description: str,
              files: list[dict[str, str]], report: str, diff: str, cut: bool,
              deviations: list[str] | None = None) -> str:
     """
-    Ask for a verdict about one candidate.
+    Ask for a verdict about one published version.
     prompts: Loaded prompt catalog.
     iid, title, description: The ticket.
     files: Complete list of changed files, as `candidate_changes` returns it.
@@ -112,7 +119,7 @@ def _json_line(value: object) -> str:
 def read_result(gate: GateRun,
                 redact: Callable[[str], str] = str) -> tuple[str, dict[str, Any] | None]:
     """
-    Read what a verifier session ended with.
+    Read what a review session ended with.
     redact: Masks the credential values that this session could know.
     Returns: "" and the verdict of `check_verdict`, or one of REASONS and None.
     """
@@ -184,61 +191,111 @@ def _check_text(value: object, limit: int, name: str) -> None:
         raise AnswerError(f"{name} contains control characters")
 
 
-# The record in the run's validation evidence
+# The record in the run's journal
 
 
-def new_record(reason: str, verdict: dict[str, Any] | None, *, model: str, corrections: int,
-               fingerprint: str, target: str) -> dict[str, Any]:
+@dataclass(frozen=True)
+class Review:
     """
-    Describe one ended verification.
+    The last review of a job, as its journal tells it.
+    commit, fingerprint, target: The published version it is about.
+    record: Its result from `new_record`; None while it runs or after its conductor stopped.
+    commented: Whether its comment is on the MR/PR.
+    followed: Whether a revision started after its result.
+    """
+
+    commit: str
+    fingerprint: str
+    target: str
+    record: dict[str, Any] | None = None
+    commented: bool = False
+    followed: bool = False
+
+    def about(self, fingerprint: str, target: str) -> bool:
+        """Whether this is the review of that version."""
+        return (self.fingerprint, self.target) == (fingerprint, target)
+
+
+def last_review(events: Iterable[dict[str, Any]], *, strict: bool = False) -> Review | None:
+    """
+    Find the last review in a journal.
+    The conductor writes `verification-started` before it pays for anything, then
+                `verification-result`, `verification-commented` and, for whatever reason a
+                revision starts, `revision-started`.
+    strict: Raise ValueError when its result is one that ADORE does not write, instead of
+                taking the review for one without a result.
+    """
+    review, damaged = None, False
+    for event in events:
+        name = event.get("event")
+        if name == "verification-started":
+            identity = [event.get(key) for key in _IDENTITY]
+            if all(isinstance(value, str) and value for value in identity):
+                review, damaged = Review(*identity), False
+        elif review is None:
+            continue
+        elif name == "verification-result":
+            record = {key: value for key, value in event.items() if key not in ("ts", "event")}
+            try:
+                _check_record(record)
+            except (AnswerError, TypeError, ValueError):
+                damaged = True
+                continue
+            review = Review(*(record[key] for key in _IDENTITY), record=record)
+            damaged = False
+        elif name == "verification-commented":
+            review = replace(review, commented=True)
+        elif name == "revision-started":
+            review = replace(review, followed=True)
+    if strict and damaged:
+        raise ValueError("unknown review record")
+    return review
+
+
+def review_due(run: RunState, review: Review | None) -> bool:
+    """
+    Whether the version that a job published still needs a review.
+    run: A job in review.
+    review: Its last review; one that was started counts, whatever became of it.
+    """
+    return (bool(run.published_fingerprint and run.candidate_base_ref
+                 and run.checkpoint_remote_commit)
+            and not (review and review.about(run.published_fingerprint, run.candidate_base_ref)))
+
+
+def new_record(reason: str, verdict: dict[str, Any] | None, *, model: str, revisions: int,
+               commit: str, fingerprint: str, target: str,
+               follow_up: str = "") -> dict[str, Any]:
+    """
+    Describe one ended review.
     reason, verdict: Result of `read_result`, or a reason without a session.
     model: Model that ran; "" when no session was started.
-    corrections: Corrections made before this verification.
-    fingerprint, target: The verified candidate and the target commit it contains.
+    revisions: Revision rounds that the job had made.
+    commit, fingerprint, target: The reviewed version.
+    follow_up: What requested changes lead to; ignored for every other result.
     Returns: The closed record.
     """
     verdict = verdict or {"result": NOT_COMPLETED, "summary": "", "findings": []}
     return {"schema": RECORD_SCHEMA, "result": verdict["result"], "reason": reason,
-            "summary": verdict["summary"], "findings": verdict["findings"], "model": model,
-            "round": corrections, "fingerprint": fingerprint, "target": target,
-            "at": utc_now_iso()}
+            "summary": verdict["summary"], "findings": verdict["findings"],
+            "follow_up": follow_up if verdict["result"] == CHANGES else "", "model": model,
+            "round": revisions, "commit": commit, "fingerprint": fingerprint,
+            "target": target, "at": utc_now_iso()}
 
 
-def saved_record(evidence: dict[str, Any]) -> dict[str, Any] | None:
-    """
-    The verification saved with a candidate.
-    evidence: `RunState.validation_evidence`.
-    Returns: The record, whichever candidate it is about; None when there is none or when it
-                is not one that ADORE writes.
-    """
-    record = evidence.get(_RECORD)
-    try:
-        _check_record(record)
-    except (AnswerError, TypeError, ValueError):
-        return None
-    return record
-
-
-def current_record(evidence: dict[str, Any], fingerprint: str,
-                   target: str) -> dict[str, Any] | None:
-    """The saved verification, only if it is about exactly this candidate and target commit."""
-    record = saved_record(evidence)
-    if record is None or (record["fingerprint"], record["target"]) != (fingerprint, target):
-        return None
-    return record
-
-
-def _check_record(record: Any) -> None:
+def _check_record(record: dict[str, Any]) -> None:
     """Require the closed record; a violation raises AnswerError, TypeError or ValueError."""
-    if (not isinstance(record, dict) or set(record) != {
-            "schema", "result", "reason", "summary", "findings", "model", "round",
-            "fingerprint", "target", "at"}
+    if (set(record) != {"schema", "result", "reason", "summary", "findings", "follow_up", "model",
+                        "round", "commit", "fingerprint", "target", "at"}
             or type(record["schema"]) is not int or record["schema"] != RECORD_SCHEMA
             or type(record["round"]) is not int or record["round"] < 0
             or not all(isinstance(record[name], str)
-                       for name in ("reason", "model", "fingerprint", "target", "at"))
-            or not all(record[name] for name in ("fingerprint", "target", "at"))):
+                       for name in ("reason", "model", *_IDENTITY, "at"))
+            or not all(record[name] for name in (*_IDENTITY, "at"))):
         raise ValueError("record fields")
+    if record["follow_up"] not in (
+            (CORRECTION, ROUND_LIMIT, BUDGET) if record["result"] == CHANGES else ("",)):
+        raise ValueError("record with another next step")
     if record["result"] == NOT_COMPLETED:
         if record["reason"] not in REASONS or record["summary"] or record["findings"] != []:
             raise ValueError("record without a verdict")
@@ -248,85 +305,46 @@ def _check_record(record: Any) -> None:
         _check_content(record["result"], record["summary"], record["findings"])
 
 
-def valid_evidence(evidence: dict[str, Any]) -> bool:
-    """Whether the verification part of saved evidence, if any, is as ADORE writes it."""
-    corrections = evidence.get(_ROUND, 1)
-    return (type(corrections) is int and corrections >= 1
-            and (_RECORD not in evidence or saved_record(evidence) is not None))
+# The findings that a revision works on
 
 
-# Correction rounds
+def findings_evidence(record: dict[str, Any]) -> dict[str, Any]:
+    """What a revision keeps in its validation evidence until the agent has the findings."""
+    return {FINDINGS: {"summary": record["summary"], "findings": record["findings"]}}
 
 
-def corrections_made(evidence: dict[str, Any]) -> int:
-    """How often a verdict returned this candidate to build."""
-    return evidence.get(_ROUND, 0)
+def open_findings(evidence: dict[str, Any]) -> dict[str, Any]:
+    """The part of validation evidence that a new implementation attempt still needs."""
+    return {FINDINGS: evidence[FINDINGS]} if FINDINGS in evidence else {}
 
 
-def begin_correction(evidence: dict[str, Any], record: dict[str, Any]) -> None:
-    """
-    Replace a rejected candidate's evidence by the next round and its open findings.
-    The report of a Direct job stays until the implementer writes a new one.
-    """
-    report = {name: evidence[name] for name in ("summary",) if name in evidence}
-    corrections = corrections_made(evidence) + 1
-    evidence.clear()
-    evidence.update({**report, _ROUND: corrections, _FINDINGS: {
-        "summary": record["summary"], "findings": record["findings"]}})
-
-
-def lasting_evidence(evidence: dict[str, Any], *, findings: bool = True) -> dict[str, Any]:
-    """
-    What must survive when a candidate's evidence is dropped.
-    findings: Whether the implementer has yet to deal with the open findings.
-    Returns: Nothing for a job without a correction.
-    """
-    names = (_ROUND, _FINDINGS) if findings else (_ROUND,)
-    return {name: evidence[name] for name in names if name in evidence}
-
-
-def close_findings(evidence: dict[str, Any]) -> None:
-    """Forget the open findings after an implementation attempt that ended well."""
-    evidence.pop(_FINDINGS, None)
-
-
-def has_open_findings(evidence: dict[str, Any]) -> bool:
-    """Whether the implementer has yet to deal with the findings of a verdict."""
-    return _FINDINGS in evidence
-
-
-def correction_prompt(prompts: PromptCatalog, evidence: dict[str, Any],
-                      task_id: str = "") -> str:
-    """
-    The open findings as literal data for the implementer.
-    task_id: AEGIS task that the implementer corrects; "" in a Direct job.
-    Returns: The request to deal with them, or "" without any.
-    """
-    if not has_open_findings(evidence):
+def findings_prompt(prompts: PromptCatalog, evidence: dict[str, Any]) -> str:
+    """The open findings as literal data for the implementer, or "" without any."""
+    if FINDINGS not in evidence:
         return ""
-    return prompts.render(
-        "recovery/verification-task.md" if task_id else "recovery/verification-findings.md",
-        findings=_json_line(evidence[_FINDINGS]), task_id=task_id)
+    return prompts.render("review/findings.md", findings=_json_line(evidence[FINDINGS]))
 
 
 # Texts for people
 
 
-def verdict_text(record: dict[str, Any], limit: int) -> str:
+def comment_text(record: dict[str, Any], next_step: str, limit: int) -> str:
     """
-    Describe a verification for a comment, a MR/PR or a failure message.
-    record: Record from `saved_record` or `new_record`.
-    limit: Largest length of the result, at least 500 characters.
-    Returns: A few sentences in ADORE's words. A verdict adds its summary and findings as an
+    Describe a review for the MR/PR.
+    record: Record of `new_record`.
+    next_step: What happens now, in ADORE's words.
+    limit: Largest length of the result, at least 1500 characters.
+    Returns: ADORE's own sentences. A verdict adds its summary and findings below them as an
                 indented literal block, the blocking ones first.
     """
     model = f" (`{record['model']}`)" if record["model"] else ""
     state = {PASS: "passed", CHANGES: "changes requested"}.get(
         record["result"], f"not completed: {REASONS.get(record['reason'], '')}")
-    tests = "ADORE ran no repository tests."
+    opinion = "" if record["result"] == NOT_COMPLETED else " This is a model's opinion."
+    head = (f"AI review of commit `{record['commit']}`: {state}{model}.{opinion} "
+            f"ADORE ran no repository tests.\n\n{next_step}")
     if record["result"] == NOT_COMPLETED:
-        return f"AI review: {state}{model}. {tests}"
-    head = f"AI review: {state}{model}. This is a model's opinion. {tests}"
+        return head
     parts = [record["summary"]]
     for severity, title in (("blocking", "Blocking findings"), ("note", "Notes")):
         found = [item for item in record["findings"] if item["severity"] == severity]

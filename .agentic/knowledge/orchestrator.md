@@ -15,8 +15,8 @@ verify with `04_Software/tests/test_orchestrator.py`. Web queueing belongs to
 
 The orchestrator conducts AEGIS and direct runs through isolation, bounded
 execution, candidate evidence and configured draft or ready publication. AEGIS
-owns its task journal; direct validate is conductor-owned, runs no repository command and can have
-a second model check the candidate, as can a done AEGIS task (`verification.md`). The executor performs code work and forge adapters perform remote
+owns its task journal; direct validate is conductor-owned and runs no repository command. In review, a second model
+can review each published version (`verification.md`). The executor performs code work and forge adapters perform remote
 operations. ADORE presents the exact candidate and publishes with Git and forge
 operations only.
 ADORE never merges or gives forge credentials to an executor.

@@ -75,14 +75,16 @@ right-hand panel; they measure consumed work and do not imply stage progress.
   when there is neither a record nor something to start. `diagnosisModel.ts` refuses every other
   shape. All texts of the model are rendered as plain React text, never as Markdown or a link.
   The panel reads again every five seconds while a diagnosis waits or runs, or may still start.
-- `JobVerification.tsx` stands after it and shows the [verification](Component_Verification.md#job-page):
-  the state or the verdict, the model, the corrections made before, the time and the summary, then the
-  blocking findings and the notes. A line above the verdict says that the agent is correcting, that the
-  correction stopped, or that the result is for an earlier candidate. The panel always says that a model
-  can be wrong and that ADORE ran no repository tests. Every state has a sign and a text besides its
-  color. Without a verification there is no panel. An error stays inside the panel. A damaged or foreign
-  record removes the last result; after another failed read it stays, and without one there is no panel. `verificationModel.ts` refuses every other shape, and all texts are plain React text. The panel
-  reads again when the job changes, and every five seconds only while a verification runs or after an error.
+- `JobVerification.tsx` stands after it and shows the [AI review](Component_Verification.md#job-page) of the
+  published version: the state or the verdict, the reviewed commit, the model, the revision rounds made
+  before, the time and the summary, then the blocking findings and the notes. A line above the verdict says
+  whether the agent will correct this or works on it now, why there is no correction, that a revision left the
+  version unchanged, or that the result is for an earlier version. The panel always says that a model can be wrong and that ADORE ran no repository
+  tests. Every state has a sign and a text besides its color. Without a review there is no panel. An error
+  stays inside the panel. A damaged or foreign record removes the last result; after another failed read it
+  stays, and without one there is no panel. `verificationModel.ts` refuses every other shape, and all texts
+  are plain React text. The panel reads again when the job changes, and every five seconds only while there
+  is no result yet or after an error.
 
 ### Agent sessions
 
@@ -97,8 +99,8 @@ layout while retaining the selected attempt, loaded conversation and draft.
 The session selector aligns with the conversation area. Live status is separate
 from the attempt label and can name the current tool or thinking state.
 
-Live reads poll every three seconds only while the view is selected, visible
-and following the live attempt. Hidden views fence in-flight responses and keep
+Live reads poll every three seconds only while the job works or is in review and the view is
+selected, visible and following the live attempt. Hidden views fence in-flight responses and keep
 accepted history pages. Explicit history selection stops following. At completion
 the view loads the archive or follows the next launch; it never splices bytes
 from different attempts into one transcript.
@@ -106,10 +108,10 @@ from different attempts into one transcript.
 `InstructionComposer.tsx` provides Message to the agent with Send now and Queue
 message to its right. Empty drafts and historical selections cannot submit.
 Between launches, following the current job keeps Queue message available.
-While the live session is a verifier, Send now is off and a note says who gets a queued message. A
-message that is still queued when the job no longer works says that no session received it.
+A job in review has no composer. While an AI review is live, a note says that it gets no messages and how to
+ask for changes on the PR/MR. A message that is still queued when the job no longer works says that no session received it.
 
-A session of the verification has the stage `verify` and its own name in the selector. Its author is
+A session of the AI review has the stage `verify` and its own name in the selector. Its author is
 AI reviewer, and its texts are shown without Markdown, because they repeat ticket, diff and findings.
 The draft remains local until submission; acknowledgement updates the durable
 instruction status. See [Instructions](Component_Instructions.md) for delivery
@@ -137,8 +139,8 @@ saved nor block Save. The offered levels follow the model being edited; the serv
 validates the saved pair.
 
 The **AI review** switch works the same way and stands with the publication settings.
-It shows model, reasoning effort, correction rounds and time limit of the
-[verification](Component_Verification.md). Changing the switch asks for confirmation as a change of
+It shows model, reasoning effort and time limit of the
+[AI review](Component_Verification.md). Changing the switch asks for confirmation as a change of
 the publication policy.
 
 Agent and model configures Pi, provider/model, an optional OpenAI-compatible

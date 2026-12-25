@@ -4,9 +4,11 @@ id = "REQ-FUNC-4b09f86c"
 
 title = "Stop a rejected candidate without human approval"
 
-status = "active"
+status = "retired"
 
-requirement = """If the verifier requests changes, no correction remains and human approval is off, then the conductor shall stop the job with `VERIFICATION_REJECTED`, keep its worktree and push nothing for review."""
+requirement = """If the verifier requests changes, no correction remains and human approval is off, then the conductor shall stop the job with `VERIFICATION_REJECTED`, keep its worktree and push nothing for review.
+
+Retired 2026-12-25: the AI review runs only on the open MR/PR and decides nothing about approval or publication."""
 
 verification = "Offline: lifecycle failed, the code and findings in the outcome, no MR/PR and no branch push."
 
@@ -20,4 +22,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

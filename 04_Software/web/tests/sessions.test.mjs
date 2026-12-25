@@ -4,8 +4,8 @@ import {readSessions,readSessionPage,shouldPollSession,applySessionActivity} fro
 const session={id:"build-attempt-2-attempt1-10",stage:"build",attempt:2,start_at:null,end_at:"2026-11-14T10:00:00Z",outcome:"succeeded",exit_code:0};
 const page=()=>({session,items:[{kind:"tool_result",tool:"bash",call_id:"x",text:"API_KEY=fake-exact",is_error:false}],next_cursor:10});
 
-test("live polling requires a working visible active view and live selection",()=>{
-  assert.equal(shouldPollSession("working",true,true,true),true);
+test("live polling requires a job at work or in review, a visible active view and live selection",()=>{
+  for(const lifecycle of ["working","in-review"])assert.equal(shouldPollSession(lifecycle,true,true,true),true);
   for(const args of [["done",true,true,true],["working",false,true,true],["working",true,false,true],["working",true,true,false]])
     assert.equal(shouldPollSession(...args),false);
 });

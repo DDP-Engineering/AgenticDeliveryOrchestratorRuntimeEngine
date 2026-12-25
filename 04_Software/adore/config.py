@@ -480,15 +480,14 @@ class DiagnosisConfig:
 @dataclass
 class VerifierConfig:
     """
-    [verifier] - a second model checks a finished candidate before its MR/PR.
-    An empty `model` or `thinking` means the project's own value. `max_rounds` limits how
-             often requested changes go back to the implementer.
+    [verifier] - a second model reviews each published version on its open MR/PR.
+    An empty `model` or `thinking` means the project's own value. Corrections that it asks for
+             count toward `review.max_review_rounds`.
     """
 
     enabled: bool = False
     model: str = ""
     thinking: str = ""
-    max_rounds: int = numeric_default("verifier.max_rounds")
     timeout_seconds: int = numeric_default("verifier.timeout_seconds")
 
 

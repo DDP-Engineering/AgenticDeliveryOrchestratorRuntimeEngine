@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-SEC-eeacf2c8"
+
+title = "Keep ADORE's own comments out of the discussion for the agent"
+
+status = "active"
+
+requirement = """When the conductor gives the discussion of a MR/PR to the agent, it shall leave out the comments that ADORE wrote itself."""
+
+verification = "Offline: a revision prompt has the comments of people, also one that quotes ADORE, and neither a review comment nor a notice of ADORE; the findings appear only as one line of JSON data."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_the_agent_gets_no_comment_of_adore_as_a_wish_of_a_person"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-25
+updated = 2026-12-25

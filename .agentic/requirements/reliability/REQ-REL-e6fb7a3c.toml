@@ -4,9 +4,11 @@ id = "REQ-REL-e6fb7a3c"
 
 title = "Keep the correction count of an AEGIS job"
 
-status = "active"
+status = "retired"
 
-requirement = """The conductor shall keep the number of corrections of an AEGIS job whenever the evidence of its candidate is replaced, until a review revision or a pipeline repair starts."""
+requirement = """The conductor shall keep the number of corrections of an AEGIS job whenever the evidence of its candidate is replaced, until a review revision or a pipeline repair starts.
+
+Retired 2026-12-25: corrections count as revision rounds of the job."""
 
 verification = "Offline: the count is the same after a moved target, a return to validate, a new completion and a restart of the conductor, so a further rejection is final; a revision starts at zero."
 
@@ -21,4 +23,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

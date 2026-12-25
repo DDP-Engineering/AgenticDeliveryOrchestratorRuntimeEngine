@@ -2,17 +2,17 @@ schema = 1
 
 id = "REQ-FUNC-a3e462aa"
 
-title = "Correct a Direct candidate that verification rejected"
+title = "Correct a published version after requested changes"
 
 status = "active"
 
-requirement = """When the verifier requests changes to a Direct candidate and fewer than `verifier.max_rounds` corrections were made, the conductor shall return the job to build and give the implementation conversation the verifier's findings as literal data."""
+requirement = """When the reviewer requests changes to the published version and fewer than `review.max_review_rounds` revisions were made, the conductor shall start one revision on the same MR/PR and give its implementation conversation the findings as literal data."""
 
-verification = "Offline in both approval modes with 0, 1 and 3 rounds: never more corrections than configured; the next build prompt holds the findings and no failure that an earlier attempt has dealt with; a review revision by a person starts the count again."
+verification = "Offline for each workflow and approval mode: the prompt holds the findings, also after a failed first attempt; an AEGIS job gets a new task; the new version follows the approval policy and is reviewed again; revisions by people, pipelines and reviews share the limit."
 
-affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py", "04_Software/adore/prompts/recovery/verification-findings.md"]
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py", "04_Software/adore/prompts/review/findings.md"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_requested_changes_return_the_job_to_build", "04_Software/tests/test_verification.py::test_corrections_never_exceed_the_configured_rounds", "04_Software/tests/test_verification.py::test_a_failed_correction_keeps_the_findings", "04_Software/tests/test_verification.py::test_a_revision_by_a_person_starts_the_rounds_again", "04_Software/tests/test_verification.py::test_a_correction_repeats_no_older_failure"]
+linked_tests = ["04_Software/tests/test_verification.py::test_requested_changes_are_corrected_on_the_same_request", "04_Software/tests/test_verification.py::test_the_shared_limit_ends_the_corrections", "04_Software/tests/test_verification.py::test_revisions_of_people_and_reviews_share_the_limit", "04_Software/tests/test_verification.py::test_a_failed_correction_keeps_the_findings", "04_Software/tests/test_verification.py::test_a_correction_that_changes_nothing_is_not_reviewed_again", "04_Software/tests/test_verification.py::test_a_correction_is_not_started_after_the_option_was_turned_off", "04_Software/tests/test_verification.py::test_a_stopped_conductor_still_corrects_once", "04_Software/tests/test_verification_aegis.py::test_a_correction_is_a_new_task_that_starts_with_the_findings", "04_Software/tests/test_verification.py::test_a_revision_that_was_not_journaled_is_not_started_again"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

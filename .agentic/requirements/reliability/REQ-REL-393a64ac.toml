@@ -4,9 +4,11 @@ id = "REQ-REL-393a64ac"
 
 title = "Present an unverified candidate with the reason"
 
-status = "active"
+status = "retired"
 
-requirement = """If a verification does not complete and human approval is required, then the conductor shall request approval and state the verification as not completed with its reason."""
+requirement = """If a verification does not complete and human approval is required, then the conductor shall request approval and state the verification as not completed with its reason.
+
+Retired 2026-12-25: the AI review runs only on the open MR/PR and decides nothing about approval or publication."""
 
 verification = "Offline for each reason: the approval comment holds `not completed` and the reason, and never `passed`."
 
@@ -20,4 +22,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

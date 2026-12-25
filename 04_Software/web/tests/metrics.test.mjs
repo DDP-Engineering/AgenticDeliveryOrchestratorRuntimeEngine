@@ -51,9 +51,9 @@ const project = (runs, reviewed, reworked, spans = []) => ({
   runs: spans.map(span => ({ started_at: "2026-10-01T21:59:00Z",
     ended_at: new Date(Date.parse("2026-10-01T21:59:00Z") + span * 1000).toISOString(), span_seconds: span })),
   daily: [{ date: "2026-10-01", started: runs, completed: runs, tokens_in: runs * 10,
-    tokens_out: 0, mr_revisions: reworked, pipeline_repairs: 0, cost_usd: null }],
+    tokens_out: 0, mr_revisions: reworked, pipeline_repairs: 0, review_corrections: 0, cost_usd: null }],
   period: { duration: sample(spans), from: null, to: null, basis: "dated_events", started: runs, completed: runs,
-    tokens_in: runs * 10, tokens_out: 0, mr_revisions: reworked, pipeline_repairs: 0, cost_usd: null },
+    tokens_in: runs * 10, tokens_out: 0, mr_revisions: reworked, pipeline_repairs: 0, review_corrections: 0, cost_usd: null },
 });
 
 test("platform totals pool cohorts, duration samples and evidence-weighted costs", () => {

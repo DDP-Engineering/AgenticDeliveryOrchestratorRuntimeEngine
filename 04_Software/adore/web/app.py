@@ -2865,7 +2865,7 @@ def _analytical_csv(views: list[tuple[object, dict]], admin: bool,
                      "scope_from", "scope_to"]
     if kind == "metrics":
         columns = ["date", "started", "completed", "failed", "tokens_in", "tokens_out",
-                   "mr_revisions", "pipeline_repairs"]
+                   "mr_revisions", "pipeline_repairs", "review_corrections"]
     elif kind == "usage":
         columns = ["date", "executor", "model", "events", "tokens_in", "tokens_out",
                    "cache_read_tokens", "cache_write_tokens"]
@@ -5598,6 +5598,13 @@ def create_app(home: str | Path | None = None,
         except HTTPException:
             return False
 
+    def review_enabled(item) -> bool | None:
+        """The switch of the AI review; None when an unusable configuration does not tell."""
+        try:
+            return ticket_config(item).verifier.enabled
+        except HTTPException:
+            return None
+
     @app.get("/api/v1/jobs/{project_id}/{run_id}/diagnosis")
     def job_diagnosis(project_id: str, run_id: str,
                       user: Annotated[dict, Depends(principal)]) -> JSONResponse:
@@ -5633,10 +5640,11 @@ def create_app(home: str | Path | None = None,
     @app.get("/api/v1/jobs/{project_id}/{run_id}/verification")
     def job_verification(project_id: str, run_id: str,
                          user: Annotated[dict, Depends(principal)]) -> JSONResponse:
-        """Read the last verification of one authorized job, whatever the setting is now."""
+        """Read the last AI review of one authorized job, whatever the setting is now."""
         item, row, _ = selected_job(user, project_id, run_id)
         shown = read_job_verification(
-            _store_for(profiles, item), run_id, row["state_revision"])
+            _store_for(profiles, item), run_id, row["state_revision"],
+            enabled=review_enabled(item))
         if item not in job_projects(user, project_id):
             raise JobReadError("job_snapshot_changed", 409)
         return JSONResponse({"project_id": project_id, "run_id": run_id,

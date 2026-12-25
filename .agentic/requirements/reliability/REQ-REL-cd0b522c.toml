@@ -4,9 +4,11 @@ id = "REQ-REL-cd0b522c"
 
 title = "Stop an unverified candidate without human approval"
 
-status = "active"
+status = "retired"
 
-requirement = """If a verification does not complete and human approval is off, then the conductor shall stop the job with `VERIFICATION_UNAVAILABLE`, keep its worktree and push nothing for review."""
+requirement = """If a verification does not complete and human approval is off, then the conductor shall stop the job with `VERIFICATION_UNAVAILABLE`, keep its worktree and push nothing for review.
+
+Retired 2026-12-25: the AI review runs only on the open MR/PR and decides nothing about approval or publication."""
 
 verification = "Offline for each reason: lifecycle failed with the code and the reason; a refused sign-in, key or usage limit starts no automatic diagnosis."
 
@@ -20,4 +22,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

@@ -66,10 +66,10 @@ resulting level (`diagnosis_level_issue`); with the switch off only `diagnose` c
 Settings hides both fields. A problem of the project's own pair is reported once, for `[executor]`. The settings are for
 [Failure diagnosis](Component_Failure_Diagnosis.md).
 
-`VerifierConfig` owns `enabled` (default false), `model`, `thinking`, `max_rounds` (0..3, default 1)
-and `timeout_seconds` (60..3000, default 900) for the
-[verification of a candidate](Component_Verification.md). `verifier_model(config)` replaces an empty
-model or level with the project's own. Model and level are checked with the rules of `[diagnosis]`.
+`VerifierConfig` owns `enabled` (default false), `model`, `thinking` and
+`timeout_seconds` (60..3000, default 900) for the
+[AI review of a published version](Component_Verification.md). Its corrections count toward
+`review.max_review_rounds`. `verifier_model(config)` replaces an empty model or level with the project's own. Model and level are checked with the rules of `[diagnosis]`.
 
 `DeliveryConfig.approval_label` defaults to `agent-approved`, must be nonempty
 and cannot collide with lifecycle/control labels. `delivery.draft` is a strict boolean: true (default) creates drafts; false creates ready reviews. Fresh human approval is required when the project policy enables it.

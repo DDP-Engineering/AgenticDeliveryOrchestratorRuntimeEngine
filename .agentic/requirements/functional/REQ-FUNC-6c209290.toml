@@ -4,9 +4,11 @@ id = "REQ-FUNC-6c209290"
 
 title = "Hold instructions during a verification for the next implementation session"
 
-status = "active"
+status = "retired"
 
-requirement = """When an instruction is queued while a candidate is verified, the conductor shall hand it to the next session that implements or corrects the change, and to neither the verifier nor the session that only returns a closed AEGIS task."""
+requirement = """When an instruction is queued while a candidate is verified, the conductor shall hand it to the next session that implements or corrects the change, and to neither the verifier nor the session that only returns a closed AEGIS task.
+
+Retired 2026-12-25: the job waits in review during an AI review and accepts no instructions then; people comment on the MR/PR."""
 
 verification = "Offline: a Direct job delivers it with the correction in build, an AEGIS job with the session at validate; the verifier and the return session get neither text nor inbox; without a later session it stays undelivered."
 
@@ -20,4 +22,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

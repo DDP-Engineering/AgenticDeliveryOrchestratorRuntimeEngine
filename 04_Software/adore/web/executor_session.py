@@ -163,10 +163,10 @@ def _metadata(folder: Path) -> dict:
 
 
 def _live_metadata(run: Path) -> dict | None:
-    """Resolve only a working run's exact launch-owned marker."""
+    """Resolve only the exact launch-owned marker of a run at work or in its AI review."""
     _folder(run)
     state = _object(_read(run / "state.json", 4 * 1024 * 1024), "job_evidence_corrupt")
-    if state.get("lifecycle") != "working":
+    if state.get("lifecycle") not in ("working", "in-review"):
         return None
     io = run / "io"
     if not io.exists() and not io.is_symlink():

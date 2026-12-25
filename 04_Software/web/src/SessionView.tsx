@@ -78,7 +78,7 @@ export function SessionView({project,run,workflow,locale,admin,request,t,lifecyc
     return()=>document.removeEventListener("visibilitychange",changed);
   },[]);
   useEffect(()=>{
-    if(!active||!visible||lifecycle!=="working")return;
+    if(!active||!visible||!["working","in-review"].includes(lifecycle))return;
     const timer=window.setInterval(()=>poll.current(),3000);
     return()=>window.clearInterval(timer);
   },[active,visible,lifecycle]);
@@ -185,7 +185,7 @@ export function SessionView({project,run,workflow,locale,admin,request,t,lifecyc
   const latestSession=()=>{following.current=true;stickToBottom.current=true;if(liveSession)setSelected(liveSession.id);else void refresh(null);};
   const toolbar=(<div className="session-toolbar">
       {sessions.length>0&&<label>{chat.session}<select aria-label={chat.session} value={selected} onChange={event=>{following.current=Boolean(sessions.find(row=>row.id===event.target.value)?.live);setSelected(event.target.value);}}>{sessions.map(row=><option value={row.id} key={row.id}>{workflowStageLabel(row.stage,workflow,t)} · {row.attempt} · {row.live?copy.live:`${date(row.end_at!)} · ${copy[row.outcome === "failed" ? "failedOutcome" : row.outcome!]}`}</option>)}</select></label>}
-      {lifecycle==="working"&&!selectedSession?.live&&<button className="ghost" onClick={latestSession}>{chat.current}</button>}
+      {(lifecycle==="working"||liveSession)&&!selectedSession?.live&&<button className="ghost" onClick={latestSession}>{chat.current}</button>}
       {selectedSession?.live&&<span className="session-live" role="status">● {copy.live}{activity.thinking||Object.keys(activity.tools).length?` · ${Object.values(activity.tools).at(-1)||copy.thinking}`:""}</span>}
     </div>);
   return <section className="agent-sessions" aria-label={copy.title}>
@@ -199,6 +199,6 @@ export function SessionView({project,run,workflow,locale,admin,request,t,lifecyc
       {pageError&&<p role="alert">{copy.failed} <button className="ghost" onClick={()=>void load(selected,cursor??0,items.length>0)}>{t("retry")}</button></p>}
     </div>
     {newMessages&&<button className="ghost session-new-messages" onClick={()=>{stickToBottom.current=true;setNewMessages(false);chatWindow.current?.scrollTo({top:chatWindow.current.scrollHeight,behavior:"smooth"});}}>{chat.newMessages} ↓</button>}
-    <div className="session-compose-area" ref={composeArea}><InstructionComposer project={project} run={run} locale={locale} lifecycle={lifecycle} active={active} csrf={csrf} request={request} t={t} show={lifecycle==="working"&&currentView} canSendNow={Boolean(selectedSession?.live)&&!verifying} verifying={verifying} onRows={setInstructions} onSent={()=>{stickToBottom.current=true;setNewMessages(false);}}/></div>
+    <div className="session-compose-area" ref={composeArea}>{verifying&&<p className="field-hint" role="note">{instructionsText.verifying}</p>}<InstructionComposer project={project} run={run} locale={locale} lifecycle={lifecycle} active={active} csrf={csrf} request={request} t={t} show={lifecycle==="working"&&currentView} canSendNow={Boolean(selectedSession?.live)} onRows={setInstructions} onSent={()=>{stickToBottom.current=true;setNewMessages(false);}}/></div>
   </section>;
 }

@@ -6,13 +6,13 @@ title = "Repeat a verification after a network or rate-limit error"
 
 status = "active"
 
-requirement = """If a verification session ends with a network or rate-limit error and a launch remains, then the conductor shall start that verification once more after the first configured retry delay."""
+requirement = """If a verification session ends with a network or rate-limit error while a launch remains, the MR/PR and the ticket are open and no revision label is set, then the conductor shall start that verification once more after the first configured retry delay."""
 
 verification = "Offline: a network error then a pass is a pass with two launches; two errors are not completed; another provider error starts no second session."
 
 affected_paths = ["04_Software/adore/orchestrator.py"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_a_network_or_rate_limit_error_is_tried_once_more", "04_Software/tests/test_verification.py::test_a_second_network_error_ends_the_verification", "04_Software/tests/test_verification.py::test_the_retry_of_a_session_needs_a_launch_too"]
+linked_tests = ["04_Software/tests/test_verification.py::test_a_network_or_rate_limit_error_is_tried_once_more", "04_Software/tests/test_verification.py::test_a_second_network_error_ends_the_review", "04_Software/tests/test_verification.py::test_the_retry_of_a_session_needs_a_launch_too", "04_Software/tests/test_verification.py::test_no_second_session_is_paid_after_a_person_decided"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

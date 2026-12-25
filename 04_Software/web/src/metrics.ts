@@ -47,7 +47,7 @@ export function aggregateMetrics(items: Metrics[], timezone: string, from: strin
       usd_per_job: jobs ? evidence.reduce((total, item) => total + (item.usd_per_job || 0) * item.jobs_with_evidence, 0) / jobs : null };
   }
   const totals: Metrics["totals"] = {};
-  for (const key of new Set(["runs", "tokens_in", "tokens_out", "mr_revisions", "pipeline_repairs", "cost_usd", "estimated_cost_usd",
+  for (const key of new Set(["runs", "tokens_in", "tokens_out", "mr_revisions", "pipeline_repairs", "review_corrections", "cost_usd", "estimated_cost_usd",
     ...items.flatMap(item => Object.keys(item.totals))])) {
     totals[key] = sum(items.map(item => item.totals[key])) ?? (key.includes("tokens") || key.endsWith("cost_usd") ? null : 0);
   }
@@ -60,8 +60,8 @@ export function aggregateMetrics(items: Metrics[], timezone: string, from: strin
   const days = new Map<string, Metrics["daily"][number]>();
   for (const item of items) for (const day of item.daily) {
     const row = days.get(day.date) || { date: day.date, started: 0, completed: 0, tokens_in: null, tokens_out: null,
-      mr_revisions: 0, pipeline_repairs: 0, cost_usd: null, estimated_cost_usd: null };
-    for (const key of ["started", "completed", "mr_revisions", "pipeline_repairs"] as const) row[key] += day[key];
+      mr_revisions: 0, pipeline_repairs: 0, review_corrections: 0, cost_usd: null, estimated_cost_usd: null };
+    for (const key of ["started", "completed", "mr_revisions", "pipeline_repairs", "review_corrections"] as const) row[key] += day[key];
     for (const key of ["tokens_in", "tokens_out"] as const) row[key] = sum([row[key], day[key]]);
     row.cost_usd = sum([row.cost_usd, day.cost_usd]);
     row.estimated_cost_usd = sum([row.estimated_cost_usd, day.estimated_cost_usd]);
@@ -72,9 +72,9 @@ export function aggregateMetrics(items: Metrics[], timezone: string, from: strin
     for (const row of days.values()) row[key] = items.reduce((total, item) => total + (item.daily.find(day => day.date === row.date)?.[key] || 0), 0);
   }
   const period: Metrics["period"] = { from: scopes[0]?.from ?? (from || null), to: scopes[0]?.to ?? (through || null), basis: "dated_events", duration: duration(items.map(item => item.duration)),
-    started: 0, completed: 0, tokens_in: 0, tokens_out: 0, mr_revisions: 0, pipeline_repairs: 0,
+    started: 0, completed: 0, tokens_in: 0, tokens_out: 0, mr_revisions: 0, pipeline_repairs: 0, review_corrections: 0,
     cost_usd: sum(items.map(item => item.period.cost_usd)), estimated_cost_usd: sum(items.map(item => item.period.estimated_cost_usd)) };
-  for (const key of ["started", "completed", "tokens_in", "tokens_out", "mr_revisions", "pipeline_repairs"] as const) {
+  for (const key of ["started", "completed", "tokens_in", "tokens_out", "mr_revisions", "pipeline_repairs", "review_corrections"] as const) {
     if (key === "tokens_in" || key === "tokens_out") period[key] = sum(items.map(item => item.period[key]));
     else period[key] = items.reduce((total, item) => total + Number(item.period[key]), 0);
   }
@@ -121,7 +121,7 @@ export type Duration = { sampled_runs: number; avg_span_seconds: number | null; 
 export type MetricScope = { project_ids: string[]; mode: "all_time" | "interval"; interval: "[from,to)"; from: string | null; to: string | null; timezone: string; granularity: string; interval_seconds: number | null };
 export type CostEvidence = { jobs_with_evidence: number; usd_per_job: number | null };
 export type Quality = { reviewed_jobs: number; reworked_jobs: number; review_rework_rate: number | null; open_review_jobs: number; validated_jobs: number; first_pass_validations: number; first_validation_rate: number | null; human_merged_jobs: number; first_pass_merges: number; first_pass_merge_rate: number | null; stage_failures: number; operator_retries: number; cost_efficiency?: Record<string, CostEvidence> };
-export type Metrics = { jobs?: JobConsumption[]; current_stock?: CurrentStock; scope?: MetricScope; totals: Record<string, number | null>; duration: Duration; quality: Quality; runs: Array<Record<string, string | number | null>>; daily: Array<{ date: string; started: number; completed: number; failed?: number; merged?: number; tokens_in: number | null; tokens_out: number | null; mr_revisions: number; pipeline_repairs: number; cost_usd?: number | null; estimated_cost_usd?: number | null }>; period: { from: string | null; to: string | null; basis: string; started: number; completed: number; failed?: number; merged?: number; tokens_in: number | null; tokens_out: number | null; mr_revisions: number; pipeline_repairs: number; duration: Duration; cost_usd?: number | null; estimated_cost_usd?: number | null }; revisions?: Array<{ run_id: string; revision: number; trigger: string; date: string | null; tokens_in: number | null; tokens_out: number | null; reported_cost_usd: number | null; estimated_cost_usd: number | null }>; coverage: { summary_only_runs?: number; runs_without_usage?: number; usage_events_with_tokens?: number; usage_events_without_tokens?: number; lifecycle_started_unallocated?: number; lifecycle_completed_unallocated?: number; runs_with_usage: number; revision_events_unclassified: number; launches_with_reported_tokens: number; launches_with_unavailable_tokens: number; launches_capture_disabled: number; launches_with_reported_cost?: number; launches_with_unavailable_cost?: number; runs_with_reported_cost?: number; runs_with_estimated_cost?: number; usage_events_unpriced?: number } };
+export type Metrics = { jobs?: JobConsumption[]; current_stock?: CurrentStock; scope?: MetricScope; totals: Record<string, number | null>; duration: Duration; quality: Quality; runs: Array<Record<string, string | number | null>>; daily: Array<{ date: string; started: number; completed: number; failed?: number; merged?: number; tokens_in: number | null; tokens_out: number | null; mr_revisions: number; pipeline_repairs: number; review_corrections: number; cost_usd?: number | null; estimated_cost_usd?: number | null }>; period: { from: string | null; to: string | null; basis: string; started: number; completed: number; failed?: number; merged?: number; tokens_in: number | null; tokens_out: number | null; mr_revisions: number; pipeline_repairs: number; review_corrections: number; duration: Duration; cost_usd?: number | null; estimated_cost_usd?: number | null }; revisions?: Array<{ run_id: string; revision: number; trigger: string; date: string | null; tokens_in: number | null; tokens_out: number | null; reported_cost_usd: number | null; estimated_cost_usd: number | null }>; coverage: { summary_only_runs?: number; runs_without_usage?: number; usage_events_with_tokens?: number; usage_events_without_tokens?: number; lifecycle_started_unallocated?: number; lifecycle_completed_unallocated?: number; runs_with_usage: number; revision_events_unclassified: number; launches_with_reported_tokens: number; launches_with_unavailable_tokens: number; launches_capture_disabled: number; launches_with_reported_cost?: number; launches_with_unavailable_cost?: number; runs_with_reported_cost?: number; runs_with_estimated_cost?: number; usage_events_unpriced?: number } };
 export type Usage = { jobs?: JobConsumption[]; lifetime?: Amounts; unallocated?: Amounts; coverage?: Record<string, number>; scope?: MetricScope; totals: { events: number; tokens_in: number | null; tokens_out: number | null; cache_read_tokens: number | null; cache_write_tokens: number | null; reported_cost_usd?: number | null; estimated_cost_usd?: number | null; unpriced_events?: number }; daily: Array<{ date: string; executor: string | null; model: string | null; events: number; tokens_in: number | null; tokens_out: number | null; cache_read_tokens: number | null; cache_write_tokens: number | null; reported_cost_usd?: number | null; estimated_cost_usd?: number | null }> };
 
 export type Amounts = { events: number; tokens_in: number | null; tokens_out: number | null; cache_read_tokens: number | null; cache_write_tokens: number | null; reported_cost_usd?: number | null; estimated_cost_usd?: number | null };

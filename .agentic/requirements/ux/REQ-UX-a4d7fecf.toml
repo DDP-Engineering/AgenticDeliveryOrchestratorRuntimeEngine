@@ -2,17 +2,17 @@ schema = 1
 
 id = "REQ-UX-a4d7fecf"
 
-title = "Keep the job page readable with verification sessions"
+title = "Keep the job page readable with AI review sessions"
 
 status = "active"
 
-requirement = """When a job has verification launches, the job page shall show its activity, stages and sessions, name each verification launch with its own attempt number in the activity, and shall not count a verification as an attempt of an implementation stage."""
+requirement = """When a job has AI review launches, the job page shall show its activity, stages and sessions, name each review launch with its own attempt number in the activity, and shall not count a review as an attempt of an implementation stage."""
 
-verification = "Offline: job detail, session list and operational output of a job with verify events and archives are returned without an error, with the build attempt and with the verification as its own activity entry."
+verification = "Offline: job detail, session list and operational output of a job with verify events and archives are returned without an error, with the build attempt and with the review as its own activity entry."
 
 affected_paths = ["04_Software/adore/web/jobs.py", "04_Software/adore/web/executor_session.py", "04_Software/adore/web/executor_evidence.py", "04_Software/web/src/jobModel.ts", "04_Software/web/src/JobDetails.tsx"]
 
-linked_tests = ["04_Software/tests/test_web_jobs.py::test_a_verified_job_stays_readable", "04_Software/web/tests/jobs.test.mjs"]
+linked_tests = ["04_Software/tests/test_web_jobs.py::test_a_reviewed_job_stays_readable", "04_Software/web/tests/jobs.test.mjs"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

@@ -2,11 +2,11 @@ schema = 1
 
 id = "REQ-UX-2cdbd4c2"
 
-title = "Explain the verification panel and its cost in the help"
+title = "Explain the AI review and its cost in the help"
 
 status = "active"
 
-requirement = """The help shall explain for AEGIS and Direct jobs what a verification does and what its panel shows, name its cost in launches and tokens, recommend a model other than the implementer's, and tell operators to check the launch limit before they turn the option on."""
+requirement = """The help shall explain for AEGIS and Direct jobs when an AI review runs, what its comment and panel show, that it stops nothing and that corrections share the revision limit, name its cost in launches and tokens, recommend a model other than the implementer's, and tell operators to check the launch limit before they turn the option on."""
 
 verification = "Web unit test: the help section names all of it in the four languages."
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

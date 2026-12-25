@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-05b94f56"
+
+title = "Let a person's act win over an AI review"
+
+status = "active"
+
+requirement = """When a person merges or closes the MR/PR, closes the ticket or adds the revision label before the conductor acts on an AI review, the conductor shall follow the person's act and start no correction of its own for that review; a merge or close shall also end a job whose correction waits for approval."""
+
+verification = "Offline: each act during the session leads to its normal outcome; with the revision label one revision starts that has the discussion and the findings."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_what_a_person_does_during_the_review_wins", "04_Software/tests/test_verification.py::test_a_revision_request_during_the_review_starts_one_revision", "04_Software/tests/test_verification.py::test_a_revision_request_before_the_review_comes_first", "04_Software/tests/test_verification.py::test_a_decision_about_the_request_ends_a_correction_that_waits_for_approval", "04_Software/tests/test_verification.py::test_no_second_session_is_paid_after_a_person_decided"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-25
+updated = 2026-12-25

@@ -38,7 +38,7 @@ function analytical(value: any, input = 7) {
   Object.assign(result.period, result.totals);
   result.current_stock = { jobs_now: 1, active_now: 1, waiting_now: 0, review_now: 0, terminal_now: 0, basis: "current_state" };
   result.duration = result.period.duration = { sampled_runs: 2, sum_span_seconds: 120, samples_seconds: [0, 120], avg_span_seconds: 60, median_span_seconds: 60 };
-  result.daily = [{ date: "2026-10-25", started: 0, completed: 1, failed: 1, merged: 0, tokens_in: input, tokens_out: 0, mr_revisions: 0, pipeline_repairs: 0, cost_usd: 0, estimated_cost_usd: null }];
+  result.daily = [{ date: "2026-10-25", started: 0, completed: 1, failed: 1, merged: 0, tokens_in: input, tokens_out: 0, mr_revisions: 0, pipeline_repairs: 0, review_corrections: 0, cost_usd: 0, estimated_cost_usd: null }];
   Object.assign(result.coverage, { usage_events_with_tokens: 1, usage_events_without_tokens: 1 });
   return result;
 }
@@ -125,8 +125,8 @@ test("quality shows compact delivery, cost and active-day revision values", asyn
   const alpha = (await (await page.request.get("/api/v1/projects")).json()).find((item: any) => item.name === "alpha").id;
   await page.route("**/api/v1/projects/*/metrics?*", async route => {
     const value = analytical(await (await route.fetch()).json());
-    value.daily = [{ ...value.daily[0], date: "2026-10-24", mr_revisions: 0, pipeline_repairs: 0 }, { ...value.daily[0], mr_revisions: 2, pipeline_repairs: 1 }];
-    Object.assign(value.totals, { mr_revisions: 2, pipeline_repairs: 1 });
+    value.daily = [{ ...value.daily[0], date: "2026-10-24", mr_revisions: 0, pipeline_repairs: 0, review_corrections: 0 }, { ...value.daily[0], mr_revisions: 2, pipeline_repairs: 1, review_corrections: 3 }];
+    Object.assign(value.totals, { mr_revisions: 2, pipeline_repairs: 1, review_corrections: 3 });
     await route.fulfill({ json: value });
   });
   await page.goto(`/projects/${alpha}/statistics?tab=quality`);
@@ -141,6 +141,7 @@ test("quality shows compact delivery, cost and active-day revision values", asyn
   await expect(chips.nth(1).locator("div").filter({ has: page.getByText("Reported / completed", { exact: true }) })).toContainText("jobs with evidence");
   await expect(chips.nth(2).locator("div").filter({ has: page.getByText("MR/PR reviewer revisions", { exact: true }) })).toHaveText(/^MR\/PR reviewer revisions\s*2$/);
   await expect(chips.nth(2).locator("div").filter({ has: page.getByText("Pipeline repairs", { exact: true }) })).toHaveText(/^Pipeline repairs\s*1$/);
+  await expect(chips.nth(2).locator("div").filter({ has: page.getByText("Corrections after AI review", { exact: true }) })).toHaveText(/^Corrections after AI review\s*3$/);
   await expect(page.getByText(/Job cohorts selected by/)).toHaveCount(0);
   await expect(page.getByText(/Each figure divides known USD/)).toHaveCount(0);
   await expect(page.getByText("All-time totals", { exact: true })).toHaveCount(0);

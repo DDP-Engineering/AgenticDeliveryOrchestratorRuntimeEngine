@@ -43,46 +43,47 @@ La liste et le détail affichent **Workflow** : **AEGIS** ou **Direct**, selon l
 
 ## Revue IA {#verification}
 
-Avec **Revue IA** activée dans les [Paramètres](/help/settings#groups), une seconde session de modèle compare la modification terminée d’un travail à son ticket, avec ou sans AEGIS, avant toute demande d’approbation et avant la publication. Elle peut lire et chercher dans les fichiers, mais ne peut rien modifier ni exécuter. ADORE n’exécute aucun test du dépôt.
+Avec **Revue IA** activée dans les [Paramètres](/help/settings#groups), une seconde session de modèle examine chaque version publiée par ADORE sur la PR/MR, comme le ferait un autre développeur. Elle compare la modification au ticket, pour les travaux AEGIS et directs. Elle peut lire et chercher dans les fichiers, mais ne peut rien modifier ni exécuter. ADORE n’exécute aucun test du dépôt.
+
+La revue commence après la publication, jamais avant l’approbation. Sans place libre, elle attend. ADORE écrit le résultat dans un seul commentaire de la PR/MR et l’affiche sur la page du travail.
 
 | Verdict | Ce qui se passe |
 |---|---|
-| Réussie | Le travail continue : il attend l’approbation ou est publié. |
-| Modifications demandées | L’agent reçoit les constats et corrige la modification, puis la nouvelle modification passe à son tour par la revue IA. Un travail direct revient pour cela à **Implémentation**. Dans un travail AEGIS, l’agent renvoie d’abord la tâche close à **Validation**, puis la clôt à nouveau après la correction. Sans tour de correction restant, la modification attend l’approbation avec les constats en premier. Sans approbation humaine, le travail s’arrête. |
-| Non terminée | Il n’y a pas de verdict valable, par exemple à cause d’une limite de temps, d’une erreur du fournisseur ou d’un changement fait pendant la revue IA. La modification attend l’approbation avec la raison. Sans approbation humaine, le travail s’arrête. |
+| Réussie | La PR/MR reste ouverte. Une personne en décide. |
+| Modifications demandées | L’agent reçoit les constats et corrige la modification sur la même PR/MR, en un tour de révision. Un travail AEGIS reçoit pour cela une nouvelle tâche. La nouvelle version demande une nouvelle approbation si votre projet l’exige, puis elle est examinée à son tour. |
+| Non terminée | Il n’y a pas de verdict valable, par exemple à cause d’une limite de temps ou d’une erreur du fournisseur. Le commentaire donne la raison. ADORE ne répète pas la revue de cette version. |
 
-Une correction d’un travail AEGIS prend deux lancements : l’un renvoie la tâche, l’autre corrige la modification. S’il en reste moins, le verdict est définitif. Pour un travail AEGIS, la session reçoit aussi les écarts consignés dans la tâche. Un écart consigné n’est pas à lui seul une raison de refuser la modification.
+Cela continue jusqu’à une revue réussie ou jusqu’au **Nombre maximal de tours de révision**. Les demandes des personnes et les réparations du pipeline utilisent les mêmes tours. S’il ne reste aucun tour, ou si le budget du travail ne suffit pas à une correction, le commentaire le dit et le travail reste en revue.
 
-Le verdict figure sur la page du travail, dans le commentaire d’approbation du ticket et dans la description de la PR/MR.
-
-**Réessayer** après `VERIFICATION_UNAVAILABLE` ne répète que la revue IA. Après `VERIFICATION_REJECTED`, l’agent reçoit les constats pour une correction de plus.
+Le verdict est un avis. Il ne ferme, n’approuve et ne fusionne jamais une PR/MR, et les personnes passent d’abord : `agent-revise`, une fusion, une PR/MR ou un ticket fermé et **Annuler** l’emportent sur une revue en attente ou en cours. Pour un travail AEGIS, la session reçoit aussi les écarts consignés dans la tâche. Un écart consigné n’est pas à lui seul une raison de refuser la modification.
 
 > Un verdict favorable est l’avis d’un modèle et peut être faux. Une personne décide toujours de la fusion.
 
 ### Verdict sur la page du travail {#verdict}
 
-**Détails du travail** affiche le panneau **Revue IA** pendant et après une revue IA. Le panneau reste visible si l’option est désactivée plus tard. Un travail sans revue IA n’a pas de panneau.
+**Détails du travail** affiche le panneau **Revue IA** dès qu’une version publiée attend sa revue. Le panneau reste visible si l’option est désactivée plus tard. Un travail sans revue IA n’a pas de panneau. Le panneau nomme le commit examiné et l’un de ces états :
 
-- **En cours** : un second modèle compare la modification au ticket.
-- **Réussie** ou **Modifications demandées** : le résumé, le modèle, l’heure et les corrections faites avant ce résultat. Les constats bloquants viennent d’abord, puis les remarques, chacun avec son fichier, sa ligne, le problème et le résultat attendu.
+- **En attente** : la revue commence dès qu’une place est libre.
+- **En cours** : un second modèle compare la PR/MR au ticket.
+- **Réussie** ou **Modifications demandées** : le résumé, le modèle, l’heure et les tours de révision avant cette revue. Les constats bloquants viennent d’abord, puis les remarques, chacun avec son fichier, sa ligne, le problème et le résultat attendu.
 - **Non terminée** : la raison de l’absence de verdict.
 
-Pendant que l’agent corrige la modification, le panneau l’indique et montre le verdict à l’origine de la correction. Si la modification a changé après le verdict, le panneau dit que le résultat concerne un candidat précédent. Les constats sont du texte simple : leurs liens et leur mise en forme ne sont pas actifs.
+Après une demande de modifications, le panneau dit si l’agent va les corriger, s’il y travaille ou pourquoi il n’y a pas de correction. Dès qu’une version plus récente est publiée, le résultat d’une version précédente l’indique. Les constats sont du texte simple : leurs liens et leur mise en forme ne sont pas actifs.
 
 ### Coût et choix du modèle {#verification-cost}
 
-Chaque revue IA est un lancement de plus et une session de modèle complète. Elle lit le ticket, la modification et des fichiers du dépôt ; une grande modification consomme donc plus de jetons. Elle compte dans les lancements, le temps actif et le coût du travail, et le fournisseur du modèle peut la facturer.
+Chaque revue IA est un lancement de plus et une session de modèle complète. Elle lit le ticket, la modification et des fichiers du dépôt ; une grande modification consomme donc plus de jetons. Elle compte dans les lancements, le temps actif et le coût du travail, et le fournisseur du modèle peut la facturer. Chaque correction coûte autant que toute autre révision.
 
 | Déroulement du travail | Travail direct | Travail AEGIS |
 |---|---|---|
 | Réussie du premier coup | 1 lancement de plus | 1 lancement de plus |
-| Une correction, puis réussie | 3 lancements de plus | 4 lancements de plus |
+| Une correction, puis réussie | 3 lancements de plus | environ 7 lancements de plus |
 
 Une session répétée, par exemple après une erreur réseau, ajoute un lancement.
 
 Pour **Modèle de la revue IA**, choisissez un autre modèle que celui qui réalise la modification. Le même modèle laisse facilement passer ses propres erreurs une seconde fois.
 
-> Avant d’activer l’option, vérifiez **Nombre maximal de lancements de l’exécuteur par tâche** dans les Paramètres. S’il ne reste aucun lancement, la revue IA n’est pas terminée et, sans approbation humaine, le travail s’arrête.
+> Avant d’activer l’option, vérifiez **Nombre maximal de lancements de l’exécuteur par tâche** dans les Paramètres. S’il ne reste aucun lancement, la revue IA n’est pas terminée.
 
 ## Clarification {#clarification}
 
@@ -114,9 +115,9 @@ Si cette option est désactivée, ADORE vérifie le candidat validé et la cible
 
 Après validation et approbation si requise, ADORE pousse la branche et ouvre la MR/PR vers la branche cible, demande une revue aux comptes indiqués dans **Demander une revue à**, et pose `agent-mr`. **État de la PR/MR à la publication** choisit Brouillon (par défaut) ou Prête pour revue. La tâche affiche **Publication** puis **Revue humaine**. ADORE ne fusionne jamais. Après la fusion par une personne, ADORE pose `agent-done`, la tâche affiche **Terminé**, et par défaut la branche distante est supprimée. Une MR/PR fermée sans fusion fait échouer la tâche.
 
-Pour demander des modifications, un relecteur ajoute `agent-revise` sur la MR/PR. ADORE retire l’étiquette, démarre un nouveau travail sur la même branche (une nouvelle tâche pour AEGIS), puis répète la validation et une nouvelle approbation avant de pousser. **Nombre maximal de tours de révision** (5 par défaut) borne ce mécanisme. Une demande au-delà de la limite fait échouer la tâche.
+Pour demander des modifications, un relecteur ajoute `agent-revise` sur la MR/PR. ADORE retire l’étiquette, démarre un nouveau travail sur la même branche (une nouvelle tâche pour AEGIS), puis répète la validation et une nouvelle approbation avant de pousser. **Nombre maximal de tours de révision** (5 par défaut) borne ce mécanisme. Après le dernier tour, ADORE répond à l’étiquette par un commentaire et la retire ; la tâche reste en revue. Augmentez la limite et remettez l’étiquette pour continuer.
 
-Si les vérifications CI échouent sur la MR/PR, **Action en cas d’échec des vérifications CI de la PR/MR** décide : Réparation automatique (par défaut) démarre une révision, Notifier uniquement publie un commentaire, et Ignorer ignore l’état de la CI. Les réparations automatiques partagent le budget de révisions ; une fois celui-ci épuisé, ADORE publie un avis et la tâche reste en revue.
+Si les vérifications CI échouent sur la MR/PR, **Action en cas d’échec des vérifications CI de la PR/MR** décide : Réparation automatique (par défaut) démarre une révision, Notifier uniquement publie un commentaire, et Ignorer ignore l’état de la CI. Les réparations automatiques, les demandes des personnes et les corrections après une [revue IA](#verification) partagent le budget de révisions. Une fois ce budget épuisé, ADORE publie un avis et la tâche reste en revue. Quand le pipeline échoue et que la revue IA demande des modifications pour la même version, une seule révision traite les deux.
 
 ## Échec et reprise {#failures}
 
@@ -200,7 +201,7 @@ Le message apparaît dans la conversation avec **En attente**, **Reçu par l’a
 
 Les instructions non confirmées restent en attente pour une session ultérieure. La réception confirmée est conservée dans le travail et publiée sur le ticket ; les échecs temporaires du commentaire sont réessayés séparément.
 
-Une revue IA ne reçoit aucun message. Pendant sa session, seul **Mettre en attente** est disponible, et ADORE remet le message à la prochaine session de l’agent. Si la revue IA est réussie, il se peut qu’il n’y en ait pas. Le message reste alors **En attente**, et la conversation dit qu’aucune session ne l’a reçu.
+Une revue IA ne reçoit aucun message. Pendant sa session, le travail est en revue et la page n’offre pas de zone de message. Pour demander des modifications, commentez la PR/MR et ajoutez `agent-revise`. Un message encore **En attente** à la fin du travail de l’agent le reste, et la conversation dit qu’aucune session ne l’a reçu.
 
 ## Budgets du travail {#budgets}
 

@@ -2,17 +2,17 @@ schema = 1
 
 id = "REQ-REL-feaf43ab"
 
-title = "Discard the verification of a cancelled job"
+title = "Discard the AI review of a cancelled job"
 
 status = "active"
 
-requirement = """If a job is cancelled during its verification, then the conductor shall cancel the job without saving a verdict."""
+requirement = """If a job is cancelled during its AI review, then the conductor shall stop the session and cancel the job without recording a verdict."""
 
-verification = "Offline: a cancel request during the session ends in lifecycle cancelled, no saved verdict, no approval comment and no publication, also when the session answered with a pass."
+verification = "Offline: a cancel request during the session ends in lifecycle cancelled, with no result, no comment and no correction, also when the session answered with a pass."
 
 affected_paths = ["04_Software/adore/orchestrator.py"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_a_job_cancelled_during_its_verification_keeps_no_verdict", "04_Software/tests/test_verification.py::test_the_verifier_can_be_aborted_like_a_stage", "04_Software/tests/test_verification_aegis.py::test_a_job_cancelled_during_its_verification_keeps_no_verdict"]
+linked_tests = ["04_Software/tests/test_verification.py::test_a_job_cancelled_during_its_review_keeps_no_verdict", "04_Software/tests/test_verification.py::test_a_cancel_request_interrupts_the_review", "04_Software/tests/test_verification.py::test_the_reviewer_can_be_aborted_like_a_stage"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

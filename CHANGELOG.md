@@ -10,10 +10,18 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Explain a failed job with a model. With Failure diagnosis on (`[diagnosis] enabled`, off by default) the project's worker asks once after each new failure, and the job page shows the checked answer as a suggestion. Diagnose again starts one more run. The model gets a bounded packet of job evidence without known credentials; the job stays unchanged and can be retried meanwhile.
 - Start a diagnosis by hand with `adore diagnose <run-id>`, also while the setting is off or without the web worker.
 - Choose the model, reasoning effort and time limit of a diagnosis in `[diagnosis]` or under Failure diagnosis in Settings.
-- Let a second model review a finished candidate of an AEGIS or Direct job before approval or publication. With AI review on (`[verifier] enabled`, off by default) a separate session that can only read compares the change with its ticket. Requested changes go back to the agent, once by default: a Direct job returns to build, and in an AEGIS job the agent returns the closed task to validate itself. The verdict stands on the job page, in the approval comment and in the PR/MR; without human approval only a passing verdict publishes. ADORE runs no repository tests.
-- Stop a job without human approval with `VERIFICATION_REJECTED` or `VERIFICATION_UNAVAILABLE`. Retry hands over the findings, or repeats only the AI review.
-- Show the AI review under Job details: running, passed, changes requested or not completed with the reason, then the findings with file and line. The panel says when the agent is correcting the change and when the result is for an earlier candidate.
-- Follow an AI review live in Agent sessions and read it afterwards. A message sent meanwhile never goes to the reviewing model; the agent's next session gets it, and the page says when no session received it.
+- Let a second model review the open PR/MR of an AEGIS or Direct job, as another developer would. With AI review on (`[verifier] enabled`, off by default) each version that ADORE publishes is compared with its ticket once, in a separate session that can only read. One comment on the PR/MR names the reviewed commit, the verdict and the findings. The verdict is advice: it never holds back, closes, approves or merges anything, and ADORE runs no repository tests.
+- Correct requested changes on the same PR/MR. The agent gets the findings as data, the new version follows your approval setting and is reviewed again, until the review passes or `[review] max_review_rounds` is reached. A failed pipeline and an AI review of the same version start one correction. Each review and each correction costs model usage and counts toward the job's budgets.
+- Show the AI review under Job details: waiting, running, passed, changes requested or not completed with the reason, the reviewed commit, and the findings with file and line.
+- Follow an AI review live in Agent sessions and read it afterwards. The reviewing model takes no messages.
+- Count the corrections after an AI review on their own in Statistics and its CSV export.
+
+### Changed
+
+- Share `[review] max_review_rounds` between revisions by people, after a failed pipeline and after an AI review.
+- Answer the revision label after the last round with one comment and take the label away; the job stays in review. It failed with `REVIEW_LIMIT` before. Raise the limit and add the label again to continue.
+- Leave ADORE's own comments out of the discussion that a revision gets.
+- End a job when its PR/MR is merged or closed while a revision waits for approval. It waited until somebody approved or cancelled it.
 
 ### Fixed
 
@@ -22,7 +30,7 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Name a used-up ChatGPT plan as a reached usage limit in the AI connection check.
 - Integrate a target that another job fetched during a validation before the candidate is approved or published. ADORE recorded that target as integrated although the candidate did not contain it. An AEGIS job needs two more launches for this, a Direct job none.
 - Conclude a merge whose conflicts were resolved to exactly the job's own version. A Direct job stopped with `GIT_INTEGRATION`, and an AEGIS candidate went out without the merge.
-- Continue an AEGIS job on Retry when its agent had not returned the closed task to validate. Without human approval and AI review, each Retry stopped with `PUBLICATION_EVIDENCE_INVALID`.
+- Continue an AEGIS job on Retry when its agent had not returned the closed task to validate. Without human approval, each Retry stopped with `PUBLICATION_EVIDENCE_INVALID`.
 - Run the session that returns a closed AEGIS task in the job's conversation, as its prompt says, and list it in Agent sessions.
 
 ## [0.23.0] - 2026-12-21

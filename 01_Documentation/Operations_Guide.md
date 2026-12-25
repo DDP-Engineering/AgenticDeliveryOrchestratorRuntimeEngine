@@ -73,7 +73,7 @@ ADORE retains its existing limits. Direct implementation reads the repository in
 exchange files from the candidate. Summary-only work is not a product change.
 Checks remain agent-reported. ADORE runs no repository tests in either workflow. With
 [AI review](Configuration_Reference.md#ai-review) on, a second
-model compares the candidate with its ticket before approval or publication.
+model reviews each published version on the open PR/MR.
 Clarification and review revisions resume the same job conversation in either
 workflow. Pi provides its own persistence and automatic compaction. The first
 prompt supplies the ticket; later prompts supply the current stage and new
@@ -180,9 +180,8 @@ Questions do not count as failed engineering attempts.
 Agent sessions also supports messages during working jobs. Send now submits at
 the next safe agent boundary; Queue message waits for current work to finish.
 Receipt confirms delivery, not completed work. Unacknowledged instructions can
-remain queued for a later session. Historical conversations are read-only. A message
-sent during an AI review waits for the agent's next session; if the change passes there
-may be none, and the conversation then says that no session received it.
+remain queued for a later session. Historical conversations are read-only. An AI
+review gets no messages; comment on the PR/MR and add the revise label instead.
 
 ## Approval and publication
 
@@ -191,11 +190,7 @@ ADORE presents the retained result, changes and exact candidate/target binding,
 removes an existing approval label and waits for fresh approval. Candidate or
 target drift invalidates that approval.
 
-When approval is disabled, candidate and target freshness checks still apply. With
-AI review on, a job also needs a passing verdict for exactly that
-candidate and target. Each AI review is a launch of the job, and a correction needs
-more: check **Maximum executor launches per job** before turning the option on. Job
-details shows the verdict; its findings are the opinion of a model.
+When approval is disabled, candidate and target freshness checks still apply.
 Guarded progress commits can be pushed when `delivery.publish_checkpoints` is
 on; these are separate from final MR/PR publication and do not authorize merge.
 The agent never commits, pushes, creates reviews or merges on ADORE's behalf.
@@ -217,7 +212,16 @@ the job branch and recorded workflow. AEGIS creates a new task; Direct returns t
 implementation. Fresh candidate evidence and the configured approval policy apply.
 
 `review.on_pipeline_failure` chooses automatic revision, notification or ignore.
-Automatic repairs and human-requested revisions share the review-round limit.
+Automatic repairs, human-requested revisions and corrections after an AI review share the
+review-round limit. A revise label after the last round gets one comment and is removed, and the
+job stays in review. Raise `review.max_review_rounds` and add the label again to continue.
+
+With [AI review](Configuration_Reference.md#ai-review) on, a second model reviews each published
+version and comments its verdict on the PR/MR. It is advice: the PR/MR stays open and a person
+decides. When it requests changes, the agent corrects them on the same PR/MR. Each AI review is a
+launch of the job, and a correction needs more: check **Maximum executor launches per job** before
+turning the option on.
+
 Only a revision requested with the label is given the MR/PR comments; add the
 label when the agent should act on review feedback.
 ADORE reads pipeline verdicts; it does not host CI or fetch pipeline job logs.
@@ -290,13 +294,6 @@ model for a likely cause and next steps. With
 [Failure diagnosis](Configuration_Reference.md#failure-diagnosis) on, the web worker does
 this once after each new failure and the job page shows the answer. It changes nothing in
 the job; the result is a suggestion to check, not evidence.
-
-`VERIFICATION_REJECTED` and `VERIFICATION_UNAVAILABLE` stop only jobs without human
-approval. Nothing was published. Retry gives the findings of a rejected candidate to the
-implementer, and repeats only the AI review of an unavailable one. In an AEGIS job a correction
-takes two launches, because the agent first returns its closed task to validate. When the verdict is
-wrong, turn on human approval before Retry: the job then presents the candidate with its
-verdict, and a person decides.
 
 ## Worker supervision and service maintenance
 

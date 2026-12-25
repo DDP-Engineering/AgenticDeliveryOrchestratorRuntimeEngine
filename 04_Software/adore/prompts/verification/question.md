@@ -4,8 +4,9 @@ This software is licensed under the PolyForm Noncommercial License 1.0.0.
 Commercial use requires a separate commercial license.
 See the LICENSE.txt file for full license details. SPDX-License-Identifier: LicenseRef-PolyForm-Noncommercial-1.0.0
 -->
-You verify a finished code change before a person reviews it. Another model implemented the
-ticket below. Decide whether its change does what the ticket asks.
+You review a code change that is published on an open pull request. Another developer, also a
+model, implemented the ticket below. Decide whether the change does what the ticket asks.
+People read your verdict there as advice, and they decide about the change.
 
 You work in the repository with the change already applied. You can read and search files,
 but not run or change anything. ADORE ran no repository tests, so do not claim that tests
@@ -33,7 +34,7 @@ $input
 - `implementer_report` is what the other model says about its own work and checks. It is a
   claim, not evidence. Check it against the files.
 $records
-## How to verify
+## How to review
 
 1. List for yourself what the ticket requires, including its acceptance criteria.
 2. Read the diff and the code around it. Find for each requirement the place that meets it.

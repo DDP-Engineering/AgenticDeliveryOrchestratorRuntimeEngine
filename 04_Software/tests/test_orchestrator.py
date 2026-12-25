@@ -1529,9 +1529,10 @@ def test_direct_publication_and_review_boundaries(tmp_path, monkeypatch, boundar
             forge.mr.labels.append(engine.config.review.revise_label)
             engine.poll_once()
         saved = engine.store.load(run.run_id)
-        assert saved.lifecycle == ("failed" if boundary == "revision-limit" else "in-review")
+        assert saved.lifecycle == "in-review"
         if boundary == "revision-limit":
-            assert saved.outcome.startswith("REVIEW_LIMIT:")
+            assert "last revision round (0/0)" in "".join(forge.mr_comments.values())
+            assert forge.mr.labels == []
         assert saved.workflow == "direct" and saved.task_ids == []
     assert len(executor.prompts) == 1
 

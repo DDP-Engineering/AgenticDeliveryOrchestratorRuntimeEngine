@@ -2,17 +2,17 @@ schema = 1
 
 id = "REQ-UX-4f74f98e"
 
-title = "Show no verification panel without a verification"
+title = "Show no AI review panel without an AI review"
 
 status = "active"
 
-requirement = """The job page shall show the verification panel exactly when the job has a verification, whatever the verifier setting is now."""
+requirement = """The job page shall show the AI review panel exactly when a review of the job is due, was started or has a result."""
 
-verification = "Offline: a job without a verification returns none; a saved verdict is returned after the option was turned off and with an unusable configuration. Browser: no panel and no text without a verification."
+verification = "Offline: a job without a review returns none, also before its publication; a saved verdict is returned after the option was turned off and with an unusable configuration. Browser: no panel and no text without a review."
 
 affected_paths = ["04_Software/adore/web/job_verification.py", "04_Software/adore/web/app.py", "04_Software/web/src/JobVerification.tsx", "04_Software/web/src/verificationModel.ts", "04_Software/web/src/verificationCopy.ts"]
 
-linked_tests = ["04_Software/tests/test_web_verification.py::test_a_job_without_a_verification_has_none", "04_Software/tests/test_web_verification.py::test_a_saved_verdict_does_not_depend_on_the_settings", "04_Software/web/e2e/jobVerification.spec.ts"]
+linked_tests = ["04_Software/tests/test_web_verification.py::test_a_job_without_a_review_has_none", "04_Software/tests/test_web_verification.py::test_a_published_version_waits_for_its_review", "04_Software/tests/test_web_verification.py::test_a_saved_verdict_does_not_depend_on_the_settings", "04_Software/web/e2e/jobVerification.spec.ts"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

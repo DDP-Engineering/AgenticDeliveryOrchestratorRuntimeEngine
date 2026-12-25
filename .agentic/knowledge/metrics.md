@@ -71,7 +71,7 @@ delete it to start fresh", never altered in place.
 - Administrator web estimates use immutable project/executor/model rates from
   `WebStore`; reported and estimated money never sum the same event twice.
 - Web revision counts distinguish human-requested MR/PR changes (`revise-label`)
-  from automatic pipeline repairs (`pipeline-failed`); unknown triggers stay
+  from automatic pipeline repairs (`pipeline-failed`) and AI review corrections (`ai-review`); unknown triggers stay
   unclassified in coverage.
 
 Reporting scope is the authorized immutable project set, a half-open UTC

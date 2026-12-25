@@ -34,7 +34,7 @@ Im **Projektvergleich** lassen sich die Filter unter den Spaltenüberschriften k
 
 ### Qualität {#tab-quality}
 
-**Lieferqualität** zeigt **Überarbeitungen nach Review**, **Validierung im ersten Versuch**, **Merge ohne Review-Überarbeitung**, **Reviews noch offen**, **Phasenfehler** und **Manuelle Wiederholungen**. Jede Rate zeigt Zähler und Nenner. **Reviews noch offen** ist der aktuelle Stand und ignoriert den Zeitraum. Darunter stehen **MR/PR-Revisionen nach Prüfung** und **Pipeline-Reparaturen** mit einer Tagestabelle der aktiven Tage. Bei **Alle Projekte** ergänzt eine Tabelle je Projekt die Prüfrunden.
+**Lieferqualität** zeigt **Überarbeitungen nach Review**, **Validierung im ersten Versuch**, **Merge ohne Review-Überarbeitung**, **Reviews noch offen**, **Phasenfehler** und **Manuelle Wiederholungen**. Jede Rate zeigt Zähler und Nenner. **Reviews noch offen** ist der aktuelle Stand und ignoriert den Zeitraum. Darunter stehen **MR/PR-Revisionen nach Prüfung**, **Pipeline-Reparaturen** und **Korrekturen nach KI-Review** mit einer Tagestabelle der aktiven Tage. Bei **Alle Projekte** ergänzt eine Tabelle je Projekt die Prüfrunden.
 
 ### Trends {#tab-trends}
 

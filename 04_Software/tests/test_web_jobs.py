@@ -1086,8 +1086,8 @@ def test_event_stage_comes_from_recorded_context_and_transition_only(tmp_path):
 
 
 @pytest.mark.parametrize("workflow", ["direct", "aegis"])
-def test_a_verified_job_stays_readable(tmp_path, workflow):
-    """A verifier launch is its own entry, and no implementation attempt of the job."""
+def test_a_reviewed_job_stays_readable(tmp_path, workflow):
+    """The launch of an AI review is its own entry, and no implementation attempt of the job."""
     _, items, stores, app = _fixture(tmp_path)
     store = stores[0]
     archive = _executor_archive(store)

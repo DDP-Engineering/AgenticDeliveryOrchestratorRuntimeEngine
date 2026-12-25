@@ -228,10 +228,10 @@ Missing provenance/files is explicitly missing; corrupt evidence is 503 and a
 changing source is 409. Grants are rechecked before release, with no-store output.
 Snapshots are bounded to 150 KiB JSON, 500 diagnostic records and 64 KiB per stream.
 
-A session of the [verification](Component_Verification.md) has the stage or context `verify`.
+A session of the [AI review](Component_Verification.md) has the stage or context `verify`.
 In the timeline only its `stage-launch` has the stage `verify` and its own attempt number, which link the
-event to the session. Its other events have neither, because the job stays at its stage: `validate`
-in a Direct job, `done` in an AEGIS job. The latest attempt of a Direct job stays the one of the
+event to the session. Its other events have neither, because the job stays at its stage
+`done`, in review. The latest attempt of a Direct job stays the one of the
 implementation. The archives `verify-attempt-N` are agent sessions like those of a stage, with the
 same access rules, live and after the end.
 

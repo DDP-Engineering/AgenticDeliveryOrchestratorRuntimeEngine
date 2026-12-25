@@ -43,46 +43,47 @@ Lista și pagina lucrării arată **Flux de lucru**: **AEGIS** sau **Direct**, c
 
 ## Review AI {#verification}
 
-Cu **Review AI** activat în [Setări](/help/settings#groups), o a doua sesiune de model compară modificarea terminată a unei lucrări cu tichetul, cu sau fără AEGIS, înainte să fie cerută aprobarea și înainte de publicare. Sesiunea poate citi fișiere și căuta în ele, dar nu poate modifica sau rula nimic. ADORE nu rulează testele repository-ului.
+Cu **Review AI** activat în [Setări](/help/settings#groups), o a doua sesiune de model analizează pe PR/MR fiecare versiune publicată de ADORE, așa cum ar face-o alt dezvoltator. Compară modificarea cu tichetul, la lucrările AEGIS și la cele directe. Sesiunea poate citi fișiere și căuta în ele, dar nu poate modifica sau rula nimic. ADORE nu rulează testele repository-ului.
+
+Review-ul începe după publicare, niciodată înainte de aprobare. Când nu este niciun loc liber, așteaptă. ADORE scrie rezultatul într-un singur comentariu pe PR/MR și îl arată pe pagina lucrării.
 
 | Verdict | Ce se întâmplă |
 |---|---|
-| Trecut | Lucrarea continuă: așteaptă aprobarea sau este publicată. |
-| Modificări cerute | Agentul primește constatările și corectează modificarea, iar noua modificare trece din nou prin review-ul AI. O lucrare directă revine pentru asta la **Implementare**. Într-o lucrare AEGIS, agentul readuce întâi task-ul închis la **Validare** și îl închide din nou după corectare. Când nu mai rămâne nicio rundă de corectare, modificarea așteaptă aprobarea cu constatările pe primul loc. Fără aprobare umană, lucrarea se oprește. |
-| Nefinalizat | Nu există un verdict valid, de exemplu din cauza limitei de timp, a unei erori a furnizorului sau a unei schimbări făcute în timpul review-ului AI. Modificarea așteaptă aprobarea împreună cu motivul. Fără aprobare umană, lucrarea se oprește. |
+| Trecut | PR/MR-ul rămâne deschis. O persoană decide ce urmează. |
+| Modificări cerute | Agentul primește constatările și corectează modificarea pe același PR/MR, într-o rundă de revizie. O lucrare AEGIS primește pentru asta un task nou. Versiunea nouă cere o aprobare nouă dacă proiectul tău o cere, apoi este analizată din nou. |
+| Nefinalizat | Nu există un verdict valid, de exemplu din cauza limitei de timp sau a unei erori a furnizorului. Comentariul spune motivul. ADORE nu repetă review-ul acestei versiuni. |
 
-O corectare la o lucrare AEGIS consumă două lansări: una readuce task-ul, alta corectează modificarea. Dacă au rămas mai puține, verdictul este final. Pentru o lucrare AEGIS, sesiunea primește și abaterile notate în task. O abatere notată nu este, singură, un motiv de respingere a modificării.
+Așa continuă până când review-ul trece sau se atinge **Numărul maxim de runde de revizie**. Cererile oamenilor și reparațiile de pipeline folosesc aceleași runde. Când nu mai rămâne nicio rundă sau bugetul lucrării este prea mic pentru o corectare, comentariul spune acest lucru, iar lucrarea rămâne în review.
 
-Verdictul apare pe pagina lucrării, în comentariul de aprobare de pe tichet și în descrierea PR/MR.
-
-**Reîncearcă** după `VERIFICATION_UNAVAILABLE` repetă doar review-ul AI. După `VERIFICATION_REJECTED`, agentul primește constatările pentru încă o corectare.
+Verdictul este un sfat. Nu închide, nu aprobă și nu integrează niciodată un PR/MR, iar oamenii au prioritate: `agent-revise`, un merge, un PR/MR sau un tichet închis și **Anulează** trec înaintea unui review care așteaptă sau rulează. Pentru o lucrare AEGIS, sesiunea primește și abaterile notate în task. O abatere notată nu este, singură, un motiv de respingere a modificării.
 
 > Un verdict favorabil este părerea unui model și poate fi greșit. Integrarea rămâne decizia unei persoane.
 
 ### Verdictul pe pagina lucrării {#verdict}
 
-**Detalii lucrare** arată panoul **Review AI** cât timp rulează un review AI și după el. Panoul rămâne și dacă opțiunea este dezactivată mai târziu. O lucrare fără review AI nu are acest panou.
+**Detalii lucrare** arată panoul **Review AI** din momentul în care o versiune publicată își așteaptă review-ul. Panoul rămâne și dacă opțiunea este dezactivată mai târziu. O lucrare fără review AI nu are acest panou. Panoul numește commitul analizat și una dintre aceste stări:
 
-- **În curs**: un al doilea model compară modificarea cu tichetul.
-- **Trecut** sau **Modificări cerute**: rezumatul, modelul, ora și corectările făcute înainte de acest rezultat. Întâi vin constatările blocante, apoi observațiile, fiecare cu fișierul, linia, problema și rezultatul așteptat.
+- **În așteptare**: review-ul începe când se eliberează un loc.
+- **În curs**: un al doilea model compară PR/MR-ul cu tichetul.
+- **Trecut** sau **Modificări cerute**: rezumatul, modelul, ora și rundele de revizie făcute înainte de acest review. Întâi vin constatările blocante, apoi observațiile, fiecare cu fișierul, linia, problema și rezultatul așteptat.
 - **Nefinalizat**: motivul pentru care nu există un verdict.
 
-Cât timp agentul corectează modificarea, panoul spune acest lucru și arată verdictul care a dus la corectare. Dacă modificarea s-a schimbat după verdict, panoul spune că rezultatul este pentru un candidat anterior. Constatările sunt text simplu: linkurile și formatarea din ele nu sunt active.
+După modificări cerute, panoul spune dacă agentul le corectează, dacă lucrează acum la ele sau de ce nu urmează o corectare. După ce este publicată o versiune mai nouă, rezultatul uneia anterioare spune acest lucru. Constatările sunt text simplu: linkurile și formatarea din ele nu sunt active.
 
 ### Costul și alegerea modelului {#verification-cost}
 
-Fiecare review AI este încă o lansare și o sesiune completă de model. El citește tichetul, modificarea și fișiere din repository, deci o modificare mare consumă mai multe tokenuri. Se adună la lansările, timpul activ și costul lucrării, iar furnizorul modelului îl poate taxa.
+Fiecare review AI este încă o lansare și o sesiune completă de model. El citește tichetul, modificarea și fișiere din repository, deci o modificare mare consumă mai multe tokenuri. Se adună la lansările, timpul activ și costul lucrării, iar furnizorul modelului îl poate taxa. Fiecare corectare costă cât orice altă revizie.
 
 | Desfășurarea lucrării | Lucrare directă | Lucrare AEGIS |
 |---|---|---|
 | Trecut din prima | 1 lansare în plus | 1 lansare în plus |
-| O corectare, apoi trecut | 3 lansări în plus | 4 lansări în plus |
+| O corectare, apoi trecut | 3 lansări în plus | aproximativ 7 lansări în plus |
 
 O sesiune repetată, de exemplu după o eroare de rețea, adaugă o lansare.
 
 La **Modelul review-ului AI** alege alt model decât cel care face modificarea. Același model trece ușor a doua oară peste propriile greșeli.
 
-> Înainte să activezi opțiunea, verifică **Numărul maxim de lansări ale executorului per lucrare** în Setări. Dacă nu mai rămâne nicio lansare, review-ul AI nu este finalizat, iar fără aprobare umană lucrarea se oprește.
+> Înainte să activezi opțiunea, verifică **Numărul maxim de lansări ale executorului per lucrare** în Setări. Dacă nu mai rămâne nicio lansare, review-ul AI nu este finalizat.
 
 ## Clarificare {#clarification}
 
@@ -114,9 +115,9 @@ Când opțiunea este dezactivată, ADORE verifică candidatul validat și ținta
 
 După validare și aprobarea necesară, ADORE face push ramurii și deschide MR/PR-ul către ramura țintă, cere review de la conturile din **Solicită review de la** și setează `agent-mr`. **Starea PR/MR la publicare** alege Draft (implicit) sau Pregătit pentru review. Lucrarea afișează **Publicare**, apoi **Revizie umană**. ADORE nu integrează niciodată. După ce o persoană integrează, ADORE setează `agent-done`, lucrarea afișează **Finalizat**, iar implicit ramura remote este ștearsă. Un MR/PR închis fără integrare face lucrarea să eșueze.
 
-Pentru a cere modificări, un recenzor adaugă `agent-revise` pe MR/PR. ADORE elimină eticheta, pornește lucru nou pe aceeași ramură (un task nou pentru AEGIS) și repetă validarea și o nouă aprobare înainte de push. **Numărul maxim de runde de revizie** (5 implicit) limitează acest proces. O cerere peste limită face lucrarea să eșueze.
+Pentru a cere modificări, un recenzor adaugă `agent-revise` pe MR/PR. ADORE elimină eticheta, pornește lucru nou pe aceeași ramură (un task nou pentru AEGIS) și repetă validarea și o nouă aprobare înainte de push. **Numărul maxim de runde de revizie** (5 implicit) limitează acest proces. După ultima rundă, ADORE răspunde etichetei cu un comentariu și o scoate, iar lucrarea rămâne în review. Mărește limita și adaugă din nou eticheta ca să continui.
 
-Dacă verificările CI eșuează pe MR/PR, decide **Acțiune când verificările CI ale PR/MR eșuează**: Reparare automată (implicit) pornește o revizie, Doar notificare postează un comentariu, iar Ignoră sare peste starea CI. Reparările automate consumă același buget de revizii; după epuizare, ADORE postează o notificare, iar lucrarea rămâne în revizuire.
+Dacă verificările CI eșuează pe MR/PR, decide **Acțiune când verificările CI ale PR/MR eșuează**: Reparare automată (implicit) pornește o revizie, Doar notificare postează un comentariu, iar Ignoră sare peste starea CI. Reparările automate, cererile oamenilor și corectările după un [review AI](#verification) consumă același buget de revizii. După epuizarea lui, ADORE postează o notificare, iar lucrarea rămâne în revizuire. Când pipeline-ul eșuează și review-ul AI cere modificări pentru aceeași versiune, o singură revizie le rezolvă pe amândouă.
 
 ## Eșec și recuperare {#failures}
 
@@ -200,7 +201,7 @@ Mesajul apare în conversație cu **În așteptare**, **Primit de agent** sau er
 
 Instrucțiunile neconfirmate rămân în așteptare pentru o sesiune ulterioară. Primirea confirmată este salvată în lucrare și publicată pe tichet; erorile temporare ale comentariului sunt reîncercate separat.
 
-Un review AI nu primește mesaje. Cât timp rulează, este disponibil doar **Pune mesajul în așteptare**, iar ADORE dă mesajul următoarei sesiuni a agentului. Dacă modificarea trece de review-ul AI, s-ar putea să nu mai existe una. Mesajul rămâne atunci **În așteptare**, iar conversația spune că nicio sesiune nu l-a primit.
+Un review AI nu primește mesaje. Cât timp rulează, lucrarea este în review, iar pagina nu oferă o casetă de mesaj. Ca să ceri modificări, comentează pe PR/MR și adaugă `agent-revise`. Un mesaj rămas **În așteptare** când agentul a terminat rămâne așa, iar conversația spune că nicio sesiune nu l-a primit.
 
 ## Bugetele lucrării {#budgets}
 

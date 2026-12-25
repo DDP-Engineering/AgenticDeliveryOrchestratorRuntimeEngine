@@ -51,8 +51,8 @@ command_response with local on_delivery/report callbacks.
 - REQ-REL-c6354595: failed or absent acknowledgements retain Queued.
 - REQ-FUNC-84b2d01e: now and after map to the existing Pi steer/follow_up commands.
 - REQ-FUNC-5942c3b1: pending wrappers follow the human thread in the next accepted prompt.
-- REQ-FUNC-6c209290: a verifier and the session that only returns an AEGIS task to it get no
-  instruction (`orchestrator.py::_launch_stage`); REQ-UX-3fabf199, REQ-UX-7b0b4db6: the page says so.
+- An AI review gets no instruction and its job accepts none (`verification.md`); REQ-UX-3fabf199,
+  REQ-UX-7b0b4db6: the page says so.
 
 ## Files
 

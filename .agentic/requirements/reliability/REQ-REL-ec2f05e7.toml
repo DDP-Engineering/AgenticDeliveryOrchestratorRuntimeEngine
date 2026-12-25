@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-ec2f05e7"
+
+title = "Keep a job in review whatever its AI review says"
+
+status = "active"
+
+requirement = """If an AI review requests changes without a revision round or budget left, does not complete, or left too little budget for the repair of a failed pipeline, then the conductor shall leave the job in review with its MR/PR open and name the reason in a comment."""
+
+verification = "Offline: at the round limit, without launches for a correction, and for each incomplete reason the lifecycle stays in-review with one comment and later polls do nothing more; no job fails."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_an_incomplete_review_names_its_reason_and_ends_nothing", "04_Software/tests/test_verification.py::test_the_shared_limit_ends_the_corrections", "04_Software/tests/test_verification.py::test_a_correction_without_the_launches_for_it_does_not_start", "04_Software/tests/test_verification.py::test_an_environment_that_cannot_start_ends_the_review", "04_Software/tests/test_verification_aegis.py::test_a_correction_needs_a_launch_for_each_stage", "04_Software/tests/test_verification.py::test_a_repair_without_the_launches_for_it_does_not_start"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-25
+updated = 2026-12-25

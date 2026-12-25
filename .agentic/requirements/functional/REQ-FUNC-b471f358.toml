@@ -4,9 +4,11 @@ id = "REQ-FUNC-b471f358"
 
 title = "Present a rejected candidate to the approver"
 
-status = "active"
+status = "retired"
 
-requirement = """If the verifier requests changes, no correction remains and human approval is required, then the conductor shall request approval with the verdict and its findings before all other candidate information."""
+requirement = """If the verifier requests changes, no correction remains and human approval is required, then the conductor shall request approval with the verdict and its findings before all other candidate information.
+
+Retired 2026-12-25: the AI review runs only on the open MR/PR and decides nothing about approval or publication."""
 
 verification = "Offline: the approval comment starts with the verdict and the findings; an approval publishes the same candidate without another session."
 
@@ -20,4 +22,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

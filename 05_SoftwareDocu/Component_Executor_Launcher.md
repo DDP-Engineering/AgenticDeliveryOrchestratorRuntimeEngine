@@ -69,7 +69,7 @@ tools.
   other context file of the worktree or its parents. The implementer can write them.
 - The session runs with `--no-session`. It neither opens nor changes
   `pi-conversation` and publishes no `live.json`, whatever its archive name is. The one exception is a
-  verification of the candidate (`verify-attempt-N`), which people can follow like a stage.
+  review of a published version (`verify-attempt-N`), which people can follow like a stage.
 - The options are not checked against the provider: the caller validates the model
   id and whether that model supports the thinking level.
 

@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-c632f695"
+
+title = "Post a review comment without a second review"
+
+status = "active"
+
+requirement = """If the conductor could not post the comment of an ended AI review or stopped before it recorded the post, then a later poll shall post that comment only when the MR/PR does not have it and shall start no second session for it."""
+
+verification = "Offline: a failed post is repeated by the next poll with one session in all; a conductor stopped after the post but before its record posts nothing again; no automatic correction starts before the comment exists."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_failed_comment_is_posted_later_without_a_second_review", "04_Software/tests/test_verification.py::test_a_failed_pipeline_waits_for_the_comment_too", "04_Software/tests/test_verification.py::test_a_stopped_conductor_neither_pays_nor_posts_twice", "04_Software/tests/test_verification.py::test_a_comment_that_a_revision_overtook_is_still_posted_and_true"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-25
+updated = 2026-12-25

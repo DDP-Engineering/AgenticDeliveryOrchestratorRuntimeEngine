@@ -236,7 +236,7 @@ def _event_stage(event: dict) -> str | None:
         if stage in {"revision", "validation-remediation", "delivery-fix"}:
             return None
     if stage == CONTEXT:
-        return None  # A second model checks the candidate; the job stays at its stage.
+        return None  # A second model reviews the PR/MR; the job stays at its stage.
     if stage is None and event["event"] in {"stage-advanced", "stages-run-ahead"}:
         stage = event.get("current")
     if stage is not None and (not isinstance(stage, str) or stage not in {

@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-74f0e479"
+
+title = "Start one correction for a failed pipeline and an AI review"
+
+status = "active"
+
+requirement = """When the pipeline failed and the AI review requested changes for the same published version, the conductor shall start one revision that gives the agent both causes."""
+
+verification = "Offline: one revision round, one new task, a prompt with the pipeline request and the findings, and no further revision for either cause."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_failed_pipeline_and_requested_changes_start_one_correction", "04_Software/tests/test_verification.py::test_a_pipeline_that_fails_after_a_pass_is_repaired_as_before"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-25
+updated = 2026-12-25

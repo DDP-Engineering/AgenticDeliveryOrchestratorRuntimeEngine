@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-fe13b772"
+
+title = "Wait for a free place before an AI review"
+
+status = "active"
+
+requirement = """While the project has no free execution place, the conductor shall leave a due AI review for a later poll."""
+
+verification = "Offline: a poll at capacity starts no container and records nothing; the first poll with a free place reviews; the place and the environment are given back after the session."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_review_waits_for_a_free_place"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-25
+updated = 2026-12-25

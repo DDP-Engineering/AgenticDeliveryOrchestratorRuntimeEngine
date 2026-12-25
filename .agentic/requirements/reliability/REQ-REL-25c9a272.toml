@@ -2,13 +2,13 @@ schema = 1
 
 id = "REQ-REL-25c9a272"
 
-title = "Fail a correction whose task stays closed"
+title = "Fail a candidate whose task stays closed"
 
 status = "active"
 
-requirement = """If the agent leaves an AEGIS task closed when it is asked to return the task for a correction, then the conductor shall count a failed validate attempt with `REVALIDATION_ROUTE_MISSING` within `recovery.max_stage_failures` and keep the findings."""
+requirement = """If the agent leaves an AEGIS task closed when it is asked to return the task because its candidate or target changed, then the conductor shall count a failed validate attempt with `REVALIDATION_ROUTE_MISSING` within `recovery.max_stage_failures`."""
 
-verification = "Offline: with the limit of two the job makes two such sessions and fails with this code; nothing is published, and Retry asks for the same return and hands over the same findings."
+verification = "Offline: with the limit of two the job makes two such sessions and fails with this code; nothing is published, and Retry asks for the same return."
 
 affected_paths = ["04_Software/adore/orchestrator.py"]
 
@@ -21,4 +21,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

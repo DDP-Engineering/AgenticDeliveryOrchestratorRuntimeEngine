@@ -4,9 +4,11 @@ id = "REQ-FUNC-1361c7a5"
 
 title = "Return a rejected AEGIS task with its findings"
 
-status = "active"
+status = "retired"
 
-requirement = """When the verifier requests changes to an AEGIS candidate and fewer than `verifier.max_rounds` corrections were made, the conductor shall have the agent return the closed task to validate and shall give the implementation conversation the findings as literal data at every stage until the task is closed again."""
+requirement = """When the verifier requests changes to an AEGIS candidate and fewer than `verifier.max_rounds` corrections were made, the conductor shall have the agent return the closed task to validate and shall give the implementation conversation the findings as literal data at every stage until the task is closed again.
+
+Retired 2026-12-25: requested changes start a normal revision with a new AEGIS task on the open MR/PR."""
 
 verification = "Offline in both approval modes: after a rejection the next prompt asks only for the return, the validate prompt holds the findings, and the job ends with a closed task, another fingerprint and a new verdict; a task that the agent returns further to build keeps the findings; the conductor writes nothing to the task journal."
 
@@ -21,4 +23,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

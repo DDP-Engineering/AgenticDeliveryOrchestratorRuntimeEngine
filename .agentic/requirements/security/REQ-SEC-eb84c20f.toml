@@ -12,7 +12,7 @@ verification = "Offline: a session whose closing records exceed the retained out
 
 affected_paths = ["04_Software/adore/executor/pi_rpc.py", "04_Software/adore/executor/launcher.py", "04_Software/adore/executor/base.py"]
 
-linked_tests = ["04_Software/tests/test_pi_rpc.py::test_the_final_message_outlives_the_retained_output", "04_Software/tests/test_verification.py::test_ticket_and_diff_texts_cannot_answer_for_the_verifier", "04_Software/tests/test_pi_rpc.py::test_redaction_and_limits_leave_the_final_message_whole", "04_Software/tests/test_verification.py::test_known_credentials_are_masked_in_a_verdict"]
+linked_tests = ["04_Software/tests/test_pi_rpc.py::test_the_final_message_outlives_the_retained_output", "04_Software/tests/test_verification.py::test_ticket_and_diff_texts_cannot_answer_for_the_reviewer", "04_Software/tests/test_pi_rpc.py::test_redaction_and_limits_leave_the_final_message_whole", "04_Software/tests/test_verification.py::test_known_credentials_are_masked_in_a_verdict"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

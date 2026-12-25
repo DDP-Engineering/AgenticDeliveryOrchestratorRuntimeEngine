@@ -154,7 +154,8 @@ effective `active_started_at` anchor: working jobs use the supplied aware timest
 inactive jobs use `updated_at`. `StateStore.save` rereads existing state and moves
 the anchor forward by the inactive interval before subsequent inactive saves or
 resume. Thus retries, answers and revisions retain consumed work while excluding
-waiting; notification and polling saves do not accumulate inactive time. No stored
+waiting; notification and polling saves do not accumulate inactive time. `save(run, worked=True)`
+counts the time since the last save as work: an AI review runs while its job is in review. No stored
 field or schema changes. Iterations must be a nonnegative integer; saved clock
 fields must be aware ISO timestamps, or `StateError` refuses the state.
 

@@ -1274,12 +1274,12 @@ request for the project's worker and is audited with resource type `job`. JobDia
 model's text as plain text. Record and rules: failure-diagnosis.md. Focused proof:
 test_web_diagnosis.py, web/tests/diagnosis.test.mjs, e2e/jobDiagnosis.spec.ts.
 
-## Verification on the job page
+## AI review on the job page
 
 `GET /api/v1/jobs/{project_id}/{run_id}/verification` (`job_verification` in app.py) returns null or
-status and checked record from `web/job_verification.py`. JobVerification.tsx renders the model's text as
+status, commit and checked record from `web/job_verification.py`. JobVerification.tsx renders the model's text as
 plain text and keeps an error inside the panel. SessionView.tsx shows `verify` sessions without Markdown
-and turns Send now off while one is live. States and rules: verification.md. Focused proof:
+and says how to ask for changes while one is live. States and rules: verification.md. Focused proof:
 test_web_verification.py, web/tests/verification.test.mjs, e2e/jobVerification.spec.ts.
 
 ## Job instructions inside Agent sessions

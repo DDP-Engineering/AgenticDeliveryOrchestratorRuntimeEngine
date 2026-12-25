@@ -158,15 +158,15 @@ model = ""
 thinking = ""
 timeout_seconds = 180                # 30 to 1800; outside the job's budgets
 
-# AI review: a second model compares a finished candidate with its ticket before
-# approval or publication. Without human approval, only a passing verdict publishes. The change
-# goes to the model provider. ADORE runs no repository tests. It applies to AEGIS and Direct jobs.
-# An empty model or thinking level means the project's own value from [executor].
+# AI review: a second model compares each published version with its ticket on the
+# open MR/PR and comments its verdict there. When it requests changes, the agent corrects them on
+# the same MR/PR, within [review] max_review_rounds. The verdict is advice: the MR/PR stays open.
+# The change goes to the model provider. ADORE runs no repository tests. It applies to AEGIS and
+# Direct jobs. An empty model or thinking level means the project's own value from [executor].
 [verifier]
 enabled = false
 model = ""
 thinking = ""
-max_rounds = 1                       # 0 to 3 corrections; 0 makes the first verdict final
 timeout_seconds = 900                # 60 to 3000; counts toward the job's budgets
 
 # Cumulative consumed work is retained across Retry and resume. Waiting uses no
@@ -190,8 +190,9 @@ approval_label = "agent-approved"
 require_human_approval = true
 publish_checkpoints = true
 
-# A new failed pipeline can start a bounded revision round. Publication follows
-# require_human_approval above. notify asks for intervention; ignore skips CI reads.
+# People, a new failed pipeline and an AI review can start a revision round; they share
+# max_review_rounds. Publication follows require_human_approval above. For a failed pipeline,
+# notify asks for intervention; ignore skips CI reads.
 [review]
 revise_label = "agent-revise"
 max_review_rounds = 5

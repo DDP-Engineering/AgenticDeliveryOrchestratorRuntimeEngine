@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-UX-9fb2986c"
+
+title = "Comment the result of an AI review on the MR/PR"
+
+status = "active"
+
+requirement = """When an AI review has ended, the conductor shall post one comment on the MR/PR that names the reviewed commit, the model when one ran, the result with its reason or findings and what happens next, says that ADORE ran no repository tests and, with a verdict, that it is a model's opinion."""
+
+verification = "Offline for a pass, requested changes and each incomplete result, through the common forge interface: exactly one comment with these parts; the ticket, the approval comment and the MR/PR description get none of them."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_pass_is_one_comment_on_the_request", "04_Software/tests/test_verification.py::test_an_incomplete_review_names_its_reason_and_ends_nothing", "04_Software/tests/test_verification.py::test_verdict_texts_are_literal_on_the_forge"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-25
+updated = 2026-12-25

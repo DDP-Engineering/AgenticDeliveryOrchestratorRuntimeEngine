@@ -155,9 +155,7 @@ Clarification forwards all new human replies. The latest 20 limit applies only t
 
 Direct success requires product changes and no blocking questions. The conductor
 retains a sanitized summary and completed implementation marker, checkpoints and
-integrates the target, then binds clean candidate/target evidence. With `[verifier]`
-enabled, a [second model](Component_Verification.md) checks that candidate before it is
-presented or published. A durable
+integrates the target, then binds clean candidate/target evidence. A durable
 completion marker can finish recovery without repeating a successful launch.
 AEGIS completion records the agent's done journal, task identity, deviations and
 bounded log evidence against the clean candidate/target. Jobs of one project share a clone, so another
@@ -165,11 +163,7 @@ job can fetch a newer target while the agent validates. A candidate that does no
 that the clone knows is not recorded: the agent returns the task to validate, where ADORE integrates
 the target. Direct records the target commit it integrated. When the clone knows a newer one by then, it
 integrates that one too, once and without a launch; the next freshness check finds what moves later.
-The same second model then
-checks that candidate while the task stays at done. Only the agent returns a rejected
-task to validate, over the route that also serves a changed candidate. Retry asks for the return again
-when it failed, whether or not the project uses human approval or the verifier. That session gets no queued
-instruction while the verifier is on or its findings are open; the session that corrects the change gets it.
+Retry asks for the return again when it failed, whether or not the project uses human approval.
 
 ADORE runs no independent repository verification command and does not rerun an
 AEGIS strict suite after agent completion. Agent-selected checks and recorded
@@ -180,19 +174,27 @@ publication authority and routes back through fresh workflow-appropriate work.
 
 When human approval is required, presentation records the exact candidate and
 requires a fresh approval-label transition. When disabled, complete workflow
-evidence and current candidate/target freshness are still mandatory, and with `[verifier]`
-enabled a candidate needs its own passing verdict. Publication
+evidence and current candidate/target freshness are still mandatory. Publication
 uses host credentials to push the validated candidate and open/update the
 configured draft or ready MR/PR. It adopts a matching existing open review before
 creating one. No Pi session or AEGIS stage runs during publication.
 
-Human revision labels and configured failed-pipeline revision share the bounded
-review-round budget. A human request wins if both occur. AEGIS creates a fresh
-task before consuming the label; Direct revises without a task. Every round
-returns through completion evidence and the project approval policy. Exhausted
-review rounds remain in review with an explicit notification.
+With `[verifier]` enabled, a [second model](Component_Verification.md) reviews each published version once,
+while the job is `in-review`, and comments its verdict on the MR/PR. The verdict is advice: approval and
+publication never wait for it, and it never ends the job.
 
-Human merge is observed before source-ticket closure. It finishes the job;
+Human revision labels, configured failed-pipeline revision and changes requested by the AI review share the
+bounded review-round budget. A human request wins if several occur; otherwise one revision handles the
+failed pipeline and the review of the same version. AEGIS creates a fresh task before consuming the label;
+Direct revises without a task. Every round returns through completion evidence and the project approval
+policy. `revision-started` records the trigger `revise-label`, `pipeline-failed` or `ai-review`.
+
+A revision label after the last round gets one comment and is removed (`_refuse_revision`); the job stays
+in review, and the label works again after the limit was raised. The discussion that a requested revision
+gets is what people wrote: ADORE's own comments are left out before the newest 20 are taken.
+
+Human merge is observed before source-ticket closure, in review and while a revision waits for approval.
+It finishes the job;
 configured source-branch deletion uses the last published commit lease and verified
 review/branch ownership. Unverified deletion retains the branch/worktree with a
 warning. A closed unmerged review keeps its remote branch. Closing the ticket

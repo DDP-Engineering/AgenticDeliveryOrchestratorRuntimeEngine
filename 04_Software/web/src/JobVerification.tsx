@@ -9,7 +9,7 @@ import {startVisiblePolling} from "./polling";
 type Request=<T>(path:string)=>Promise<T>;
 type Copy=typeof verificationCopy[Locale];
 
-/** A model's verdict about the job's candidate. Its texts are untrusted and stay plain text. */
+/** A model's review of the version that the job published. Its texts are untrusted and stay plain text. */
 export function JobVerification({job,locale,request}:{job:Job;locale:Locale;request:Request}) {
   const copy=verificationCopy[locale],title=useId();
   const [view,setView]=useState<Verification|null>(null),[error,setError]=useState<unknown>(null);
@@ -25,8 +25,8 @@ export function JobVerification({job,locale,request}:{job:Job;locale:Locale;requ
     }catch(cause){if(current===revision.current)setError(cause);}
   },[path,project,run,request]);
   useEffect(()=>{revision.current++;void load();return()=>{revision.current++;};},[load,job.lifecycle,job.updated_at,job.timeline?.length]);
-  // Only a verification that runs can end without a change of the job, when its conductor was killed.
-  const waiting=error!==null||view?.status==="running";
+  // Without a result the state of the review can change while the job stays the same.
+  const waiting=error!==null||view!==null&&view.record===null;
   useEffect(()=>waiting?startVisiblePolling(()=>void load(),5000):undefined,[waiting,load]);
   const code=error instanceof ApiError?error.code:"";
   const refused=code==="verification_corrupt"||code==="unexpected_response";
@@ -37,15 +37,20 @@ export function JobVerification({job,locale,request}:{job:Job;locale:Locale;requ
   return <section className="job-verification" aria-labelledby={title}>
     <h3 id={title}>{copy.title} <span className="diagnosis-origin">{copy.origin}</span></h3>
     {!!problem&&<p role="alert">{describeError(locale,problem)}</p>}
-    {shown&&<Result view={shown} copy={copy} locale={locale}/>}
+    {shown&&<Result view={shown} inReview={job.lifecycle==="in-review"} copy={copy} locale={locale}/>}
     <p className="field-hint">{copy.hint}</p>
   </section>;
 }
 
-function Result({view,copy,locale}:{view:Verification;copy:Copy;locale:Locale}) {
+function Result({view,inReview,copy,locale}:{view:Verification;inReview:boolean;copy:Copy;locale:Locale}) {
   const {status,record}=view;
-  if(!record)return <p role="status">{status==="running"?<><span aria-hidden="true">◷ </span>{copy.running}</>:
-    <><strong><span aria-hidden="true">– </span>{copy.results.not_completed}</strong> {copy.reasons.interrupted}</>}</p>;
+  const commit=<div><dt>{copy.commit}</dt><dd><code>{view.commit}</code></dd></div>;
+  if(!record)return <><p role="status">{status==="interrupted"?
+    <><strong><span aria-hidden="true">– </span>{copy.results.not_completed}</strong> {copy.reasons.interrupted}</>:
+    <><span aria-hidden="true">◷ </span>{copy[status]}</>}</p>
+    <dl className="job-summary">{commit}</dl></>;
+  // The announced correction is over once the job left its review; the reasons for none remain.
+  const note=status!=="current"?copy.notes[status]:record.follow_up&&(inReview||record.follow_up!=="correction")?copy.followUps[record.follow_up]:"";
   const time=new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"medium"}).format(new Date(record.at));
   const findings=(severity:VerificationFinding["severity"],label:string)=>{
     const rows=record.findings.filter(item=>item.severity===severity);
@@ -57,10 +62,11 @@ function Result({view,copy,locale}:{view:Verification;copy:Copy;locale:Locale}) 
       </dl></li>)}</ol></>;
   };
   return <>
-    {status!=="current"&&<p className="notice" role="note">{copy.notes[status]}</p>}
+    {note&&<p className="notice" role="note">{note}</p>}
     <p role="status"><strong><span aria-hidden="true">{{pass:"✓",changes_requested:"!",not_completed:"–"}[record.result]} </span>
       {copy.results[record.result]}</strong>{record.result==="not_completed"&&` ${copy.reasons[record.reason]}`}</p>
     <dl className="job-summary">
+      {commit}
       {record.summary&&<div><dt>{copy.summary}</dt><dd className="diagnosis-text">{record.summary}</dd></div>}
       {record.model&&<div><dt>{copy.model}</dt><dd><code>{record.model}</code></dd></div>}
       <div><dt>{copy.round}</dt><dd>{record.round}</dd></div>

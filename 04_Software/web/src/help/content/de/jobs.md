@@ -43,46 +43,47 @@ Direkte **Implementierung** nutzt `build` aus `workflow.stage_timeout_overrides`
 
 ## KI-Review {#verification}
 
-Ist **KI-Review** in den [Einstellungen](/help/settings#groups) eingeschaltet, vergleicht eine zweite Modellsitzung die fertige Änderung eines Jobs mit dem Ticket, mit und ohne AEGIS, bevor jemand um Freigabe gebeten und bevor sie veröffentlicht wird. Die Sitzung kann Dateien lesen und durchsuchen, aber nichts ändern oder ausführen. ADORE führt keine Repository-Tests aus.
+Ist **KI-Review** in den [Einstellungen](/help/settings#groups) eingeschaltet, bewertet eine zweite Modellsitzung jede Version, die ADORE am PR/MR veröffentlicht, so wie es ein anderer Entwickler täte. Sie vergleicht die Änderung mit dem Ticket, bei AEGIS-Jobs und direkten Jobs. Die Sitzung kann Dateien lesen und durchsuchen, aber nichts ändern oder ausführen. ADORE führt keine Repository-Tests aus.
+
+Das KI-Review beginnt nach der Veröffentlichung, nie vor der Freigabe. Ist kein Platz frei, wartet es. ADORE schreibt das Ergebnis als einen Kommentar an den PR/MR und zeigt es auf der Jobseite.
 
 | Urteil | Was geschieht |
 |---|---|
-| Bestanden | Der Auftrag läuft weiter: Er wartet auf Freigabe oder wird veröffentlicht. |
-| Änderungen verlangt | Der Agent erhält die Befunde und korrigiert die Änderung, und das KI-Review läuft für die neue Änderung erneut. Ein direkter Job kehrt dafür zur **Implementierung** zurück. In einem AEGIS-Job führt der Agent die geschlossene Aufgabe zuerst zur **Validierung** zurück und schließt sie nach der Korrektur wieder. Ist keine Korrekturrunde übrig, wartet die Änderung mit den Befunden an erster Stelle auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
-| Nicht abgeschlossen | Es gibt kein gültiges Urteil, etwa wegen eines Zeitlimits, eines Anbieterfehlers oder einer Änderung während des KI-Reviews. Die Änderung wartet mit dem Grund auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
+| Bestanden | Der PR/MR bleibt offen. Eine Person entscheidet darüber. |
+| Änderungen verlangt | Der Agent erhält die Befunde und korrigiert die Änderung am selben PR/MR, als eine Überarbeitungsrunde. Ein AEGIS-Job erhält dafür eine neue Aufgabe. Die neue Version braucht eine frische Freigabe, wenn Ihr Projekt sie verlangt, und wird dann erneut bewertet. |
+| Nicht abgeschlossen | Es gibt kein gültiges Urteil, etwa wegen eines Zeitlimits oder eines Anbieterfehlers. Der Kommentar nennt den Grund. ADORE wiederholt das KI-Review dieser Version nicht. |
 
-Eine Korrektur eines AEGIS-Jobs braucht zwei Starts: Einer führt die Aufgabe zurück, einer korrigiert die Änderung. Sind weniger übrig, ist das Urteil endgültig. Bei einem AEGIS-Job erhält die Sitzung auch die in der Aufgabe festgehaltenen Abweichungen. Eine festgehaltene Abweichung ist für sich allein kein Grund, die Änderung abzulehnen.
+Das geht weiter, bis das KI-Review bestanden ist oder **Maximale Überarbeitungsrunden** erreicht ist. Anfragen von Personen und Pipeline-Reparaturen verbrauchen dieselben Runden. Ist keine Runde übrig oder reicht das Budget des Auftrags nicht für eine Korrektur, sagt der Kommentar das, und der Auftrag bleibt im Review.
 
-Das Urteil steht auf der Jobseite, im Freigabekommentar des Tickets und in der Beschreibung des PR/MR.
-
-**Wiederholen** nach `VERIFICATION_UNAVAILABLE` wiederholt nur das KI-Review. Nach `VERIFICATION_REJECTED` erhält der Agent die Befunde für eine weitere Korrektur.
+Das Urteil ist ein Rat. Es schließt keinen PR/MR, gibt keinen frei und führt keinen zusammen, und Menschen gehen vor: `agent-revise`, ein Merge, ein geschlossener PR/MR oder ein geschlossenes Ticket und **Abbrechen** haben Vorrang vor einem wartenden oder laufenden KI-Review. Bei einem AEGIS-Job erhält die Sitzung auch die in der Aufgabe festgehaltenen Abweichungen. Eine festgehaltene Abweichung ist für sich allein kein Grund, die Änderung abzulehnen.
 
 > Ein bestandenes Urteil ist die Meinung eines Modells und kann falsch sein. Über den Merge entscheidet weiterhin eine Person.
 
 ### Urteil auf der Jobseite {#verdict}
 
-**Jobdetails** zeigt den Bereich **KI-Review**, während ein KI-Review läuft und danach. Der Bereich bleibt, wenn die Option später ausgeschaltet wird. Ein Job ohne KI-Review hat keinen solchen Bereich.
+**Jobdetails** zeigt den Bereich **KI-Review**, sobald eine veröffentlichte Version auf ihr KI-Review wartet. Der Bereich bleibt, wenn die Option später ausgeschaltet wird. Ein Job ohne KI-Review hat keinen solchen Bereich. Der Bereich nennt den bewerteten Commit und einen dieser Zustände:
 
-- **Läuft**: Ein zweites Modell vergleicht die Änderung mit dem Ticket.
-- **Bestanden** oder **Änderungen verlangt**: Zusammenfassung, Modell, Zeit und die Korrekturen vor diesem Ergebnis. Zuerst kommen die blockierenden Befunde, dann die Hinweise, jeweils mit Datei, Zeile, Problem und erwartetem Ergebnis.
+- **Wartet**: Das KI-Review beginnt, sobald ein Platz frei ist.
+- **Läuft**: Ein zweites Modell vergleicht den PR/MR mit dem Ticket.
+- **Bestanden** oder **Änderungen verlangt**: Zusammenfassung, Modell, Zeit und die Überarbeitungsrunden vor diesem Review. Zuerst kommen die blockierenden Befunde, dann die Hinweise, jeweils mit Datei, Zeile, Problem und erwartetem Ergebnis.
 - **Nicht abgeschlossen**: der Grund, warum es kein Urteil gibt.
 
-Während der Agent die Änderung korrigiert, sagt der Bereich das und zeigt das Urteil, das die Korrektur ausgelöst hat. Wurde die Änderung nach dem Urteil verändert, sagt der Bereich, dass das Ergebnis einem früheren Kandidaten gilt. Befunde sind reiner Text: Links und Formatierung darin sind nicht aktiv.
+Nach verlangten Änderungen sagt der Bereich, ob der Agent sie korrigiert, gerade daran arbeitet oder warum es keine Korrektur gibt. Ist eine neuere Version veröffentlicht, sagt das Ergebnis einer früheren das. Befunde sind reiner Text: Links und Formatierung darin sind nicht aktiv.
 
 ### Kosten und Wahl des Modells {#verification-cost}
 
-Jedes KI-Review ist ein weiterer Start und eine vollständige Modellsitzung. Es liest das Ticket, die Änderung und Dateien des Repositorys; eine große Änderung verbraucht daher mehr Token. Es zählt zu den Starts, der aktiven Zeit und den Kosten des Auftrags, und der Modellanbieter kann es berechnen.
+Jedes KI-Review ist ein weiterer Start und eine vollständige Modellsitzung. Es liest das Ticket, die Änderung und Dateien des Repositorys; eine große Änderung verbraucht daher mehr Token. Es zählt zu den Starts, der aktiven Zeit und den Kosten des Auftrags, und der Modellanbieter kann es berechnen. Jede Korrektur kostet so viel wie jede andere Überarbeitung.
 
 | Verlauf des Jobs | Direkter Job | AEGIS-Job |
 |---|---|---|
 | Sofort bestanden | 1 weiterer Start | 1 weiterer Start |
-| Eine Korrektur, dann bestanden | 3 weitere Starts | 4 weitere Starts |
+| Eine Korrektur, dann bestanden | 3 weitere Starts | etwa 7 weitere Starts |
 
 Eine wiederholte Sitzung, etwa nach einem Netzwerkfehler, kostet einen Start mehr.
 
 Wählen Sie als **Modell des KI-Reviews** ein anderes Modell als das, das die Änderung umsetzt. Dasselbe Modell übersieht seine eigenen Fehler leicht ein zweites Mal.
 
-> Prüfen Sie vor dem Einschalten **Maximale Executor-Starts je Auftrag** in den Einstellungen. Ist kein Start mehr übrig, wird das KI-Review nicht abgeschlossen, und ohne menschliche Freigabe stoppt der Auftrag.
+> Prüfen Sie vor dem Einschalten **Maximale Executor-Starts je Auftrag** in den Einstellungen. Ist kein Start mehr übrig, wird das KI-Review nicht abgeschlossen.
 
 ## Klärung {#clarification}
 
@@ -114,9 +115,9 @@ Ist die Option deaktiviert, prüft ADORE den validierten Kandidaten und das Ziel
 
 Nach Validierung und gegebenenfalls Freigabe überträgt ADORE den Branch und öffnet den MR/PR gegen den Zielbranch, fordert bei den Konten unter **Review anfordern von** ein Review an und setzt `agent-mr`. **PR/MR-Status bei Veröffentlichung** wählt Entwurf (Standard) oder Bereit zur Prüfung. Der Auftrag zeigt **Veröffentlichung** und dann **Menschliche Prüfung**. ADORE führt nie zusammen. Nachdem ein Mensch zusammengeführt hat, setzt ADORE `agent-done`, der Auftrag zeigt **Abgeschlossen**, und standardmäßig wird der Remote-Branch entfernt. Ein ohne Merge geschlossener MR/PR lässt den Auftrag fehlschlagen.
 
-Um Änderungen anzufordern, setzt ein Reviewer `agent-revise` am MR/PR. ADORE entfernt das Label, startet neue Arbeit auf demselben Branch (eine neue Aufgabe bei AEGIS) und wiederholt Validierung und frische Freigabe, bevor es überträgt. **Maximale Überarbeitungsrunden** (standardmäßig 5) begrenzt das. Eine Anfrage über das Limit hinaus lässt den Auftrag fehlschlagen.
+Um Änderungen anzufordern, setzt ein Reviewer `agent-revise` am MR/PR. ADORE entfernt das Label, startet neue Arbeit auf demselben Branch (eine neue Aufgabe bei AEGIS) und wiederholt Validierung und frische Freigabe, bevor es überträgt. **Maximale Überarbeitungsrunden** (standardmäßig 5) begrenzt das. Nach der letzten Runde beantwortet ADORE das Label mit einem Kommentar und entfernt es, und der Auftrag bleibt im Review. Erhöhen Sie das Limit und setzen Sie das Label erneut, um fortzufahren.
 
-Schlagen CI-Prüfungen am MR/PR fehl, entscheidet **Aktion bei fehlgeschlagenen PR/MR-CI-Prüfungen**: Automatisch reparieren (Standard) startet eine Überarbeitung, Nur benachrichtigen postet einen Kommentar, und Ignorieren überspringt den CI-Status. Automatische Reparaturen teilen sich das Überarbeitungsbudget; ist es aufgebraucht, postet ADORE einen Hinweis, und der Auftrag bleibt in der Prüfung.
+Schlagen CI-Prüfungen am MR/PR fehl, entscheidet **Aktion bei fehlgeschlagenen PR/MR-CI-Prüfungen**: Automatisch reparieren (Standard) startet eine Überarbeitung, Nur benachrichtigen postet einen Kommentar, und Ignorieren überspringt den CI-Status. Automatische Reparaturen, Anfragen von Personen und Korrekturen nach einem [KI-Review](#verification) teilen sich das Überarbeitungsbudget. Ist es aufgebraucht, postet ADORE einen Hinweis, und der Auftrag bleibt in der Prüfung. Schlägt die Pipeline fehl und verlangt das KI-Review für dieselbe Version Änderungen, behandelt eine Überarbeitung beides.
 
 ## Fehler und Wiederherstellung {#failures}
 
@@ -200,7 +201,7 @@ Die Nachricht erscheint mit **Wartend**, **Vom Agenten empfangen** oder einem Fe
 
 Unbestätigte Anweisungen bleiben für eine spätere Sitzung eingereiht. Bestätigter Empfang wird im Job gespeichert und im Ticket veröffentlicht; vorübergehende Kommentarfehler werden unabhängig erneut versucht.
 
-Ein KI-Review erhält keine Nachrichten. Während es läuft, ist nur **Nachricht einreihen** verfügbar, und ADORE übergibt die Nachricht der nächsten Sitzung des Agenten. Besteht die Änderung das KI-Review, gibt es vielleicht keine. Die Nachricht bleibt dann **Wartend**, und die Unterhaltung sagt, dass keine Sitzung sie erhalten hat.
+Ein KI-Review erhält keine Nachrichten. Während es läuft, ist der Job im Review, und die Seite bietet kein Nachrichtenfeld. Um Änderungen zu verlangen, kommentieren Sie den PR/MR und setzen Sie `agent-revise`. Eine Nachricht, die beim Ende der Arbeit des Agenten noch **Wartend** war, bleibt es, und die Unterhaltung sagt, dass keine Sitzung sie erhalten hat.
 
 ## Jobbudgets {#budgets}
 

@@ -34,7 +34,7 @@ Dans **Comparaison des projets**, utilisez les champs sous les en-têtes pour co
 
 ### Qualité {#tab-quality}
 
-**Qualité de livraison** montre **Reprises demandées en revue**, **Validation réussie au premier essai**, **Fusion sans reprise en revue**, **Revues encore ouvertes**, **Échecs d'étape** et **Nouvelles tentatives opérateur**. Chaque taux affiche son numérateur et son dénominateur. **Revues encore ouvertes** est l’état actuel et ignore la période. Viennent ensuite **Révisions demandées sur MR/PR** et **Réparations du pipeline**, avec un tableau quotidien des jours actifs. Avec **Tous les projets**, un tableau par projet ajoute les cycles de revue.
+**Qualité de livraison** montre **Reprises demandées en revue**, **Validation réussie au premier essai**, **Fusion sans reprise en revue**, **Revues encore ouvertes**, **Échecs d'étape** et **Nouvelles tentatives opérateur**. Chaque taux affiche son numérateur et son dénominateur. **Revues encore ouvertes** est l’état actuel et ignore la période. Viennent ensuite **Révisions demandées sur MR/PR**, **Réparations du pipeline** et **Corrections après revue IA**, avec un tableau quotidien des jours actifs. Avec **Tous les projets**, un tableau par projet ajoute les cycles de revue.
 
 ### Tendances {#tab-trends}
 

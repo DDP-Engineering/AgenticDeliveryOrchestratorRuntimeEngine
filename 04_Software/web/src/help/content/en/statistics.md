@@ -34,7 +34,7 @@ In **Project comparison**, use the fields under the column headings to combine f
 
 ### Quality {#tab-quality}
 
-**Delivery quality** shows **Reviewer rework**, **First validation pass**, **Merged without reviewer revision**, **Review still open**, **Stage failures** and **Operator retries**. Each rate shows its numerator and denominator. **Review still open** is the current state and ignores the period. Below are **MR/PR reviewer revisions** and **Pipeline repairs**, with a daily table of active days. With **All projects**, a per-project table adds review rounds.
+**Delivery quality** shows **Reviewer rework**, **First validation pass**, **Merged without reviewer revision**, **Review still open**, **Stage failures** and **Operator retries**. Each rate shows its numerator and denominator. **Review still open** is the current state and ignores the period. Below are **MR/PR reviewer revisions**, **Pipeline repairs** and **Corrections after AI review**, with a daily table of active days. With **All projects**, a per-project table adds review rounds.
 
 ### Trends {#tab-trends}
 

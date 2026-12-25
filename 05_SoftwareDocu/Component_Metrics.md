@@ -47,7 +47,7 @@ CPU, memory and disk probing is not implemented.
   replay is counted once in terminal summaries and web views, while a
   conflicting or malformed replay raises `MetricsError`, and so does a usage
   event without an event ID.
-- A [verification](Component_Verification.md) session is a launch with stage and context `verify`,
+- An [AI review](Component_Verification.md) session is a launch with stage and context `verify`,
   counted once and under its own model.
 - Executor launches count `stage-launch` events only; the retired
   `delivery-fix` and `revise-start` events are not counted.
@@ -96,7 +96,8 @@ again. Coverage identifies partial evidence rather than asserting a full bill.
 Review cohorts use first MR opening/adoption in scope; validation cohorts use
 first recorded validation verdict in scope. Human merge uses reviewed jobs with actual done
 in scope and `merged by human`. Rework requires reviewer-requested revision;
-pipeline repair is separate. Each rate exposes numerator/denominator; empty is
+pipeline repair and correction after an AI review
+(`review_corrections`, trigger `ai-review`) are separate. Each rate exposes numerator/denominator; empty is
 null. Open reviews are labeled current state. Monetary efficiency uses only
 period consumption for the completed/human-merged cohort and separate known
 reported/estimated samples.

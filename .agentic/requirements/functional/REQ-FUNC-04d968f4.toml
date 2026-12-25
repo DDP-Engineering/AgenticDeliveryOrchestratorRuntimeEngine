@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-04d968f4"
+
+title = "Answer a revision request at the round limit"
+
+status = "active"
+
+requirement = """When a person adds the revision label while `review.max_review_rounds` revisions were made, the conductor shall say in one comment on the MR/PR that the limit is reached and how to raise it, remove the label and leave the job in review."""
+
+verification = "Offline with the AI review on and off: one comment for one added label, also when the label cannot be removed at once; after the limit was raised the label starts a revision."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_the_label_at_the_limit_is_answered_and_works_again_later", "04_Software/tests/test_verification.py::test_the_label_at_the_limit_keeps_waiting_while_comments_fail", "04_Software/tests/test_orchestrator.py::test_direct_publication_and_review_boundaries", "04_Software/tests/test_verification.py::test_a_stopped_conductor_answers_each_label_once"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-25
+updated = 2026-12-25

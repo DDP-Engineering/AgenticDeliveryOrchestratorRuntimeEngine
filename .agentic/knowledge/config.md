@@ -121,7 +121,7 @@ Native ownership/auth route to `local-execution.md`; focused proof is
 - `REQ-FUNC-e0bc02d2`, `REQ-FUNC-c41680cd` - `[diagnosis]` types, 30..1800 seconds and a level that
   the resulting model supports; `diagnosis_model` falls back to `[executor]`. While `enabled` is false,
   `diagnosis_level_issue` is checked by `diagnose` instead of by validation.
-- `REQ-FUNC-5e8a59d4` - `[verifier]` types, 0..3 rounds, 60..3000 seconds and the same model rules;
+- `REQ-FUNC-5e8a59d4` - `[verifier]` types, 60..3000 seconds and the same model rules;
   `verifier_model` falls back to `[executor]`.
 - `REQ-FUNC-a5d65a57` - `chatgpt` is accepted on native and container backends and refused for a stage limit above 3000 s.
 

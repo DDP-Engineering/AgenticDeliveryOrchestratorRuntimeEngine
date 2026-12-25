@@ -1249,9 +1249,9 @@ export default function App() {
     [t("operatorRetries"), formatNumber(metrics.quality.operator_retries || 0)]] : [];
   const costChips: Chip[] = metrics ? ([["reported_per_completed", "reportedCompleted"], ["estimated_per_completed", "estimatedCompleted"], ["reported_per_human_merged", "reportedMerged"], ["estimated_per_human_merged", "estimatedMerged"]] as const)
     .map(([key, label]) => [t(label), formatMoney(metrics.quality.cost_efficiency?.[key]?.usd_per_job), `${formatNumber(metrics.quality.cost_efficiency?.[key]?.jobs_with_evidence || 0)} ${t("jobsWithEvidence")}`]) : [];
-  const revisionChips: Chip[] = metrics ? [[t("mrRevisions"), formatNumber(metrics.totals.mr_revisions || 0)], [t("pipelineRepairs"), formatNumber(metrics.totals.pipeline_repairs || 0)],
+  const revisionChips: Chip[] = metrics ? [[t("mrRevisions"), formatNumber(metrics.totals.mr_revisions || 0)], [t("pipelineRepairs"), formatNumber(metrics.totals.pipeline_repairs || 0)], [t("reviewCorrections"), formatNumber(metrics.totals.review_corrections || 0)],
     [t("unclassifiedRevisions"), formatNumber(metrics.coverage.revision_events_unclassified || 0)]] : [];
-  const revisionDays = metrics?.daily.filter(day => day.mr_revisions || day.pipeline_repairs) || [];
+  const revisionDays = metrics?.daily.filter(day => day.mr_revisions || day.pipeline_repairs || day.review_corrections) || [];
   const trendChips: Chip[] = metrics ? [[t("coverage"), `${formatNumber(metrics.coverage.runs_with_usage || 0)}/${formatNumber(metrics.totals.runs || 0)}`, t("jobs")]] : [];
   const usageColumns: Array<[UsageSortKey, MessageKey]> = [["date", "date"], ["executor", "executor"], ["model", "model"], ["events", "usageEvents"], ["tokens_in", "tokensIn"],
     ["tokens_out", "tokensOut"], ["cache_read_tokens", "cacheRead"], ["cache_write_tokens", "cacheWrite"], ...(isAdmin ? [["reported_cost_usd", "cost"], ["estimated_cost_usd", "estimatedCost"]] as Array<[UsageSortKey, MessageKey]> : [])];
@@ -1297,9 +1297,9 @@ export default function App() {
         {metricsTab === "quality" && metricsEmpty && <section className="panel"><Empty label={t("metricsNoJobs")} /></section>}{metricsTab === "quality" && !metricsEmpty && <>
         <section className="panel"><h2>{t("deliveryQuality")}</h2><Chips items={qualityChips} /></section>
         {isAdmin && <section className="panel"><h2>{t("qualityEfficiency")}</h2><Chips items={costChips} /></section>}
-        <section className="panel"><h2>{t("mrRevisions")} / {t("pipelineRepairs")}</h2><Chips items={revisionChips} />
-          {revisionDays.length > 0 && <PagedTable t={t}><table className="revision-days"><thead><tr><th>{t("date")}</th><th>{t("mrRevisions")}</th><th>{t("pipelineRepairs")}</th></tr></thead><tbody>
-            {revisionDays.map(day => <tr key={day.date}><td>{day.date}</td><td>{formatNumber(day.mr_revisions)}</td><td>{formatNumber(day.pipeline_repairs)}</td></tr>)}
+        <section className="panel"><h2>{t("mrRevisions")} / {t("pipelineRepairs")} / {t("reviewCorrections")}</h2><Chips items={revisionChips} />
+          {revisionDays.length > 0 && <PagedTable t={t}><table className="revision-days"><thead><tr><th>{t("date")}</th><th>{t("mrRevisions")}</th><th>{t("pipelineRepairs")}</th><th>{t("reviewCorrections")}</th></tr></thead><tbody>
+            {revisionDays.map(day => <tr key={day.date}><td>{day.date}</td><td>{formatNumber(day.mr_revisions)}</td><td>{formatNumber(day.pipeline_repairs)}</td><td>{formatNumber(day.review_corrections)}</td></tr>)}
           </tbody></table></PagedTable>}
         </section>
         {allProjectScope && <ProjectComparisonTable rows={comparisonRows} locale={locale} t={t} measures={[
@@ -1308,11 +1308,12 @@ export default function App() {
             detail: row => ratio(row.metrics.quality.reworked_jobs, row.metrics.quality.reviewed_jobs) },
           { label: t("mrRevisions"), value: row => row.metrics.totals.mr_revisions || 0 },
           { label: t("pipelineRepairs"), value: row => row.metrics.totals.pipeline_repairs || 0 },
+          { label: t("reviewCorrections"), value: row => row.metrics.totals.review_corrections || 0 },
           { label: t("reviewRounds"), value: row => row.metrics.runs.reduce((sum, run) => sum + Number(run.review_rounds || 0), 0) },
         ]} />}
         {isAdmin && !allProjectScope && selected && (metrics?.revisions?.length || 0) > 0 && <section className="panel"><div className="panel-heading"><h2>{t("revisionCosts")}</h2><span className="muted">{scopeLabel}</span></div>
           <PagedTable t={t}><table><thead><tr><th>{t("jobs")}</th><th>{t("revision")}</th><th>{t("date")}</th><th>{t("status")}</th><th>{t("tokensIn")}</th><th>{t("tokensOut")}</th><th>{t("cost")}</th><th>{t("estimatedCost")}</th></tr></thead><tbody>
-            {metrics?.revisions?.map(row => <tr key={`${row.run_id}-${row.revision}`}><td>{row.run_id}</td><td>{row.revision}</td><td>{row.date || "—"}</td><td>{row.trigger === "revise-label" ? t("mrRevisions") : row.trigger === "pipeline-failed" ? t("pipelineRepairs") : t("unclassifiedRevisions")}</td><td>{formatNumber(row.tokens_in)}</td><td>{formatNumber(row.tokens_out)}</td><td>{formatMoney(row.reported_cost_usd)}</td><td>{formatMoney(row.estimated_cost_usd)}</td></tr>)}
+            {metrics?.revisions?.map(row => <tr key={`${row.run_id}-${row.revision}`}><td>{row.run_id}</td><td>{row.revision}</td><td>{row.date || "—"}</td><td>{row.trigger === "revise-label" ? t("mrRevisions") : row.trigger === "pipeline-failed" ? t("pipelineRepairs") : row.trigger === "ai-review" ? t("reviewCorrections") : t("unclassifiedRevisions")}</td><td>{formatNumber(row.tokens_in)}</td><td>{formatNumber(row.tokens_out)}</td><td>{formatMoney(row.reported_cost_usd)}</td><td>{formatMoney(row.estimated_cost_usd)}</td></tr>)}
           </tbody></table></PagedTable>
         </section>}
         </>}

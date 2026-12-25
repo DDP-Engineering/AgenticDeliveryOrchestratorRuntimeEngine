@@ -81,7 +81,7 @@ export function readStatistics(value: unknown, project: string, selection: Repor
     const day = object(item);
     if (typeof day.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day.date) || dates.has(day.date)) invalid();
     dates.add(String(day.date));
-    for (const key of ["started", "completed", "failed", "mr_revisions", "pipeline_repairs"]) count(day[key]);
+    for (const key of ["started", "completed", "failed", "mr_revisions", "pipeline_repairs", "review_corrections"]) count(day[key]);
     tokens(day.tokens_in); tokens(day.tokens_out);
     for (const [key, value] of Object.entries(day)) if (key !== "date") key.includes("tokens") ? tokens(value) : key.includes("cost") ? amount(value) : count(value);
   }

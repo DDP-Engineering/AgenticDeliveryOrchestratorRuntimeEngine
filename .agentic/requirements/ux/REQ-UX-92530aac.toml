@@ -2,11 +2,11 @@ schema = 1
 
 id = "REQ-UX-92530aac"
 
-title = "Set up verification beside publication"
+title = "Set up the AI review beside the review settings"
 
 status = "active"
 
-requirement = """The Settings page shall show the switch Verification before PR beside the publication settings, show the verifier's other fields only while it is on, and say in English, French, German and Romanian that it applies to jobs with and without AEGIS and that ADORE runs no repository tests."""
+requirement = """The Settings page shall show the switch AI review among the PR/MR and review settings, show the reviewer's other fields only while it is on, and say in English, French, German and Romanian that it runs on the open PR/MR of jobs with and without AEGIS, stops nothing, and that ADORE runs no repository tests."""
 
 verification = "Browser test: the fields appear with the switch and a save sends them; hidden fields are not sent; unit test: the help names both workflows in four languages."
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-24
+updated = 2026-12-25

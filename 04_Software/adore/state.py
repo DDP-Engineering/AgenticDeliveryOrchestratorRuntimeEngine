@@ -644,11 +644,13 @@ class StateStore:
 
     # -- run state ------------------------------------------------------------
 
-    def save(self, state: RunState) -> None:
+    def save(self, state: RunState, *, worked: bool = False) -> None:
         """
         Persist state atomically, stamping timestamps and freezing inactive work time.
         state: The RunState to write (updated_at is refreshed;
                           created_at is set on first save).
+        worked: Whether a session worked for the job since the last save although the job
+                    waits for people; that time counts as work.
         """
         validate_execution_record(state.execution)
         now = utc_now_iso()
@@ -661,7 +663,7 @@ class StateStore:
                 # A queued admission has consumed no active work on any read,
                 # cancellation or crash path. Persist activation before effects.
                 state.active_started_at = now
-            elif previous.lifecycle != "working":
+            elif previous.lifecycle != "working" and not worked:
                 waiting = max(0.0, (_clock_stamp(now)
                                    - _clock_stamp(previous.updated_at)).total_seconds())
                 state.active_started_at = (

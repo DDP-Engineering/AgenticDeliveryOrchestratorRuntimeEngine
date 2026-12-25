@@ -21,6 +21,9 @@ TERMINAL = {
 }
 AMOUNTS = ("tokens_in", "tokens_out", "cache_read_tokens", "cache_write_tokens")
 MONEY = ("reported_cost_usd", "estimated_cost_usd")
+#: What starts a revision, and the counter of each.
+_REVISIONS = {"revise-label": "mr_revisions", "pipeline-failed": "pipeline_repairs",
+              "ai-review": "review_corrections"}
 
 
 class AnalyticsError(ValueError):
@@ -586,7 +589,7 @@ def metric_report(
     selected_ids = {j["run_id"] for j in usage["jobs"]}
     period_jobs = {j["run_id"]: j for j in usage["jobs"]}
     counters = dict.fromkeys(
-        ("started", "completed", "failed", "merged", "mr_revisions", "pipeline_repairs"), 0
+        ("started", "completed", "failed", "merged", *_REVISIONS.values()), 0
     )
     coverage = {
         **usage["coverage"],
@@ -774,9 +777,7 @@ def metric_report(
                     "project_id": project_id,
                     "run_id": run.run_id,
                     "revision": revision_number,
-                    "trigger": trigger
-                    if trigger in ("revise-label", "pipeline-failed")
-                    else "unclassified",
+                    "trigger": trigger if trigger in _REVISIONS else "unclassified",
                     "date": scope.local_day(stamp).isoformat() if stamp else None,
                     "tokens_in": None,
                     "tokens_out": None,
@@ -784,12 +785,10 @@ def metric_report(
                     "estimated_cost_usd": None,
                 }
                 if selected or stamp is None:
-                    coverage["revision_events_unclassified"] += stamp is None or trigger not in (
-                        "revise-label",
-                        "pipeline-failed",
-                    )
-                if selected and trigger in ("revise-label", "pipeline-failed"):
-                    key = "mr_revisions" if trigger == "revise-label" else "pipeline_repairs"
+                    coverage["revision_events_unclassified"] += (
+                        stamp is None or trigger not in _REVISIONS)
+                if selected and trigger in _REVISIONS:
+                    key = _REVISIONS[trigger]
                     counters[key] += 1
                     bucket(stamp)[key] += 1
                 if admin and selected:
