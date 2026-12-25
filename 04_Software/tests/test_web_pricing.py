@@ -1,5 +1,7 @@
 """Administrator-owned dated estimated price contracts."""
 
+import csv
+import io
 import sqlite3
 
 from adore import metrics
@@ -102,8 +104,11 @@ def test_estimates_use_effective_rate_without_double_counting_reported_cost(tmp_
         assert days["2026-02-20"]["estimated_cost_usd"] == 9.0
         assert days["2026-02-21"]["estimated_cost_usd"] is None
         exported = client.get("/api/v1/projects/alpha/metrics.csv").text
-        assert "estimated_cost_usd" in exported
-        assert "2026-02-20,0,0,0,1000000,1000000,0,0,,9" in exported
+        rows = {row["date"]: row for row in csv.DictReader(io.StringIO(exported))}
+        day = rows["2026-02-20"]
+        assert (day["tokens_in"], day["tokens_out"]) == ("1000000", "1000000")
+        assert day["reported_cost_usd"] == "" and float(day["estimated_cost_usd"]) == 9.0
+        assert day["review_corrections"] == "0"
     with TestClient(app) as client:
         client.post("/api/v1/session", json={
             "username": "dev", "password": "longer-password"})
