@@ -105,6 +105,8 @@ function capacityRow(id:string) {
 
 test("Summary folds only three capacity facts into two rows",async({page},info)=>{
   const projects=await login(page),a=projects.find(item=>item.name==="alpha")!;
+  // Other tests check alpha; the names of its failed checks would add a row.
+  await page.route("**/api/v1/projects",route=>route.fulfill({json:projects.map(item=>({...item,verification:{status:"unverified",checked_at:null,revision:null}}))}));
   await page.route(`**/api/v1/projects/${a.id}/capacity`,route=>route.fulfill({json:capacityRow(a.id)}));
   await page.setViewportSize({width:1560,height:1000});
   await page.goto(`/projects/${a.id}`);

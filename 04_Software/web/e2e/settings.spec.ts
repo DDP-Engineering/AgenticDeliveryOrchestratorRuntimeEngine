@@ -584,9 +584,12 @@ test("settings background reads pause for edits and ignore a delayed invalid res
   });
   const tick = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   const edit = page.getByRole("button", { name: "Edit Maximum executor launches per job", exact: true });
+  // The clock jumps below reach the time limit of a project list that is still loading.
+  const listed = page.waitForResponse("**/api/v1/projects");
   await tick();
   try {
     await expect.poll(() => reads).toBe(1);
+    await listed;
     await edit.click();
     const input = page.locator(".setting-editor").getByRole("spinbutton");
     await input.fill("17");
