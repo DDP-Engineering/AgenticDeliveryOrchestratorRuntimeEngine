@@ -115,9 +115,11 @@ When disabled, ADORE checks the validated candidate and target and publishes wit
 
 After validation and any required approval, ADORE pushes the branch and opens the MR/PR against the target branch, requests review from the accounts in **Request review from**, and sets `agent-mr`. **PR/MR state at publication** chooses Draft (default) or Ready for review. The job shows **Publishing** and then **Human review**. ADORE never merges. After a person merges, ADORE sets `agent-done`, the job shows **Completed**, and by default the remote branch is removed. An MR/PR closed without a merge fails the job.
 
-To request changes, a reviewer adds `agent-revise` to the MR/PR. ADORE removes the label, starts new work on the same branch (a new task for AEGIS), and repeats validation and fresh approval before it pushes. **Maximum revision rounds** (5 by default) bounds this. After the last round ADORE answers the label with a comment and removes it, and the job stays in review. Raise the limit and add the label again to continue.
+To request changes, a reviewer adds `agent-revise` to the MR/PR. ADORE removes the label, starts new work on the same branch (a new task for AEGIS), and repeats validation and fresh approval before it pushes. **Maximum revision rounds** (5 by default) bounds this. After the last round, or when the job's launch, time or cost budget is too small for a revision, ADORE answers the label with a comment and removes it, and the job stays in review. Raise the limit that the comment names and add the label again to continue.
 
-If CI checks fail on the MR/PR, **Action when PR/MR CI checks fail** decides: Automatic repair (default) starts a revision, Notify only posts a comment, and Ignore skips CI status. Automatic repairs, requests by people and corrections after an [AI review](#verification) share the revision budget. Once it is spent, ADORE posts a notice and the job stays in review. When the pipeline fails and the AI review requests changes for the same version, one revision handles both.
+When the forge refuses a comment that the job waits for, the job page says so at the top, with the time and the reason. ADORE tries again at each check.
+
+If CI checks fail on the MR/PR, **Action when PR/MR CI checks fail** decides: Automatic repair (default) starts a revision, Notify only posts a comment, and Ignore skips CI status. Automatic repairs, requests by people and corrections after an [AI review](#verification) share the revision budget. Once it is spent, or when the job's own budget is too small for a repair, ADORE posts a notice and the job stays in review. When the pipeline fails and the AI review requests changes for the same version, one revision handles both.
 
 ## Failure and recovery {#failures}
 

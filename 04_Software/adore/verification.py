@@ -59,6 +59,8 @@ TEXT_CHARS, FILE_CHARS = 2000, 500
 FINDINGS = "verification_findings"
 #: What a review is about: the published commit, and the candidate and target it was made from.
 _IDENTITY = ("commit", "fingerprint", "target")
+#: Kind of the comment that answers a revision label without a revision.
+LABEL_ANSWER = "revision-limit"
 _LINE_LIMIT = 2**31 - 1
 _NOT_TEXT = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff]")
 _CUT_MARK = b"\n[ADORE cut the diff here; the list of changed files is complete]\n"
@@ -250,6 +252,24 @@ def last_review(events: Iterable[dict[str, Any]], *, strict: bool = False) -> Re
     if strict and damaged:
         raise ValueError("unknown review record")
     return review
+
+
+def refused_comments(events: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """
+    Find the comments on the MR/PR that the forge refused and ADORE still wants to post.
+    A started revision answers its label, so a refused answer to that label is over with it.
+    Returns: The `comment-refused` event by kind of comment, oldest first.
+    """
+    refused: dict[str, dict[str, Any]] = {}
+    for event in events:
+        name, kind = event.get("event"), event.get("kind")
+        if name == "comment-refused" and isinstance(kind, str):
+            refused.setdefault(kind, event)
+        elif name == "comment-settled":
+            refused.pop(kind, None)
+        elif name == "revision-started":
+            refused.pop(LABEL_ANSWER, None)
+    return refused
 
 
 def review_due(run: RunState, review: Review | None) -> bool:

@@ -502,8 +502,10 @@ decides what a newly `failed` forge pipeline on the published draft does.
 label uses, so the repair ends at strict validation and follows the project
 approval policy before publication; `notify` posts one comment and waits; `ignore` skips
 the pipeline read. `max_review_rounds` bounds repairs, human-requested revisions and
-corrections after an [AI review](#ai-review) together. A revision label after the last round gets one
-comment and is removed, and the job stays in review; raise the limit and add the label again. Only a changed verdict is a signal, and an
+corrections after an [AI review](#ai-review) together. A revision label after the last round, or without
+the launch, time or cost budget for a whole revision, gets one comment and is removed, and the job stays in
+review; raise the limit that the comment names and add the label again. A repair without that budget does
+not start; one comment says so. Only a changed verdict is a signal, and an
 unreadable verdict is silent. Nobody asked for an automatic repair round, so it
 is not given the comments on the MR/PR. A revision requested with the revise
 label is given the newest 20 that people wrote; ADORE's own comments are left out.

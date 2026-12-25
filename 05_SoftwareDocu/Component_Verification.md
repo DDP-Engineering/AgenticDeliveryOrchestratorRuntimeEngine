@@ -35,7 +35,7 @@ steps at each poll of a job `in-review`. What people did always comes first.
 3. A result that is not on the PR/MR yet is posted as one comment. While the forge refuses it, neither a
    review, a pipeline repair nor a correction starts; a person's label still starts its revision. A comment
    that such a revision overtook says so and is posted before the next version is reviewed.
-4. A revision label after the last round is [answered](#limit-of-revision-rounds).
+4. A revision label after the last round or without the budget for a revision is [answered](#limit-of-revision-rounds).
 5. Without a revision label, a published version that no review was started for is reviewed. After that the
    poll starts again from the forge, so a label or merge during the session wins over its result.
 6. A revision label, a failed pipeline or requested changes start one revision.
@@ -69,9 +69,9 @@ waits for approval.
   a model and no instructions.
 - ADORE's own comments, such as the review itself, are left out of the discussion that a revision gets. The
   findings thus reach the agent only as data.
-- `_revision_affordable` asks for the launches that a revision needs at least: one in a Direct job, one for each
-  stage in an AEGIS job. Without them no correction is announced, and after a review no pipeline repair starts
-  either; a comment says so. Such a revision would fail a job whose version is already published.
+- `_revision_shortage` asks for the launches that a revision needs at least: one in a Direct job, one for each
+  stage in an AEGIS job. Without them no correction is announced and no pipeline repair starts; a comment
+  says so. Such a revision would fail a job whose version is already published.
 - A result is followed once: `revision-started` or a higher `review_rounds` than in its record ends it.
 
 ### Limit of revision rounds
@@ -80,7 +80,15 @@ waits for approval.
 revision label after the last round gets one comment that names the limit and how to raise it. Then the
 label is removed, so that it can be added again, and the job stays in review. The events `revision-refused` and
 `revision-label-removed` record both steps, so a stopped conductor answers each label once. This also holds
-with the option off.
+with the option off. A label without the budget for a whole revision is answered in the same way.
+
+### Refused comments
+
+The result of a review and the answer to a label must be on the PR/MR before ADORE goes on. While the forge
+refuses one, each poll tries again and corrections and pipeline repairs wait. `_post_once` records the first
+refusal as `comment-refused` with `kind` (`ai-review` or `revision-limit`) and `reason`, and `comment-settled`
+when the comment is posted or nobody waits for it any more. `refused_comments` reads what is still open; a
+started revision also ends the answer to its label. The job page shows it while the job is in review.
 
 ### Capacity and requests
 

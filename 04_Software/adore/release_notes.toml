@@ -29,7 +29,7 @@ text = { en = "Each review and each correction uses the model and the job's budg
 [[release.entry]]
 category = "improved"
 topic = { en = "Revision limit", fr = "Limite de révisions", de = "Revisionslimit", ro = "Limita reviziilor" }
-text = { en = "The revision label after the last round gets a comment; the job stays in review instead of failing.", fr = "Après le dernier tour, l’étiquette reçoit un commentaire ; la tâche reste en revue sans échouer.", de = "Das Label nach der letzten Runde erhält einen Kommentar; der Auftrag bleibt offen im Review.", ro = "Eticheta pusă după ultima rundă primește un comentariu; lucrarea rămâne în review, nu eșuează." }
+text = { en = "Without a round or budget left, the revision label gets a comment; the job stays in review.", fr = "Sans tour ni budget restant, l’étiquette reçoit un commentaire ; la tâche reste en revue.", de = "Ohne Runde oder Budget erhält das Label einen Kommentar; der Auftrag bleibt im Review.", ro = "Fără runde sau buget, eticheta primește un comentariu; lucrarea rămâne în review." }
 
 [[release.entry]]
 category = "fixed"

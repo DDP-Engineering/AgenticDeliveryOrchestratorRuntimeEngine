@@ -40,6 +40,7 @@ from adore.branding import (
 )
 from adore.capacity import admission_limit, initial_start_slots, occupied_slots
 from adore.config import (
+    BudgetsConfig,
     Config,
     branch_naming_preview,
     egress_policy,
@@ -3646,8 +3647,9 @@ class Orchestrator:
         review = self._last_review(run)
         commented = self._comment_review(run, review)
         requested = self.config.review.revise_label in mr.labels
-        if not requested or run.review_rounds >= limit:
-            self._refuse_revision(run, requested)
+        refusal = self._revision_refusal(run) if requested else ""
+        if not requested or refusal:
+            self._refuse_revision(run, refusal)
             requested = False
         if not commented and not requested:
             # People first read about a version before ADORE replaces it by itself.
@@ -3669,7 +3671,7 @@ class Orchestrator:
                     and review.about(run.published_fingerprint, run.candidate_base_ref))
         correction = (findings and not requested and self.config.verifier.enabled
                       and review.record["follow_up"] == verification.CORRECTION
-                      and run.review_rounds < limit)
+                      and run.review_rounds < limit and not self._revision_shortage(run))
         observed = self._observe_pipeline(run)
         pipeline_failed = observed == "failed"
         auto_repair = (
@@ -3677,8 +3679,7 @@ class Orchestrator:
             and not requested
             and self.config.review.on_pipeline_failure == "revise"
             and run.review_rounds < limit
-            # A review may have used the launches that a repair needs to reach its end.
-            and (review is None or self._revision_affordable(run))
+            and not self._revision_shortage(run)
         )
         if observed and not auto_repair:
             self._record_pipeline(run, observed)
@@ -3972,16 +3973,33 @@ class Orchestrator:
         follow_up = verification.CORRECTION
         if run.review_rounds >= self.config.review.max_review_rounds:
             follow_up = verification.ROUND_LIMIT
-        elif not self._revision_affordable(run):
+        elif self._revision_shortage(run):
             follow_up = verification.BUDGET
         self.store.journal(run.run_id, "verification-result", **verification.new_record(
             reason, verdict, model=model, revisions=run.review_rounds, follow_up=follow_up,
             **version))
 
-    def _revision_affordable(self, run: RunState) -> bool:
-        """Whether an automatic revision can reach its end; else it would fail a published job."""
-        return not self._budget_exceeded(
+    def _revision_shortage(self, run: RunState) -> str:
+        """
+        The budget that ends a revision before its end and so fails a published job, or "".
+        A conductor that runs for long also sees a budget that was raised since its start.
+        """
+        self.config.budgets = self._saved_budgets(run) or self.config.budgets
+        return self._budget_exceeded(
             run, measured=0, launches=1 if run.workflow == "direct" else len(WORKING_STAGES))
+
+    def _revision_refusal(self, run: RunState) -> str:
+        """Why a person's revision label starts nothing, with the way out; "" when it does."""
+        rounds, limit = run.review_rounds, self.config.review.max_review_rounds
+        if rounds >= limit:
+            return (f"the job has made its last revision round ({rounds}/{limit}). Revisions by "
+                    "people, after a failed pipeline and after an AI review share this limit. "
+                    f"{self._raise_limit_hint()}")
+        shortage = self._revision_shortage(run)
+        return shortage and (
+            f"the budget of the job is too small for it: {shortage}. To continue, raise this "
+            "limit under `[budgets]` (Settings) and add "
+            f"`{self.config.review.revise_label}`.")
 
     def _comment_review(self, run: RunState, review: verification.Review | None) -> bool:
         """
@@ -3992,14 +4010,14 @@ class Orchestrator:
             return True
         record = review.record
         key = hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()[:16]
-        text = verification.comment_text(record, self._review_next_step(record, review.followed),
-                                         _REVIEW_COMMENT)
+        text = verification.comment_text(
+            record, self._review_next_step(run, record, review.followed), _REVIEW_COMMENT)
         if not self._post_once(run, "ai-review", key, text):
             return False
         self.store.journal(run.run_id, "verification-commented", commit=record["commit"])
         return True
 
-    def _review_next_step(self, record: dict[str, Any], followed: bool) -> str:
+    def _review_next_step(self, run: RunState, record: dict[str, Any], followed: bool) -> str:
         """
         What a finished review leads to, for the people on the MR/PR.
         followed: Whether a revision started before this could be posted.
@@ -4021,6 +4039,8 @@ class Orchestrator:
             step = "This version is not reviewed again."
         elif record["follow_up"] == verification.CORRECTION and not self.config.verifier.enabled:
             step = "There is no automatic correction: the AI review was turned off meanwhile."
+        elif record["follow_up"] == verification.CORRECTION and self._revision_shortage(run):
+            step = steps[verification.BUDGET]
         if followed:
             step = "This comment is late: a revision round has started since this review."
         return (f"{step} " if step else "") + (
@@ -4031,33 +4051,32 @@ class Orchestrator:
         return ("To continue, raise `[review] max_review_rounds` (Maximum revision rounds in "
                 f"Settings) and add `{self.config.review.revise_label}`.")
 
-    def _refuse_revision(self, run: RunState, requested: bool) -> None:
+    def _refuse_revision(self, run: RunState, refusal: str) -> None:
         """
-        Answer a revision label after the last round and take it away, so it can be added again.
+        Answer a revision label that starts nothing and take it away, so it can be added again.
         The label goes only after its answer is on the MR/PR. A forge error leaves the rest for
                     a later poll, which does not answer the same label twice.
-        requested: Whether the label is there; without it only an answered label is settled
-                    whose removal was not recorded.
+        refusal: Why, from `_revision_refusal`; "" without a label. Then only an answered label
+                    is settled whose removal was not recorded.
         """
         answers, open_answer = 0, False
-        for event in self.store.read_journal(run.run_id):
+        events = self.store.read_journal(run.run_id)
+        for event in events:
             if event.get("event") == "revision-refused":
                 answers, open_answer = answers + 1, True
             elif event.get("event") in ("revision-label-removed", "revision-started"):
                 open_answer = False
-        if not requested:
+        if not refusal:
             if open_answer:
                 self.store.journal(run.run_id, "revision-label-removed")
+            self._settle_comment(run, verification.LABEL_ANSWER, events)
             return
-        rounds = f"{run.review_rounds}/{self.config.review.max_review_rounds}"
         if not open_answer:
-            if not self._post_once(run, "revision-limit", str(answers + 1), (
-                    f"No revision was started: the job has made its last revision round ({rounds}"
-                    "). Revisions by people, after a failed pipeline and after an AI review share "
-                    f"this limit. {self._raise_limit_hint()} The label was removed so that you "
+            if not self._post_once(run, verification.LABEL_ANSWER, str(answers + 1), (
+                    f"No revision was started: {refusal} The label was removed so that you "
                     "can add it again. The MR/PR stays open.")):
                 return
-            self.store.journal(run.run_id, "revision-refused", rounds=rounds)
+            self.store.journal(run.run_id, "revision-refused", reason=_sanitize(refusal, 500))
         try:
             self.forge.remove_mr_labels(run.mr_iid, [self.config.review.revise_label])
         except ForgeError as exc:
@@ -4069,7 +4088,8 @@ class Orchestrator:
         """
         Post one comment on the MR/PR unless it is there already.
         key: What tells this comment from others of its kind.
-        Returns: False when the forge failed. The job goes on: a later poll tries again.
+        Returns: False when the forge failed. The job goes on: a later poll tries again, and
+                    the journal tells the job page until then.
         """
         marker = self.identity.make_marker(run.run_id, kind, id=key)
         fields = self.identity.parse_marker(marker)
@@ -4078,9 +4098,18 @@ class Orchestrator:
                        for item in self.forge.list_mr_comments(run.mr_iid)):
                 self.forge.post_mr_comment(run.mr_iid, f"{self.identity.tag} {text}\n{marker}")
         except ForgeError as exc:
-            self.log(f"{run.run_id}: {kind} comment not posted: {_sanitize(exc, 300)}")
+            reason = _sanitize(exc, 300)
+            self.log(f"{run.run_id}: {kind} comment not posted: {reason}")
+            if kind not in verification.refused_comments(self.store.read_journal(run.run_id)):
+                self.store.journal(run.run_id, "comment-refused", kind=kind, reason=reason)
             return False
+        self._settle_comment(run, kind, self.store.read_journal(run.run_id))
         return True
+
+    def _settle_comment(self, run: RunState, kind: str, events: list[dict[str, Any]]) -> None:
+        """Record that a refused comment is posted now or that nobody waits for it any more."""
+        if kind in verification.refused_comments(events):
+            self.store.journal(run.run_id, "comment-settled", kind=kind)
 
     def _announce_correction(self, run: RunState, *, pipeline: bool) -> None:
         """
@@ -4683,8 +4712,21 @@ class Orchestrator:
         run: Current job to fail closed on unavailable or changed input.
         Returns: True when the selected source remains valid and only budgets changed.
         """
+        saved = self._saved_budgets(run)
+        if saved is None:
+            self._fail_immediately(
+                run, "BUDGET_CONFIG_INVALID",
+                "Cannot refresh budgets: restore a valid configuration with unchanged "
+                "non-budget settings before retrying this job.",
+            )
+            return False
+        self.config.budgets = saved
+        return True
+
+    def _saved_budgets(self, run: RunState) -> BudgetsConfig | None:
+        """The budgets in the project's file now; None when it is invalid or changed elsewhere."""
         if self.config.source_path is None:
-            return True  # Directly injected configurations have no on-disk source.
+            return self.config.budgets  # Directly injected configurations have no on-disk source.
         try:
             current = load_config(self.config.source_path)
             if validate_budgets(current):
@@ -4710,14 +4752,8 @@ class Orchestrator:
                    for left, right in ((before, after), (raw_before, raw_after))):
                 raise ValueError("non-budget configuration changed")
         except (OSError, ValueError, TypeError, AttributeError, OverflowError, RecursionError):
-            self._fail_immediately(
-                run, "BUDGET_CONFIG_INVALID",
-                "Cannot refresh budgets: restore a valid configuration with unchanged "
-                "non-budget settings before retrying this job.",
-            )
-            return False
-        self.config.budgets = current.budgets
-        return True
+            return None
+        return current.budgets
 
     def _launch_available(self, run: RunState) -> bool:
         """A completed task may still need a new validation or a return to work."""

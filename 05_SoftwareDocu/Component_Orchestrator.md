@@ -189,8 +189,9 @@ failed pipeline and the review of the same version. AEGIS creates a fresh task b
 Direct revises without a task. Every round returns through completion evidence and the project approval
 policy. `revision-started` records the trigger `revise-label`, `pipeline-failed` or `ai-review`.
 
-A revision label after the last round gets one comment and is removed (`_refuse_revision`); the job stays
-in review, and the label works again after the limit was raised. The discussion that a requested revision
+A revision label after the last round, or without the budget for a whole revision, gets one comment and is
+removed (`_revision_refusal`, `_refuse_revision`); the job stays in review, and the label works again after
+the limit was raised. No automatic repair or correction starts without that budget (`_revision_shortage`). The discussion that a requested revision
 gets is what people wrote: ADORE's own comments are left out before the newest 20 are taken.
 
 Human merge is observed before source-ticket closure, in review and while a revision waits for approval.

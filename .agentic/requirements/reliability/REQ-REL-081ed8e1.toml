@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-081ed8e1"
+
+title = "Repair a pipeline only with the budget for it"
+
+status = "active"
+
+requirement = """If the forge pipeline of a published version failed while the launch, time or cost budget of the job cannot cover a whole revision, then the conductor shall start no repair, leave the job in review and say so in one comment on the MR/PR."""
+
+verification = "Offline for each workflow with the AI review off: several polls give one notice that names the budget, no revision and lifecycle in-review."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_failed_pipeline_without_the_budget_for_its_repair_ends_nothing"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-25
+updated = 2026-12-25

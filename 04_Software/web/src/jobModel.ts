@@ -28,6 +28,8 @@ export type Job = {
   evidence_url: string; consumption: { availability: "unknown" };
   coverage: { ticket: string; journal: string; title: string; last_activity: string };
   timeline?: Array<{ ts: string | null; event: string; stage: string | null; attempt?: number | null }>;
+  /** Only in detail: since when the forge refuses a comment that the job in review waits for. */
+  comment_problem?: { since: string | null; reason: string } | null;
 };
 export type JobPage = { items: Job[]; total: number; counts: Record<string, number>; groups: Record<string, number>;
   limit: number; offset: number; complete: true; snapshot: string; snapshot_semantics: "optimistic-source-revision";
@@ -155,6 +157,10 @@ export function readJobDetail(value: unknown, project: string, run: string): Job
   if (job.run_id !== run || !job.budget || !Array.isArray(job.timeline)) invalid();
   if (job.workflow === "direct") readDirectEvidence(job.direct);
   else if ("direct" in job) invalid();
+  if (job.comment_problem != null) {
+    const problem = object(job.comment_problem);
+    if (!stamp(problem.since) || !string(problem.reason)) invalid();
+  }
   for (const event of job.timeline!) if (!event || !stamp(event.ts) || !string(event.event) || !event.event ||
     (event.attempt !== undefined && event.attempt !== null && (!count(event.attempt) || event.attempt < 1)) ||
     event.stage !== null && !(event.stage === "verify" && event.event === "stage-launch") && (!stages.includes(event.stage as typeof stages[number]) ||

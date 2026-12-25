@@ -238,6 +238,31 @@ def test_jobs_refuse_corrupt_workflow_without_repair(tmp_path, corruption):
     assert path.read_bytes() == before
 
 
+@pytest.mark.parametrize(("later", "lifecycle", "shown"), [
+    ([], "in-review", True), ([("comment-settled", {"kind": "ai-review"})], "in-review", False),
+    ([("comment-settled", {"kind": "revision-limit"})], "in-review", True),
+    ([], "done", False)], ids=["open", "settled", "another", "left"])
+def test_detail_tells_which_comment_the_forge_refuses(tmp_path, later, lifecycle, shown):
+    """Only while a job in review waits for it, with the first time and a masked reason."""
+    _, items, stores, app = _fixture(tmp_path)
+    _state(stores[0], "same", lifecycle=lifecycle, stage="done")
+    stores[0].journal("same", "comment-refused", kind="ai-review", ts="2026-12-25T10:00:00Z",
+                      reason="HTTP 403 password=PRIVATE")
+    for name, fields in later:
+        stores[0].journal("same", name, **fields)
+    with TestClient(app) as client:
+        _login(client)
+        response = client.get(f"/api/v1/jobs/{items[0].project_id}/same")
+        problem = response.json()["job"]["comment_problem"]
+        assert "PRIVATE" not in response.text
+        assert "comment_problem" not in _get(client)["items"][0]
+    if shown:
+        assert problem["since"].startswith("2026-12-25T10:00:00")
+        assert problem["reason"].startswith("HTTP 403")
+    else:
+        assert problem is None
+
+
 def test_job_list_has_no_advanced_filters_and_detail_keeps_safe_timeline(tmp_path):
     """Removed advanced filter parameters are ignored; detail keeps safe event evidence."""
     _, items, stores, app = _fixture(tmp_path)

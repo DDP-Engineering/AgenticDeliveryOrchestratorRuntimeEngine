@@ -66,8 +66,12 @@ longer the published version" usually means that a process started by the agent 
 writing them. An AI review that stays **Waiting** has no free place within the limit of concurrent jobs. The help
 page about jobs in ADORE explains the AI review.
 
-When ADORE answers `agent-revise` with a comment that the last revision round is used, raise **Maximum revision
-rounds** and add the label again.
+When ADORE answers `agent-revise` with a comment instead of a revision, the last revision round is used or the
+job's budget is too small for another one. Raise the limit that the comment names and add the label again.
+
+**ADORE cannot post a comment on the PR/MR** on the job page means that the forge refuses it. Corrections,
+pipeline repairs or the answer to the revision label wait until then. Check the reason shown, the sign-in and
+the permissions of ADORE's account on the forge; ADORE tries again at each check.
 
 Pausing monitoring stops new automatic pickup. Use job actions explicitly to
 cancel or release existing work. Keep evidence and worktrees while diagnosing a

@@ -117,6 +117,9 @@ added to list rows. Malformed recorded stage/executor identities in a journal,
 including an event naming the removed `deliver` stage, fail closed
 (`run_journal_corrupt`) before any result is returned.
 
+Detail also has `comment_problem`: null, or `since` and the masked `reason` of the oldest comment that the forge
+refuses while the job is in review (see [refused comments](Component_Verification.md#refused-comments)).
+
 HTTP(S) source links require valid host/port and exclude credentials, query/fragment,
 controls and backslashes, including percent-decoded forms. Free text redacts
 (`adore/redaction.py`, shared with the [failure diagnosis](Component_Failure_Diagnosis.md))

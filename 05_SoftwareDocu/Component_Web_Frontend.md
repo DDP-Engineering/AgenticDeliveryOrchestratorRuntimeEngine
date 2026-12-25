@@ -61,6 +61,7 @@ The compact status line shows lifecycle, stage, workflow and project. Job action
 remain separate from saved activity. Budgets and consumption form a vertical
 right-hand panel; they measure consumed work and do not imply stage progress.
 
+- A refused PR/MR comment (`comment_problem`) is a notice above the tabs' content, so it shows on every tab.
 - Activity uses a paged table with a visible-row limit. A session link opens the
   matching Agent sessions attempt only when the saved event identifies it.
 - Agent sessions displays retained prompts, assistant replies, readable reasoning

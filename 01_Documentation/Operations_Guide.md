@@ -213,8 +213,9 @@ implementation. Fresh candidate evidence and the configured approval policy appl
 
 `review.on_pipeline_failure` chooses automatic revision, notification or ignore.
 Automatic repairs, human-requested revisions and corrections after an AI review share the
-review-round limit. A revise label after the last round gets one comment and is removed, and the
-job stays in review. Raise `review.max_review_rounds` and add the label again to continue.
+review-round limit. A revise label after the last round, or when the job's launch, time or cost budget
+is too small for a revision, gets one comment and is removed, and the job stays in review. Raise the
+limit that the comment names and add the label again to continue.
 
 With [AI review](Configuration_Reference.md#ai-review) on, a second model reviews each published
 version and comments its verdict on the PR/MR. It is advice: the PR/MR stays open and a person

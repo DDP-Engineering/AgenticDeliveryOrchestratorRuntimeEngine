@@ -1526,6 +1526,26 @@ test("executor output retains verified evidence across a live journal conflict",
 });
 
 
+test("a refused PR/MR comment is a notice on every tab of the job", async ({page}) => {
+  await signIn(page);
+  await page.route("**/api/v1/jobs/*/ux-working", async route => {
+    const response=await route.fetch(), data=await response.json();
+    data.job.comment_problem={since:"2026-12-25T10:12:34Z",reason:"HTTP 403 <img src=x>"};
+    data.job.timeline=[{ts:"2026-12-25T10:12:34Z",event:"comment-refused",stage:null}];
+    await route.fulfill({response,json:data});
+  });
+  await page.goto("/jobs?project=alpha&run=ux-working");
+  const card=page.locator(".job-human-actions"),detail=page.locator(".detail-panel");
+  await expect(card).toContainText(/ADORE cannot post a comment on the PR\/MR since .*:34/);
+  await expect(card).toContainText("Reason: HTTP 403 <img src=x>");
+  await expect(detail.getByRole("table",{name:"Activity",exact:true})).toContainText("Comment on the PR/MR refused");
+  await detail.getByRole("tab",{name:"Job details",exact:true}).click();
+  await expect(card).toContainText("Check ADORE's access to the forge.");
+  await page.setViewportSize({width:390,height:844});
+  const box=await card.boundingBox();
+  expect(box!.x+box!.width).toBeLessThanOrEqual(390);
+});
+
 test("issue35 job diagnostics clarify status, safe questions, seconds and consumption reload", async ({page}) => {
   await signIn(page);
   await page.route("**/api/v1/jobs/*/ux-working", async route => {

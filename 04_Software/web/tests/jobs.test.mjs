@@ -27,6 +27,14 @@ test("complete projection preserves unknowns and composite identity", () => {
   assert.equal(activityAge("2026-10-05T00:00:00Z", Date.parse("2026-10-05T00:01:00Z")), "recent");
 });
 
+test("a refused comment needs its time and reason", () => {
+  const detail = value => readJobDetail({ job: { ...job(), timeline: [], comment_problem: value }, complete: true, snapshot }, id, "one");
+  const problem = { since: "2026-12-25T10:00:00Z", reason: "HTTP 403" };
+  assert.deepEqual(detail(problem).comment_problem, problem);
+  assert.equal(detail(null).comment_problem, null);
+  for (const damaged of [{ ...problem, reason: 1 }, { ...problem, since: "today" }, "403", []]) assert.throws(() => detail(damaged));
+});
+
 test("a stage this build does not conduct fails closed", () => {
   assert.throws(() => readJobDetail({ job: { ...job(), stage: "deliver" }, complete: true, snapshot }, id, "one"));
   assert.throws(() => readJobDetail({ job: { ...job(),

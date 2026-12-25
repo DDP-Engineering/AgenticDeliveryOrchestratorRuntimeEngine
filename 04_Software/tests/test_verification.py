@@ -1,10 +1,13 @@
 """A second model reviews the published version of a job, on its open PR/MR."""
 
 from contextlib import contextmanager
+import copy
 from datetime import UTC, datetime, timedelta
 import json
+from pathlib import Path
 import re
 
+import adore.capacity as capacity_module
 from adore.chatgpt import TOKEN_MARGIN_SECONDS, ChatGptError
 from adore.executor.answer import AnswerError
 from adore.executor.base import READ_ONLY_TOOLS, GateRun, SessionOptions
@@ -25,6 +28,7 @@ from adore.verification import (
     new_record,
     question,
     read_result,
+    refused_comments,
 )
 import pytest
 
@@ -565,6 +569,107 @@ def test_the_label_at_the_limit_keeps_waiting_while_comments_fail(direct):
     subject.forge.fail_comments = False
     subject.poll()
     assert len(subject.comments("revision-limit")) == 1 and subject.forge.mr.labels == []
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_the_label_without_the_budget_is_answered_and_works_again_later(job, enabled):
+    """A published job does not fail because a person asks for more than its budget allows."""
+    subject = job(*[PASSED] * 2 * enabled, enabled=enabled, approval=False, versions=2)
+    subject.publish()
+    subject.engine.config.budgets.max_iterations = (
+        subject.run.iterations + subject.revision_launches - 1)
+    subject.revise()
+    run = subject.poll(2)
+    body, = subject.comments("revision-limit")
+    assert "iteration budget" in body and "[budgets]" in body and "agent-revise" in body
+    assert (run.lifecycle, run.review_rounds, subject.forge.mr.labels) == ("in-review", 0, [])
+    assert len(subject.prompts) == 1
+    subject.engine.config.budgets.max_iterations = 40
+    subject.revise()
+    assert subject.poll().review_rounds == 1
+    assert len(subject.comments("revision-limit")) == 1
+
+
+def test_a_failed_pipeline_without_the_budget_for_its_repair_ends_nothing(job):
+    """Also without an AI review, and after a label that got the same answer."""
+    subject = job(enabled=False, approval=False)
+    subject.publish()
+    subject.engine.config.budgets.max_iterations = (
+        subject.run.iterations + subject.revision_launches - 1)
+    subject.revise()
+    subject.forge.pipeline = "failed"
+    run = subject.poll(3)
+    assert (run.lifecycle, run.review_rounds) == ("in-review", 0)
+    notice, = subject.comments("pipeline")
+    assert "budget" in notice and len(subject.comments("revision-limit")) == 1
+
+
+def test_a_budget_raised_in_the_file_counts_for_a_running_conductor(direct, monkeypatch):
+    """The answer to the label says to raise it, so the next label must work without a restart."""
+    subject = direct(enabled=False, approval=False, versions=2)
+    subject.publish()
+    config = subject.engine.config
+    config.source_path = Path("saved.toml")
+    config.budgets.max_iterations = subject.run.iterations
+    saved = copy.deepcopy(config)
+    for module in (orchestrator_module, capacity_module):
+        monkeypatch.setattr(module, "load_config", lambda path: copy.deepcopy(saved))
+    subject.revise()
+    assert subject.poll().review_rounds == 0 and len(subject.comments("revision-limit")) == 1
+    saved.budgets.max_iterations = 40
+    subject.revise()
+    assert subject.poll().review_rounds == 1 and len(subject.comments("revision-limit")) == 1
+
+
+def test_a_budget_lowered_after_the_review_starts_no_correction(job):
+    """The announced correction would fail the published job."""
+    subject = job(REJECTED, approval=False)
+    subject.publish()
+    subject.forge.fail_comments = True
+    subject.poll()
+    subject.engine.config.budgets.max_iterations = subject.run.iterations
+    subject.forge.fail_comments = False
+    run = subject.poll(2)
+    assert (run.lifecycle, run.review_rounds) == ("in-review", 0)
+    [comment] = subject.comments("ai-review")
+    assert "too small for one" in comment and "will correct" not in comment
+
+
+def refused(subject) -> list[str]:
+    """Kinds of comments that the forge refuses now."""
+    return list(refused_comments(subject.engine.store.read_journal(RUN_ID)))
+
+
+def test_a_refused_comment_is_recorded_until_the_forge_takes_it(direct):
+    """Once, however many polls try it."""
+    subject = direct(PASSED)
+    subject.publish()
+    subject.forge.fail_comments = True
+    subject.poll(3)
+    assert refused(subject) == ["ai-review"]
+    event, = subject.events("comment-refused")
+    assert event["kind"] == "ai-review" and event["reason"]
+    subject.forge.fail_comments = False
+    subject.poll(2)
+    assert refused(subject) == [] and len(subject.events("comment-settled")) == 1
+
+
+@pytest.mark.parametrize("act", ["label removed", "limit raised"])
+def test_a_refused_answer_is_settled_when_nobody_waits_for_it(direct, act):
+    """The person took the label back, or the revision can start after all."""
+    subject = direct(enabled=False, rounds=0, approval=False, versions=2)
+    subject.publish()
+    subject.revise()
+    subject.forge.fail_comments = True
+    subject.poll()
+    assert refused(subject) == ["revision-limit"]
+    if act == "label removed":
+        subject.forge.mr.labels.clear()
+    else:
+        subject.engine.config.review.max_review_rounds = 1
+        subject.forge.fail_comments = False
+    subject.poll()
+    assert refused(subject) == []
 
 
 def test_the_agent_gets_no_comment_of_adore_as_a_wish_of_a_person(direct):

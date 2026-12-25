@@ -16,7 +16,7 @@ from adore.profiles import Profile, ProfileStore
 from adore.redaction import redact_text
 from adore.state import RunState, StateError
 from adore.util import strict_json_loads, utc_now_iso
-from adore.verification import CONTEXT
+from adore.verification import CONTEXT, refused_comments
 
 _RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 _FILES = ("state.json", "ticket.json", "journal.jsonl")
@@ -306,6 +306,7 @@ def _job_history(run: RunState, raw: bytes | None, updated: str | None,
     last = datetime.fromisoformat(updated) if updated else None
     attempt = None
     timeline = []
+    comments = []
     for event, stamp in _journal_events(raw):
         stage = _event_stage(event)
         name = event["event"]
@@ -328,12 +329,18 @@ def _job_history(run: RunState, raw: bytes | None, updated: str | None,
         if last is None or instant > last:
             last = instant
         if detail:
+            comments.append({**event, "ts": stamp})
             timeline.append({"ts": stamp, "event": _text(name, "run_journal_corrupt"),
                              "stage": CONTEXT if verifying else stage,
                              "attempt": event["attempt"] if name == "stage-launch" else None})
     history["last_activity_at"] = last.isoformat() if last else None
     if detail:
         history["timeline"] = timeline
+        # Only a job in review waits for its comments; the oldest refusal says since when.
+        refused = refused_comments(comments) if run.lifecycle == "in-review" else {}
+        history["comment_problem"] = next((
+            {"since": event["ts"], "reason": _text(event.get("reason"), "run_journal_corrupt")}
+            for event in refused.values()), None)
         if direct:
             history["direct"] = {"attempt": attempt}
     return history, parked

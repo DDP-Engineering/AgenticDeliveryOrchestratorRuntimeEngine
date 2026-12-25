@@ -143,6 +143,8 @@ export function JobDetails({ job, locale, t, admin, busy, onClose, onCommand, hi
         {needsHuman && <p className="field-hint">{question ? text.clarificationNext :
           job.lifecycle === "awaiting-approval" ? text.approvalNext : text.reviewNext}</p>}
         {stableExecutionDrift(job) && <p className="notice" role="note">{recoveryCopy[locale].drift}</p>}
+        {job.comment_problem && <div className="notice" role="status"><p>{text.commentRefused.replace("{time}", date(job.comment_problem.since))}</p>
+          <p className="diagnosis-text">{text.commentReason}: {job.comment_problem.reason}</p></div>}
         {job.stage_failures > 0 && <p className="notice" role="status">{copy.stageFailures.replace("{count}", String(job.stage_failures))}</p>}
         {question ? <div className="button-row"><button className="primary" onClick={() => reveal("details")}>{text.readQuestion}</button>{canNavigate&&<a className="primary link-button" href={job.waiting.evidence_url!} target="_blank" rel="noreferrer">{actionText} ↗</a>}</div> : canNavigate ? <a className="primary link-button" href={job.waiting.evidence_url!} target="_blank" rel="noreferrer">{actionText} ↗</a> : needsHuman ? <p>{copy.evidenceMissing}</p> : null}
       </section>

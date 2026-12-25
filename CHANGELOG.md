@@ -20,6 +20,9 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 - Share `[review] max_review_rounds` between revisions by people, after a failed pipeline and after an AI review.
 - Answer the revision label after the last round with one comment and take the label away; the job stays in review. It failed with `REVIEW_LIMIT` before. Raise the limit and add the label again to continue.
+- Answer the revision label with a comment also when the job's launch, time or cost budget is too small for a revision. The published job failed with `BUDGET_EXHAUSTED` before. A failed pipeline starts no repair either without that budget; the notice on the PR/MR says so.
+- Show on the job page when the forge refuses a comment that the job waits for, with the time and the reason. It stood only in the log.
+- Shorten the descriptions of settings. They no longer repeat the default value, which stands next to the setting.
 - Leave ADORE's own comments out of the discussion that a revision gets.
 - End a job when its PR/MR is merged or closed while a revision waits for approval. It waited until somebody approved or cancelled it.
 

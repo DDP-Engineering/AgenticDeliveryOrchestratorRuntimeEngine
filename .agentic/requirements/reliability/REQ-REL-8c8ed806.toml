@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-8c8ed806"
+
+title = "Answer a revision request that the budget cannot cover"
+
+status = "active"
+
+requirement = """If a person adds the revision label while the launch, time or cost budget of the job cannot cover a whole revision, then the conductor shall name that budget and how to continue in one comment on the MR/PR, remove the label and leave the job in review."""
+
+verification = "Offline for each workflow, with the AI review on and off: one comment, no launch, lifecycle in-review and no label; after the budget was raised, also only in the file of a running conductor, the label starts a revision."
+
+affected_paths = ["04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_the_label_without_the_budget_is_answered_and_works_again_later", "04_Software/tests/test_verification.py::test_a_budget_raised_in_the_file_counts_for_a_running_conductor"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-25
+updated = 2026-12-25
