@@ -272,9 +272,9 @@ for (const user of ["admin", "developer"]) {
   await expect(row).toHaveCount(1);
   await expect(rules.getByText("Maximum revision rounds", { exact: true })).toHaveCount(0);
   await expect(row).toContainText("5");
-  await expect(row).toContainText("Initial implementation does not count");
-  await expect(row).toContainText("corrections after an AI review share this budget");
-  await expect(row).toContainText("the job stays in review");
+  await expect(row).toContainText("after its first version");
+  await expect(row).toContainText("AI review corrections share this number");
+  await expect(row).toContainText("the revision label only gets a comment");
   const acceptance = rules.locator(".setting-row").filter({ has: page.getByText("Require ticket acceptance criteria", { exact: true }) });
   await expect(acceptance).toContainText("false");
   if (user === "developer") {
@@ -1113,7 +1113,7 @@ test("the verification switch beside the publication settings shows its settings
  const fields = ["model", "thinking", "timeout_seconds"];
  await expect(row("enabled").locator("strong")).toHaveText("AI review");
  await expect(row("enabled").locator("code")).toHaveText("Off");
- await expect(row("enabled")).toContainText("AEGIS and Direct jobs");
+ await expect(row("enabled")).toContainText("The PR/MR stays open: a person decides.");
  await expect(reviews.locator('[id="setting-delivery.require_human_approval"]')).toBeVisible();
  for (const field of fields) await expect(row(field)).toHaveCount(0);
 
