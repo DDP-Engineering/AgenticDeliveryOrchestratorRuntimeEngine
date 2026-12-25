@@ -41,48 +41,48 @@ Lista și pagina lucrării arată **Flux de lucru**: **AEGIS** sau **Direct**, c
 
 **Implementare** directă folosește limita `build` din `workflow.stage_timeout_overrides`, cu revenire la `budgets.per_gate_timeout_seconds`. **Validare** (`validate`) înregistrează candidatul pentru aprobare fără o comandă de test separată.
 
-## Verificare înainte de PR {#verification}
+## Review AI {#verification}
 
-Cu **Verificare înainte de PR** activată în [Setări](/help/settings#groups), o a doua sesiune de model compară modificarea terminată a unei lucrări cu tichetul, cu sau fără AEGIS, înainte să fie cerută aprobarea și înainte de publicare. Sesiunea poate citi fișiere și căuta în ele, dar nu poate modifica sau rula nimic. ADORE nu rulează testele repository-ului.
+Cu **Review AI** activat în [Setări](/help/settings#groups), o a doua sesiune de model compară modificarea terminată a unei lucrări cu tichetul, cu sau fără AEGIS, înainte să fie cerută aprobarea și înainte de publicare. Sesiunea poate citi fișiere și căuta în ele, dar nu poate modifica sau rula nimic. ADORE nu rulează testele repository-ului.
 
 | Verdict | Ce se întâmplă |
 |---|---|
-| Trecută | Lucrarea continuă: așteaptă aprobarea sau este publicată. |
-| Modificări cerute | Agentul primește constatările și corectează modificarea, iar noua modificare este verificată din nou. O lucrare directă revine pentru asta la **Implementare**. Într-o lucrare AEGIS, agentul readuce întâi task-ul închis la **Validare** și îl închide din nou după corectare. Când nu mai rămâne nicio rundă de corectare, modificarea așteaptă aprobarea cu constatările pe primul loc. Fără aprobare umană, lucrarea se oprește. |
-| Nefinalizată | Nu există un verdict valid, de exemplu din cauza limitei de timp, a unei erori a furnizorului sau a unei schimbări făcute în timpul verificării. Modificarea așteaptă aprobarea împreună cu motivul. Fără aprobare umană, lucrarea se oprește. |
+| Trecut | Lucrarea continuă: așteaptă aprobarea sau este publicată. |
+| Modificări cerute | Agentul primește constatările și corectează modificarea, iar noua modificare trece din nou prin review-ul AI. O lucrare directă revine pentru asta la **Implementare**. Într-o lucrare AEGIS, agentul readuce întâi task-ul închis la **Validare** și îl închide din nou după corectare. Când nu mai rămâne nicio rundă de corectare, modificarea așteaptă aprobarea cu constatările pe primul loc. Fără aprobare umană, lucrarea se oprește. |
+| Nefinalizat | Nu există un verdict valid, de exemplu din cauza limitei de timp, a unei erori a furnizorului sau a unei schimbări făcute în timpul review-ului AI. Modificarea așteaptă aprobarea împreună cu motivul. Fără aprobare umană, lucrarea se oprește. |
 
 O corectare la o lucrare AEGIS consumă două lansări: una readuce task-ul, alta corectează modificarea. Dacă au rămas mai puține, verdictul este final. Pentru o lucrare AEGIS, sesiunea primește și abaterile notate în task. O abatere notată nu este, singură, un motiv de respingere a modificării.
 
 Verdictul apare pe pagina lucrării, în comentariul de aprobare de pe tichet și în descrierea PR/MR.
 
-**Reîncearcă** după `VERIFICATION_UNAVAILABLE` repetă doar verificarea. După `VERIFICATION_REJECTED`, agentul primește constatările pentru încă o corectare.
+**Reîncearcă** după `VERIFICATION_UNAVAILABLE` repetă doar review-ul AI. După `VERIFICATION_REJECTED`, agentul primește constatările pentru încă o corectare.
 
 > Un verdict favorabil este părerea unui model și poate fi greșit. Integrarea rămâne decizia unei persoane.
 
 ### Verdictul pe pagina lucrării {#verdict}
 
-**Detalii lucrare** arată panoul **Verificare făcută de un model** cât timp rulează o verificare și după ea. Panoul rămâne și dacă opțiunea este dezactivată mai târziu. O lucrare fără verificare nu are acest panou.
+**Detalii lucrare** arată panoul **Review AI** cât timp rulează un review AI și după el. Panoul rămâne și dacă opțiunea este dezactivată mai târziu. O lucrare fără review AI nu are acest panou.
 
 - **În curs**: un al doilea model compară modificarea cu tichetul.
-- **Trecută** sau **Modificări cerute**: rezumatul, modelul, ora și corectările făcute înainte de acest rezultat. Întâi vin constatările blocante, apoi observațiile, fiecare cu fișierul, linia, problema și rezultatul așteptat.
-- **Nefinalizată**: motivul pentru care nu există un verdict.
+- **Trecut** sau **Modificări cerute**: rezumatul, modelul, ora și corectările făcute înainte de acest rezultat. Întâi vin constatările blocante, apoi observațiile, fiecare cu fișierul, linia, problema și rezultatul așteptat.
+- **Nefinalizat**: motivul pentru care nu există un verdict.
 
 Cât timp agentul corectează modificarea, panoul spune acest lucru și arată verdictul care a dus la corectare. Dacă modificarea s-a schimbat după verdict, panoul spune că rezultatul este pentru un candidat anterior. Constatările sunt text simplu: linkurile și formatarea din ele nu sunt active.
 
 ### Costul și alegerea modelului {#verification-cost}
 
-Fiecare verificare este încă o lansare și o sesiune completă de model. Ea citește tichetul, modificarea și fișiere din repository, deci o modificare mare consumă mai multe tokenuri. Se adună la lansările, timpul activ și costul lucrării, iar furnizorul modelului o poate taxa.
+Fiecare review AI este încă o lansare și o sesiune completă de model. El citește tichetul, modificarea și fișiere din repository, deci o modificare mare consumă mai multe tokenuri. Se adună la lansările, timpul activ și costul lucrării, iar furnizorul modelului îl poate taxa.
 
 | Desfășurarea lucrării | Lucrare directă | Lucrare AEGIS |
 |---|---|---|
-| Trecută din prima | 1 lansare în plus | 1 lansare în plus |
-| O corectare, apoi trecută | 3 lansări în plus | 4 lansări în plus |
+| Trecut din prima | 1 lansare în plus | 1 lansare în plus |
+| O corectare, apoi trecut | 3 lansări în plus | 4 lansări în plus |
 
 O sesiune repetată, de exemplu după o eroare de rețea, adaugă o lansare.
 
-La **Modelul verificării** alege alt model decât cel care face modificarea. Același model trece ușor a doua oară peste propriile greșeli.
+La **Modelul review-ului AI** alege alt model decât cel care face modificarea. Același model trece ușor a doua oară peste propriile greșeli.
 
-> Înainte să activezi opțiunea, verifică **Numărul maxim de lansări ale executorului per lucrare** în Setări. Dacă nu mai rămâne nicio lansare, verificarea nu este finalizată, iar fără aprobare umană lucrarea se oprește.
+> Înainte să activezi opțiunea, verifică **Numărul maxim de lansări ale executorului per lucrare** în Setări. Dacă nu mai rămâne nicio lansare, review-ul AI nu este finalizat, iar fără aprobare umană lucrarea se oprește.
 
 ## Clarificare {#clarification}
 
@@ -182,7 +182,7 @@ Detaliile înlocuiesc lista din care au fost deschise. Deasupra titlului sunt **
 
 **Sesiunile agentului** deschide sesiunea curentă sau ultima sesiune încheiată. Conversația arată promptul inițial, răspunsurile agentului, mesajele utilizatorului și apelurile/rezultatele instrumentelor care pot fi extinse. Răspunsurile folosesc Markdown lizibil. Mesajele apar direct, cu un singur autor; raționamentul și instrumentele pot fi extinse. Consumul rămâne în panoul din dreapta.
 
-Pi păstrează o conversație de implementare pentru lucrare între etape, continuări și corecții. Procesele pot reporni la checkpointuri; conversația se reia cu contextul și compactarea automată Pi. Selectorul arată în continuare încercările înregistrate, fiecare cu activitatea și consumul propriu. Revizuirile independente folosesc contexte separate când politica repository-ului le cere. Și o sesiune a [verificării](#verification) este separată. Selectorul o numește **Verificare**, cât timp rulează și după ce s-a încheiat, și îi arată textul fără formatare.
+Pi păstrează o conversație de implementare pentru lucrare între etape, continuări și corecții. Procesele pot reporni la checkpointuri; conversația se reia cu contextul și compactarea automată Pi. Selectorul arată în continuare încercările înregistrate, fiecare cu activitatea și consumul propriu. Revizuirile independente folosesc contexte separate când politica repository-ului le cere. Și o sesiune a [review-ului AI](#verification) este separată. Selectorul o numește **Review AI**, cât timp rulează și după ce s-a încheiat, și îi arată textul fără formatare.
 
 Sesiune, selectorul și activitatea în direct sunt pe același rând, deasupra conversației, aliniate cu lățimea acesteia. Conversația folosește înălțimea disponibilă și se derulează în interior când apar mesaje noi. Butoanele de trimitere sunt în dreapta câmpului pe ecrane late și sub el pe ecrane înguste.
 
@@ -200,7 +200,7 @@ Mesajul apare în conversație cu **În așteptare**, **Primit de agent** sau er
 
 Instrucțiunile neconfirmate rămân în așteptare pentru o sesiune ulterioară. Primirea confirmată este salvată în lucrare și publicată pe tichet; erorile temporare ale comentariului sunt reîncercate separat.
 
-Modelul care verifică nu primește mesaje. Cât timp rulează, este disponibil doar **Pune mesajul în așteptare**, iar ADORE dă mesajul următoarei sesiuni a agentului. Dacă modificarea trece verificarea, s-ar putea să nu mai existe una. Mesajul rămâne atunci **În așteptare**, iar conversația spune că nicio sesiune nu l-a primit.
+Un review AI nu primește mesaje. Cât timp rulează, este disponibil doar **Pune mesajul în așteptare**, iar ADORE dă mesajul următoarei sesiuni a agentului. Dacă modificarea trece de review-ul AI, s-ar putea să nu mai existe una. Mesajul rămâne atunci **În așteptare**, iar conversația spune că nicio sesiune nu l-a primit.
 
 ## Bugetele lucrării {#budgets}
 

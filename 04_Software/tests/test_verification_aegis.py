@@ -18,6 +18,7 @@ from tests.test_verification import (
     FIRST,
     FOURTH,
     NOTE,
+    OPINION,
     PASSED,
     REJECTED,
     RUN_ID,
@@ -239,7 +240,7 @@ def test_a_pass_is_presented_and_published_with_its_verdict(job):
     """Approval on: task, checks and deviations stay in the comment, below the verdict."""
     subject = job({**PASSED, "findings": [NOTE]})
     subject.start()
-    line = f"Model verification: passed (`review-model`). {SAID}"
+    line = f"AI review: passed (`review-model`). {OPINION}"
     places = [subject.approval.index(text) for text in (
         "Candidate ready", line, NOTE["problem"], f"AEGIS task: `{TASK_ID}`", DEVIATION,
         "Agent-reported checks")]
@@ -254,7 +255,7 @@ def test_a_pass_is_published_without_human_approval(job):
     """Approval off: the candidate goes out with its verdict in the description."""
     subject = job(PASSED, approval=False)
     assert subject.start().lifecycle == "in-review" and subject.worktrees.pushes
-    assert f"passed (`review-model`). {SAID}" in subject.forge.opened[0]["body"]
+    assert f"passed (`review-model`). {OPINION}" in subject.forge.opened[0]["body"]
 
 
 @pytest.mark.parametrize("approval", [True, False])
@@ -351,12 +352,12 @@ def test_a_final_rejection_is_presented_with_its_findings_first(job):
     """Approval on: nothing hides the rejection, and only a person can still approve it."""
     subject = job(REJECTED, rounds=0)
     assert subject.start().lifecycle == "awaiting-approval"
-    line = f"Model verification: changes requested (`review-model`). {SAID}"
+    line = f"AI review: changes requested (`review-model`). {OPINION}"
     body = subject.approval
     places = [body.index(text) for text in (
         "Candidate ready", line, REJECTED["summary"], BLOCKING["problem"], NOTE["problem"],
         "AEGIS task", "Recorded deviations", "Agent-reported checks")]
-    assert places == sorted(places) and body.count("Model verification") == 1
+    assert places == sorted(places) and body.count("AI review") == 1
     assert not subject.published()
     assert subject.approve() == 1
     assert subject.run.iterations == 2 and line in subject.forge.opened[0]["body"]
@@ -382,8 +383,8 @@ def test_an_incomplete_verification_is_no_pass(job, reason, approval):
     assert not subject.published() and subject.launches() == ["validate", "verify"]
     if approval:
         assert run.lifecycle == "awaiting-approval"
-        assert f"Model verification: not completed: {REASONS[reason]}" in subject.approval
-        assert "Model verification: passed" not in subject.approval
+        assert f"AI review: not completed: {REASONS[reason]}" in subject.approval
+        assert "AI review: passed" not in subject.approval
     else:
         assert run.outcome.startswith("VERIFICATION_UNAVAILABLE: ")
         assert REASONS[reason] in run.outcome
@@ -623,7 +624,7 @@ def test_a_candidate_that_changed_by_itself_gets_no_second_verdict(job, approval
     void, = subject.events("verification-discarded")
     assert void["result"] == "changes_requested" and not subject.published()
     if approval:
-        assert "not completed: the candidate changed during the verification. " + SAID in (
+        assert "not completed: the candidate changed during the AI review. " + SAID in (
             subject.approval)
     else:
         assert run.outcome.startswith("VERIFICATION_UNAVAILABLE")
@@ -716,7 +717,7 @@ def test_approval_turned_off_without_a_launch_left_keeps_the_candidate(job):
     assert (run.stage, run.candidate_fingerprint) == ("done", FIRST)
     told = [text for text in subject.forge.ticket_comments.values()
             if "Approval invalidated" in text]
-    assert len(told) == 1 and "integrated" not in told[0] and "verif" in told[0]
+    assert len(told) == 1 and "integrated" not in told[0] and "AI review" in told[0]
     subject.engine.config.delivery.require_human_approval = True
     assert subject.retry().lifecycle == "awaiting-approval"
     assert "not completed: launch budget reached" in subject.approval
@@ -743,7 +744,7 @@ def test_a_job_that_already_waits_can_still_be_approved(job):
     subject.engine.config.verifier.enabled = True
     assert subject.approve() == 1
     assert subject.run.lifecycle == "in-review" and subject.executor.sessions == []
-    assert "Model verification" not in subject.forge.opened[0]["body"]
+    assert "AI review" not in subject.forge.opened[0]["body"]
 
 
 # Retry, cancel and revision

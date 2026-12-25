@@ -6,7 +6,9 @@ A second model session compares a finished candidate with its ticket before it i
 approval or published, in Direct and AEGIS jobs. `04_Software/adore/verification.py` owns the
 question, the closed verdict, the saved record and the texts. `04_Software/adore/orchestrator.py` owns
 the session, the budget and what a verdict leads to. Both workflows share this flow; only the way back
-to the implementer differs. The prompts are in `adore/prompts/`:
+to the implementer differs. Every text for people calls the option and its result "AI review"
+(Revue IA, KI-Review, Review AI). The code, the settings section `[verifier]`, the codes, journal
+events, API fields and archives keep the name verification. The prompts are in `adore/prompts/`:
 
 | Prompt | Use |
 |---|---|
@@ -17,7 +19,8 @@ to the implementer differs. The prompts are in `adore/prompts/`:
 | `recovery/verification-task.md` | Findings for the agent of an AEGIS job |
 
 The verdict is shown on the job page, in the approval comment and in the PR/MR. ADORE runs no
-repository tests and the verifier cannot run any, so every text says so.
+repository tests and the verifier cannot run any, so every text says so. A text with a verdict also says that it
+is a model's opinion.
 
 ## Place in a job
 

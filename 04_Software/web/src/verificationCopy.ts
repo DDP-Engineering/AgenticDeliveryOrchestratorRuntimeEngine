@@ -8,10 +8,10 @@ type Copy={
   summary:string;model:string;round:string;time:string;blocking:string;note:string;line:string;problem:string;expected:string;
 };
 
-/** Texts of the verification on the job page. */
+/** Texts of the verification on the job page; people read it as the AI review. */
 export const verificationCopy:Record<Locale,Copy>={
   en:{
-    title:"Model verification",origin:"Opinion of a model",
+    title:"AI review",origin:"Opinion of a model",
     hint:"The model can be wrong. ADORE ran no repository tests.",
     running:"Running: a second model compares the change with the ticket.",
     results:{pass:"Passed",changes_requested:"Changes requested",not_completed:"Not completed:"},
@@ -26,7 +26,7 @@ export const verificationCopy:Record<Locale,Copy>={
       "timeout":"the time limit was reached.",
       "launch-budget":"the job has no launch left.",
       "budget":"the active time or cost limit of the job was reached.",
-      "changed":"the candidate changed during the verification.",
+      "changed":"the candidate changed during the AI review.",
       "invalid-answer":"the model gave no valid verdict.",
       "session-failed":"the session failed.",
       "subscription":"the provider refused the subscription.",
@@ -38,7 +38,7 @@ export const verificationCopy:Record<Locale,Copy>={
       "provider":"the provider reported an error."},
   },
   fr:{
-    title:"Vérification par un modèle",origin:"Avis d’un modèle",
+    title:"Revue IA",origin:"Avis d’un modèle",
     hint:"Le modèle peut se tromper. ADORE n’a exécuté aucun des tests du dépôt.",
     running:"En cours : un second modèle compare la modification au ticket.",
     results:{pass:"Réussie",changes_requested:"Modifications demandées",not_completed:"Non terminée :"},
@@ -53,7 +53,7 @@ export const verificationCopy:Record<Locale,Copy>={
       "timeout":"la limite de temps est atteinte.",
       "launch-budget":"le travail n’a plus de lancement disponible.",
       "budget":"la limite de temps actif ou de coût du travail est atteinte.",
-      "changed":"le candidat a changé pendant la vérification.",
+      "changed":"le candidat a changé pendant la revue IA.",
       "invalid-answer":"le modèle n’a donné aucun verdict valable.",
       "session-failed":"la session a échoué.",
       "subscription":"le fournisseur a refusé l’abonnement.",
@@ -65,7 +65,7 @@ export const verificationCopy:Record<Locale,Copy>={
       "provider":"le fournisseur a signalé une erreur."},
   },
   de:{
-    title:"Prüfung durch ein Modell",origin:"Meinung eines Modells",
+    title:"KI-Review",origin:"Meinung eines Modells",
     hint:"Das Modell kann sich irren. ADORE hat keine Repository-Tests ausgeführt.",
     running:"Läuft: Ein zweites Modell vergleicht die Änderung mit dem Ticket.",
     results:{pass:"Bestanden",changes_requested:"Änderungen verlangt",not_completed:"Nicht abgeschlossen:"},
@@ -76,11 +76,11 @@ export const verificationCopy:Record<Locale,Copy>={
     summary:"Zusammenfassung",model:"Modell",round:"Korrekturen vor diesem Ergebnis",time:"Zeit",
     blocking:"Blockierende Befunde",note:"Hinweise",line:"Zeile",problem:"Problem",expected:"Erwartetes Ergebnis",
     reasons:{
-      "interrupted":"Sie wurde unterbrochen, bevor ihr Ergebnis gespeichert war.",
+      "interrupted":"Es wurde unterbrochen, bevor sein Ergebnis gespeichert war.",
       "timeout":"Das Zeitlimit ist erreicht.",
       "launch-budget":"Der Auftrag hat keinen Start mehr übrig.",
       "budget":"Das Limit für aktive Zeit oder Kosten des Auftrags ist erreicht.",
-      "changed":"Der Kandidat hat sich während der Prüfung geändert.",
+      "changed":"Der Kandidat hat sich während des KI-Reviews geändert.",
       "invalid-answer":"Das Modell gab kein gültiges Urteil.",
       "session-failed":"Die Sitzung ist fehlgeschlagen.",
       "subscription":"Der Anbieter hat das Abonnement abgelehnt.",
@@ -92,10 +92,10 @@ export const verificationCopy:Record<Locale,Copy>={
       "provider":"Der Anbieter hat einen Fehler gemeldet."},
   },
   ro:{
-    title:"Verificare făcută de un model",origin:"Părerea unui model",
+    title:"Review AI",origin:"Părerea unui model",
     hint:"Modelul poate greși. ADORE nu a rulat testele repository-ului.",
     running:"În curs: un al doilea model compară modificarea cu tichetul.",
-    results:{pass:"Trecută",changes_requested:"Modificări cerute",not_completed:"Nefinalizată:"},
+    results:{pass:"Trecut",changes_requested:"Modificări cerute",not_completed:"Nefinalizat:"},
     notes:{
       correcting:"Agentul corectează acum modificarea. Acest verdict a dus la corectare.",
       correction_stopped:"Acest verdict a dus la o corectare care nu s-a încheiat. Agentul nu lucrează acum la ea.",
@@ -103,11 +103,11 @@ export const verificationCopy:Record<Locale,Copy>={
     summary:"Rezumat",model:"Model",round:"Corectări înainte de acest rezultat",time:"Ora",
     blocking:"Constatări blocante",note:"Observații",line:"linia",problem:"Problemă",expected:"Rezultat așteptat",
     reasons:{
-      "interrupted":"a fost întreruptă înainte ca rezultatul ei să fie salvat.",
+      "interrupted":"a fost întrerupt înainte ca rezultatul lui să fie salvat.",
       "timeout":"s-a atins limita de timp.",
       "launch-budget":"lucrarea nu mai are nicio lansare disponibilă.",
       "budget":"s-a atins limita de timp activ sau de cost a lucrării.",
-      "changed":"candidatul s-a schimbat în timpul verificării.",
+      "changed":"candidatul s-a schimbat în timpul review-ului AI.",
       "invalid-answer":"modelul nu a dat un verdict valid.",
       "session-failed":"sesiunea a eșuat.",
       "subscription":"furnizorul a refuzat abonamentul.",

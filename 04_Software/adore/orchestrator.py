@@ -1919,7 +1919,7 @@ class Orchestrator:
         except ExecutionRecoveryError:
             raise
         except (IsolationError, OSError) as exc:
-            result = GateRun(exit_code=1, stderr=f"Verification session: {exc}",
+            result = GateRun(exit_code=1, stderr=f"AI review session: {exc}",
                              model=verifier_model(self.config)[0])
         finally:
             with contextlib.suppress(OSError):
@@ -2095,7 +2095,7 @@ class Orchestrator:
                     return
                 if self._verifies() and self._task_closed(run):
                     # A person, or a process that outlived its session, may have written files.
-                    self._settle_worktree(run, "verification")
+                    self._settle_worktree(run, "AI review")
                     if self._correct_stopped_candidate(run):
                         continue
                 if self._task_closed(run) and run.candidate_fingerprint:
@@ -2935,7 +2935,7 @@ class Orchestrator:
             record = verification.current_record(evidence, fingerprint, target)
             if record is None or record["result"] != verification.PASS:
                 self._invalidate_approval(
-                    run, ticket, "this candidate has not passed the model verification",
+                    run, ticket, "this candidate has not passed the AI review",
                     unverified=True)
                 return False
         self.store.journal(run.run_id, "automatic-publication-authorized",
@@ -2985,7 +2985,7 @@ class Orchestrator:
             run,
             "approval-invalidated",
             f"{self.identity.tag} Approval invalidated: {_sanitize(reason)}. "
-            + ("A second model will verify it before publication. " if closed else
+            + ("An AI review by a second model will run before publication. " if closed else
                "The target will be integrated and the candidate revalidated before publication. ")
             + (f"A fresh `{self.config.delivery.approval_label}` approval is required.\n"
                if self.config.delivery.require_human_approval else "\n")

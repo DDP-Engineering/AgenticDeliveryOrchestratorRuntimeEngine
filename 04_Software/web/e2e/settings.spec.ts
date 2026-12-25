@@ -1110,7 +1110,7 @@ test("the verification switch beside the publication settings shows its settings
  await ensureOpen(reviews);
  const row = (name:string) => reviews.locator(`[id="setting-verifier.${name}"]`);
  const fields = ["model", "thinking", "max_rounds", "timeout_seconds"];
- await expect(row("enabled").locator("strong")).toHaveText("Verification before PR");
+ await expect(row("enabled").locator("strong")).toHaveText("AI review");
  await expect(row("enabled").locator("code")).toHaveText("Off");
  await expect(row("enabled")).toContainText("AEGIS and Direct jobs");
  await expect(reviews.locator('[id="setting-delivery.require_human_approval"]')).toBeVisible();

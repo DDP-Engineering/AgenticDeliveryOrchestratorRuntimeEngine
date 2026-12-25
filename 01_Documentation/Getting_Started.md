@@ -40,7 +40,7 @@ Automatic workflow detection selects Direct when AEGIS is absent, and refuses
 an unusable installed payload. An explicit **Without AEGIS** choice or project
 `workflow.mode = "direct"` skips AEGIS even when installed. Candidates of either workflow
 get no repository tests from ADORE; a second model can compare them with the ticket when
-[Verification before PR](Configuration_Reference.md#verification-before-pr) is on. Publication
+[AI review](Configuration_Reference.md#ai-review) is on. Publication
 follows the project's approval policy. Both web enrollment and CLI setup accept
 Direct projects. Azure scope and authentication are described in
 [Azure DevOps Services](Azure_DevOps_Services.md).

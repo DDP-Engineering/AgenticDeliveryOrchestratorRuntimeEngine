@@ -271,7 +271,7 @@ stage_timeout_overrides = { build = 5400, validate = 3600 }
 
 ADORE does not execute a separately configured repository verification command.
 The agent selects and reports checks from the repository instructions. A second model
-can [verify a candidate](#verification-before-pr) by reading it. AEGIS
+can do an [AI review of a candidate](#ai-review) by reading it. AEGIS
 completion comes from its task journal; Direct retains the implementation summary.
 Direct implementation uses the build timeout override or the general attempt limit.
 
@@ -334,7 +334,7 @@ offline model list has no levels for a model it does not name, so such a model w
 neither section sets a level; an OpenAI-compatible endpoint also accepts `off`. While `enabled` is
 `false`, configuration validation does not compare level and model; `adore diagnose` always does.
 
-## Verification before PR
+## AI review
 
 ```toml
 [verifier]
@@ -350,21 +350,25 @@ approve it and before it is published, in AEGIS and Direct jobs. The session can
 job's files, but cannot change or run anything, and ADORE runs no repository tests. The change goes
 to the project's model provider, which may charge for the session.
 
+Users see this option and its result as **AI review**. The settings section
+`[verifier]` and the codes `VERIFICATION_REJECTED` and `VERIFICATION_UNAVAILABLE` are its technical names.
+A verdict is the opinion of a model. It is no approval and no review by a person.
+
 | Verdict | With human approval | Without human approval |
 | --- | --- | --- |
 | Passed | The candidate waits for approval with the verdict. | The candidate is published with the verdict in the PR/MR. |
-| Changes requested, a round is left | The implementer gets the findings, and the new candidate is verified again. | The same. |
+| Changes requested, a round is left | The implementer gets the findings, and the AI review runs again for the new candidate. | The same. |
 | Changes requested, no round is left | The candidate waits for approval with the findings first. | The job stops with `VERIFICATION_REJECTED`. |
 | Not completed | The candidate waits for approval with the reason. | The job stops with `VERIFICATION_UNAVAILABLE`. |
 
 Not completed means a time limit, a provider error, a used-up budget, an answer that is not exactly
-the expected verdict, or a candidate that something in the job changed during the verification.
+the expected verdict, or a candidate that something in the job changed during the AI review.
 ADORE never counts it as passed. A network or rate-limit error is tried once more, after the first
-delay of `retry_backoff_seconds`. When the target branch moved meanwhile, the candidate is verified
+delay of `retry_backoff_seconds`. When the target branch moved meanwhile, the AI review runs
 again with the new target.
 
-For a correction, a Direct job returns to build. An AEGIS task is closed when its candidate is
-verified, and ADORE never edits its journal. The agent therefore returns the task to validate in one
+For a correction, a Direct job returns to build. An AEGIS task is closed when the AI review of its
+candidate runs, and ADORE never edits its journal. The agent therefore returns the task to validate in one
 session, and corrects the change, records it and closes the task again in the next one. Such a
 correction takes two launches; when fewer are left, the verdict is final. An agent that does not
 return the closed task stops the job with `REVALIDATION_ROUTE_MISSING` after `max_stage_failures`
@@ -372,18 +376,18 @@ attempts.
 
 The session about an AEGIS candidate also gets the deviations that the task records. A recorded
 deviation is no blocking finding by itself, but it is a statement of the implementer and excuses
-nothing. The verification is no AEGIS stage and does not replace the agent's own validation.
+nothing. The AI review is no AEGIS stage and does not replace the agent's own validation.
 
 | Key | Meaning | Default |
 | --- | --- | --- |
-| `enabled` | Verify each finished candidate. In Settings it also shows the other four fields. | `false` |
-| `model` | Model of the project's own provider that verifies. Empty means `[executor] model`. | `""` |
+| `enabled` | Let a second model review each finished candidate. In Settings it also shows the other four fields. | `false` |
+| `model` | Model of the project's own provider that does the AI review. Empty means `[executor] model`. | `""` |
 | `thinking` | Thinking level of that model. Empty means `[executor] thinking`. | `""` |
 | `max_rounds` | How often a verdict may send the change back for a correction, 0..3. With `0` the first verdict is final. A revision requested on the PR/MR or a pipeline repair starts the count again. | `1` |
 | `timeout_seconds` | Time for one session, 60..3000 seconds. | `900` |
 
 Each session counts as one launch and adds to the active time and cost of the job. When the budget
-allows no further launch, the finished candidate is not failed for that: the verification is not
+allows no further launch, the finished candidate is not failed for that: the AI review is not
 completed. The model and level rules are those of [Failure diagnosis](#failure-diagnosis).
 
 | Course of the job | Direct job | AEGIS job |
@@ -392,21 +396,22 @@ completed. The model and level rules are those of [Failure diagnosis](#failure-d
 | One correction, then passed | 3 more launches | 4 more launches |
 
 A repeated session adds one more. Check `[budgets] max_iterations` before you turn the option on: without
-human approval, a job without a launch for its verification stops. A session reads the ticket, the
+human approval, a job without a launch for its AI review stops. A session reads the ticket, the
 change and files of the repository, so a large change uses more tokens. Set `model` to another model than
 the one that implements: the same model easily misses its own mistakes a second time.
 
-The [job page](Web_Interface.md#job-details) shows the running verification and its result, also after the
+The [job page](Web_Interface.md#job-details) shows the running AI review and its result, also after the
 option was turned off. The session can be read under Agent sessions. It gets no messages of a user; a
 message that arrives meanwhile waits for the implementer's next session.
 
 A verdict belongs to one candidate and one target commit. When either changes, it is dropped and
-the integrated candidate is verified again; the agent of an AEGIS job validates it again before that.
+the AI review runs again for the integrated candidate; the agent of an AEGIS job validates it again
+before that.
 Corrections already made still count. A candidate that already waited for approval when the
-option was turned on can still be approved without a verification.
+option was turned on can still be approved without an AI review.
 
 A stopped job keeps its worktree. **Retry** after `VERIFICATION_UNAVAILABLE` repeats only the
-verification. After `VERIFICATION_REJECTED` it gives the findings to the implementer for one more
+AI review. After `VERIFICATION_REJECTED` it gives the findings to the implementer for one more
 correction, also when all rounds are used.
 
 ## Clarification
@@ -445,8 +450,8 @@ that same resource. Creation, edits, portable settings and CLI use these bounds:
 | Stage failures / transient attempts | 1..10 each; default 3 each |
 | Retry schedule | 1..10 whole-second delays, each 0..3600; default 5, 30, 120 |
 | Failure diagnosis | 30..1800 seconds; default 180 |
-| Verification before PR | 60..3000 seconds; default 900 |
-| Correction rounds after a verification | 0..3; default 1 |
+| AI review | 60..3000 seconds; default 900 |
+| Correction rounds after an AI review | 0..3; default 1 |
 | Additional review rounds | 1..20; default 5 |
 | Preparation step / total | 1..3600 / 1..14400 seconds; defaults 900 / 3600 |
 | Preparation attempts | 1..3; default 2 |
@@ -542,7 +547,7 @@ administrator may change it in **PR/MR and review** through the reviewed setting
 flow when the project has no unfinished jobs. When disabled, ADORE publishes a
 validated candidate automatically after checking its fingerprint and target;
 validation, guarded pushes and the human merge decision remain required. With
-[Verification before PR](#verification-before-pr) on, a candidate is published
+[AI review](#ai-review) on, a candidate is published
 only after its own passing verdict. The
 policy also applies to revisions and explicit publication retries. A project
 already in review stays there. Changing TOML outside the UI takes effect at the

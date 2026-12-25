@@ -72,7 +72,7 @@ ADORE retains its existing limits. Direct implementation reads the repository in
 `ADORE_SUMMARY.md`. ADORE retains the summary and excludes the summary/questions
 exchange files from the candidate. Summary-only work is not a product change.
 Checks remain agent-reported. ADORE runs no repository tests in either workflow. With
-[Verification before PR](Configuration_Reference.md#verification-before-pr) on, a second
+[AI review](Configuration_Reference.md#ai-review) on, a second
 model compares the candidate with its ticket before approval or publication.
 Clarification and review revisions resume the same job conversation in either
 workflow. Pi provides its own persistence and automatic compaction. The first
@@ -181,7 +181,7 @@ Agent sessions also supports messages during working jobs. Send now submits at
 the next safe agent boundary; Queue message waits for current work to finish.
 Receipt confirms delivery, not completed work. Unacknowledged instructions can
 remain queued for a later session. Historical conversations are read-only. A message
-sent during a verification waits for the agent's next session; if the change passes there
+sent during an AI review waits for the agent's next session; if the change passes there
 may be none, and the conversation then says that no session received it.
 
 ## Approval and publication
@@ -192,8 +192,8 @@ removes an existing approval label and waits for fresh approval. Candidate or
 target drift invalidates that approval.
 
 When approval is disabled, candidate and target freshness checks still apply. With
-Verification before PR on, a job also needs a passing verdict for exactly that
-candidate and target. Each verification is a launch of the job, and a correction needs
+AI review on, a job also needs a passing verdict for exactly that
+candidate and target. Each AI review is a launch of the job, and a correction needs
 more: check **Maximum executor launches per job** before turning the option on. Job
 details shows the verdict; its findings are the opinion of a model.
 Guarded progress commits can be pushed when `delivery.publish_checkpoints` is
@@ -293,7 +293,7 @@ the job; the result is a suggestion to check, not evidence.
 
 `VERIFICATION_REJECTED` and `VERIFICATION_UNAVAILABLE` stop only jobs without human
 approval. Nothing was published. Retry gives the findings of a rejected candidate to the
-implementer, and repeats only the verification of an unavailable one. In an AEGIS job a correction
+implementer, and repeats only the AI review of an unavailable one. In an AEGIS job a correction
 takes two launches, because the agent first returns its closed task to validate. When the verdict is
 wrong, turn on human approval before Retry: the job then presents the candidate with its
 verdict, and a person decides.

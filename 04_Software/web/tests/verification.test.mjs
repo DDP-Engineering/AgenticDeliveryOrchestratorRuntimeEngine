@@ -72,6 +72,23 @@ test("a message during a verification is explained in four languages",()=>{
   assert.ok(!/\bjob/i.test(instructionCopy.ro.verifying+instructionCopy.ro.undelivered+conversationCopy.ro.verifier));
 });
 
+test("people read AI review and never a verification",()=>{
+  const names={en:"AI review",fr:"Revue IA",de:"KI-Review",ro:"Review AI"};
+  const old=/v[eé]rif|prüf/i;
+  for(const locale of locales){
+    const name=names[locale],events=jobDetailsCopy[locale].events;
+    assert.equal(verificationCopy[locale].title,name);
+    assert.equal(messages[locale].verifyStage,name);
+    assert.equal(implementationSettingLabel("verifier.enabled",locale),name);
+    const shown=[JSON.stringify(verificationCopy[locale]),errorMessages[locale].verification_corrupt,instructionCopy[locale].verifying,conversationCopy[locale].verifier,
+      ...Object.keys(events).filter(name=>name.startsWith("verification-")).map(name=>events[name]),
+      ...["enabled","model","thinking","max_rounds","timeout_seconds"].map(name=>implementationSettingLabel(`verifier.${name}`,locale))];
+    for(const value of shown)assert.doesNotMatch(value,old,locale);
+    const jobs=readFileSync(new URL(`../src/help/content/${locale}/jobs.md`,import.meta.url),"utf8");
+    assert.ok(jobs.includes(`## ${name} {#verification}`),locale);
+  }
+});
+
 test("the help explains the option, its cost, the choice of the model and the launch limit",()=>{
   const words={en:[/tokens/,/more launch\b/,/a model other than the one that implements/,/launch limit/],
     fr:[/jetons/,/lancement de plus/,/un autre modèle que celui qui réalise/,/limite de lancements/],

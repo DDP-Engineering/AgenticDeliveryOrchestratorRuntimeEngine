@@ -59,12 +59,12 @@ Open its details and read the recorded failure or requested clarification. Check
 the host and saved configuration before using Retry. Approval applies to the
 exact displayed candidate; changed work can require fresh review.
 
-`VERIFICATION_REJECTED` means that the second model found blocking problems; the failure
-comment and Job details list them. `VERIFICATION_UNAVAILABLE` means that there is no valid verdict;
+`VERIFICATION_REJECTED` means that the second model of the AI review found blocking problems; the failure
+comment and Job details list them. `VERIFICATION_UNAVAILABLE` means that the AI review gave no valid verdict;
 both name the reason, for example the time limit, the provider sign-in or a used-up budget.
-Correct that cause before Retry. "The candidate changed during the verification" usually means
+Correct that cause before Retry. "The candidate changed during the AI review" usually means
 that a process started by the agent still writes files; ignore or stop writing them. See
-[Verification before PR](Configuration_Reference.md#verification-before-pr).
+[AI review](Configuration_Reference.md#ai-review).
 
 Pausing monitoring stops new automatic pickup. Use job actions explicitly to
 cancel or release existing work. Keep evidence and worktrees while diagnosing a

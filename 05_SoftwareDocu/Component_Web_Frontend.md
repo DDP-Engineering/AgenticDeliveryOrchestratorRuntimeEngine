@@ -110,7 +110,7 @@ While the live session is a verifier, Send now is off and a note says who gets a
 message that is still queued when the job no longer works says that no session received it.
 
 A session of the verification has the stage `verify` and its own name in the selector. Its author is
-Verifier, and its texts are shown without Markdown, because they repeat ticket, diff and findings.
+AI reviewer, and its texts are shown without Markdown, because they repeat ticket, diff and findings.
 The draft remains local until submission; acknowledgement updates the durable
 instruction status. See [Instructions](Component_Instructions.md) for delivery
 semantics and crash boundaries. Green primary buttons and outlined secondary
@@ -136,7 +136,7 @@ saved. Turning it off drops their unsaved drafts, so a hidden value can neither 
 saved nor block Save. The offered levels follow the model being edited; the server
 validates the saved pair.
 
-The **Verification before PR** switch works the same way and stands with the publication settings.
+The **AI review** switch works the same way and stands with the publication settings.
 It shows model, reasoning effort, correction rounds and time limit of the
 [verification](Component_Verification.md). Changing the switch asks for confirmation as a change of
 the publication policy.

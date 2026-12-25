@@ -26,13 +26,13 @@ CONTEXT = "verify"
 DIFF_FILE = "verify.diff"
 DIFF_BYTES = 1024 * 1024
 PASS, CHANGES, NOT_COMPLETED = "pass", "changes_requested", "not_completed"
-#: Why a verification is not completed, as people read it. The last seven are the failure
-#: classes of `GateRun.failure`.
+#: Why a verification is not completed, as people read it; for them it is the AI review. The last
+#: seven are the failure classes of `GateRun.failure`.
 REASONS = {
     "timeout": "time limit reached",
     "launch-budget": "launch budget reached",
     "budget": "active time or cost budget reached",
-    "changed": "the candidate changed during the verification",
+    "changed": "the candidate changed during the AI review",
     "invalid-answer": "the model gave no valid verdict",
     "session-failed": "the session failed",
     "subscription": "the provider refused the subscription",
@@ -317,15 +317,16 @@ def verdict_text(record: dict[str, Any], limit: int) -> str:
     Describe a verification for a comment, a MR/PR or a failure message.
     record: Record from `saved_record` or `new_record`.
     limit: Largest length of the result, at least 500 characters.
-    Returns: One sentence in ADORE's words. A verdict adds its summary and findings as an
+    Returns: A few sentences in ADORE's words. A verdict adds its summary and findings as an
                 indented literal block, the blocking ones first.
     """
     model = f" (`{record['model']}`)" if record["model"] else ""
     state = {PASS: "passed", CHANGES: "changes requested"}.get(
         record["result"], f"not completed: {REASONS.get(record['reason'], '')}")
-    head = f"Model verification: {state}{model}. ADORE ran no repository tests."
+    tests = "ADORE ran no repository tests."
     if record["result"] == NOT_COMPLETED:
-        return head
+        return f"AI review: {state}{model}. {tests}"
+    head = f"AI review: {state}{model}. This is a model's opinion. {tests}"
     parts = [record["summary"]]
     for severity, title in (("blocking", "Blocking findings"), ("note", "Notes")):
         found = [item for item in record["findings"] if item["severity"] == severity]

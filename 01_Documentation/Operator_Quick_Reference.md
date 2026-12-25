@@ -91,7 +91,7 @@ and network access.
 |---|---|
 | Answer clarification | Add a ticket comment and the answered label; monitoring resumes the workflow. |
 | `diagnose <run-id>` | Ask the project's model why a failed job failed; the job stays unchanged. |
-| `retry <run-id>` | Reset the active stage counter; retain work, history and consumed budget. After `VERIFICATION_UNAVAILABLE` only the verification runs again; after `VERIFICATION_REJECTED` the implementer gets the findings. |
+| `retry <run-id>` | Reset the active stage counter; retain work, history and consumed budget. After `VERIFICATION_UNAVAILABLE` only the AI review runs again; after `VERIFICATION_REJECTED` the implementer gets the findings. |
 | **Restart job** for a cancelled job | Keep history and admit a fresh execution with the selected workflow. |
 | `cancel <run-id>` | Request stopping the job; wait for confirmation before changing resources. |
 | `reset <run-id> --to <stage> --force` | Correct ADORE's stage pointer after verifying evidence; never edit the AEGIS journal. |

@@ -153,7 +153,7 @@ test("a verification is a stage of its launch only, never of the job", async () 
     for (const event of ["gate-started", "stage-failed", "verification-result"]) assert.throws(() => detailOf({ ...row, timeline: [{ ...launch, event }] }), event);
   }
   const labels = ["en", "fr", "de", "ro"].map(locale => workflowStageLabel("verify", "aegis", key => messages[locale][key]));
-  assert.deepEqual(labels, ["Verification", "Vérification", "Prüfung", "Verificare"]);
+  assert.deepEqual(labels, ["AI review", "Revue IA", "KI-Review", "Review AI"]);
 });
 
 test("direct stage labels and timeline use the interface terms in every locale", async () => {

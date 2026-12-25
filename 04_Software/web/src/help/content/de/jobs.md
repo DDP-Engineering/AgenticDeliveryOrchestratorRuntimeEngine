@@ -41,27 +41,27 @@ Liste und Jobseite zeigen **Workflow**: **AEGIS** oder **Direkt**, wie für den 
 
 Direkte **Implementierung** nutzt `build` aus `workflow.stage_timeout_overrides`, sonst `budgets.per_gate_timeout_seconds`. **Validierung** (`validate`) speichert den Kandidaten zur Freigabe ohne separaten Testbefehl.
 
-## Prüfung vor dem PR {#verification}
+## KI-Review {#verification}
 
-Ist **Prüfung vor dem PR** in den [Einstellungen](/help/settings#groups) eingeschaltet, vergleicht eine zweite Modellsitzung die fertige Änderung eines Jobs mit dem Ticket, mit und ohne AEGIS, bevor jemand um Freigabe gebeten und bevor sie veröffentlicht wird. Die Sitzung kann Dateien lesen und durchsuchen, aber nichts ändern oder ausführen. ADORE führt keine Repository-Tests aus.
+Ist **KI-Review** in den [Einstellungen](/help/settings#groups) eingeschaltet, vergleicht eine zweite Modellsitzung die fertige Änderung eines Jobs mit dem Ticket, mit und ohne AEGIS, bevor jemand um Freigabe gebeten und bevor sie veröffentlicht wird. Die Sitzung kann Dateien lesen und durchsuchen, aber nichts ändern oder ausführen. ADORE führt keine Repository-Tests aus.
 
 | Urteil | Was geschieht |
 |---|---|
 | Bestanden | Der Auftrag läuft weiter: Er wartet auf Freigabe oder wird veröffentlicht. |
-| Änderungen verlangt | Der Agent erhält die Befunde und korrigiert die Änderung, und die neue Änderung wird erneut geprüft. Ein direkter Job kehrt dafür zur **Implementierung** zurück. In einem AEGIS-Job führt der Agent die geschlossene Aufgabe zuerst zur **Validierung** zurück und schließt sie nach der Korrektur wieder. Ist keine Korrekturrunde übrig, wartet die Änderung mit den Befunden an erster Stelle auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
-| Nicht abgeschlossen | Es gibt kein gültiges Urteil, etwa wegen eines Zeitlimits, eines Anbieterfehlers oder einer Änderung während der Prüfung. Die Änderung wartet mit dem Grund auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
+| Änderungen verlangt | Der Agent erhält die Befunde und korrigiert die Änderung, und das KI-Review läuft für die neue Änderung erneut. Ein direkter Job kehrt dafür zur **Implementierung** zurück. In einem AEGIS-Job führt der Agent die geschlossene Aufgabe zuerst zur **Validierung** zurück und schließt sie nach der Korrektur wieder. Ist keine Korrekturrunde übrig, wartet die Änderung mit den Befunden an erster Stelle auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
+| Nicht abgeschlossen | Es gibt kein gültiges Urteil, etwa wegen eines Zeitlimits, eines Anbieterfehlers oder einer Änderung während des KI-Reviews. Die Änderung wartet mit dem Grund auf Freigabe. Ohne menschliche Freigabe stoppt der Auftrag. |
 
 Eine Korrektur eines AEGIS-Jobs braucht zwei Starts: Einer führt die Aufgabe zurück, einer korrigiert die Änderung. Sind weniger übrig, ist das Urteil endgültig. Bei einem AEGIS-Job erhält die Sitzung auch die in der Aufgabe festgehaltenen Abweichungen. Eine festgehaltene Abweichung ist für sich allein kein Grund, die Änderung abzulehnen.
 
 Das Urteil steht auf der Jobseite, im Freigabekommentar des Tickets und in der Beschreibung des PR/MR.
 
-**Wiederholen** nach `VERIFICATION_UNAVAILABLE` wiederholt nur die Prüfung. Nach `VERIFICATION_REJECTED` erhält der Agent die Befunde für eine weitere Korrektur.
+**Wiederholen** nach `VERIFICATION_UNAVAILABLE` wiederholt nur das KI-Review. Nach `VERIFICATION_REJECTED` erhält der Agent die Befunde für eine weitere Korrektur.
 
 > Ein bestandenes Urteil ist die Meinung eines Modells und kann falsch sein. Über den Merge entscheidet weiterhin eine Person.
 
 ### Urteil auf der Jobseite {#verdict}
 
-**Jobdetails** zeigt den Bereich **Prüfung durch ein Modell**, während eine Prüfung läuft und danach. Der Bereich bleibt, wenn die Option später ausgeschaltet wird. Ein Job ohne Prüfung hat keinen solchen Bereich.
+**Jobdetails** zeigt den Bereich **KI-Review**, während ein KI-Review läuft und danach. Der Bereich bleibt, wenn die Option später ausgeschaltet wird. Ein Job ohne KI-Review hat keinen solchen Bereich.
 
 - **Läuft**: Ein zweites Modell vergleicht die Änderung mit dem Ticket.
 - **Bestanden** oder **Änderungen verlangt**: Zusammenfassung, Modell, Zeit und die Korrekturen vor diesem Ergebnis. Zuerst kommen die blockierenden Befunde, dann die Hinweise, jeweils mit Datei, Zeile, Problem und erwartetem Ergebnis.
@@ -71,7 +71,7 @@ Während der Agent die Änderung korrigiert, sagt der Bereich das und zeigt das 
 
 ### Kosten und Wahl des Modells {#verification-cost}
 
-Jede Prüfung ist ein weiterer Start und eine vollständige Modellsitzung. Sie liest das Ticket, die Änderung und Dateien des Repositorys; eine große Änderung verbraucht daher mehr Token. Sie zählt zu den Starts, der aktiven Zeit und den Kosten des Auftrags, und der Modellanbieter kann sie berechnen.
+Jedes KI-Review ist ein weiterer Start und eine vollständige Modellsitzung. Es liest das Ticket, die Änderung und Dateien des Repositorys; eine große Änderung verbraucht daher mehr Token. Es zählt zu den Starts, der aktiven Zeit und den Kosten des Auftrags, und der Modellanbieter kann es berechnen.
 
 | Verlauf des Jobs | Direkter Job | AEGIS-Job |
 |---|---|---|
@@ -80,9 +80,9 @@ Jede Prüfung ist ein weiterer Start und eine vollständige Modellsitzung. Sie l
 
 Eine wiederholte Sitzung, etwa nach einem Netzwerkfehler, kostet einen Start mehr.
 
-Wählen Sie als **Modell der Prüfung** ein anderes Modell als das, das die Änderung umsetzt. Dasselbe Modell übersieht seine eigenen Fehler leicht ein zweites Mal.
+Wählen Sie als **Modell des KI-Reviews** ein anderes Modell als das, das die Änderung umsetzt. Dasselbe Modell übersieht seine eigenen Fehler leicht ein zweites Mal.
 
-> Prüfen Sie vor dem Einschalten **Maximale Executor-Starts je Auftrag** in den Einstellungen. Ist kein Start mehr übrig, wird die Prüfung nicht abgeschlossen, und ohne menschliche Freigabe stoppt der Auftrag.
+> Prüfen Sie vor dem Einschalten **Maximale Executor-Starts je Auftrag** in den Einstellungen. Ist kein Start mehr übrig, wird das KI-Review nicht abgeschlossen, und ohne menschliche Freigabe stoppt der Auftrag.
 
 ## Klärung {#clarification}
 
@@ -182,7 +182,7 @@ Die Detailansicht ersetzt ihre Ursprungsliste. **Aktivität**, **Agentensitzunge
 
 **Agentensitzungen** öffnet die aktuelle oder zuletzt abgeschlossene Sitzung. Die Unterhaltung zeigt die ursprüngliche Anweisung, Agentenantworten, Benutzernachrichten sowie ausklappbare Werkzeugaufrufe und Ergebnisse. Antworten verwenden lesbares Markdown. Nachrichten erscheinen direkt mit einer Autorenzeile; Überlegungen und Werkzeuge lassen sich aufklappen. Der Verbrauch bleibt rechts.
 
-Pi behält ein Implementierungsgespräch für den Job über Phasen, Fortsetzungen und Korrekturen hinweg. Prozesse können an Kontrollpunkten neu starten; das Gespräch wird mit Kontext und automatischer Komprimierung durch Pi fortgesetzt. Die Auswahl zeigt weiterhin gespeicherte Versuche mit jeweils neuer Aktivität und Nutzung. Unabhängige Prüfungen verwenden getrennte Kontexte, wenn die Prüfrichtlinie des Repositorys dies verlangt. Auch eine Sitzung der [Prüfung vor dem PR](#verification) ist getrennt. Die Auswahl nennt sie **Prüfung**, während sie läuft und nach ihrem Ende, und zeigt ihren Text ohne Formatierung.
+Pi behält ein Implementierungsgespräch für den Job über Phasen, Fortsetzungen und Korrekturen hinweg. Prozesse können an Kontrollpunkten neu starten; das Gespräch wird mit Kontext und automatischer Komprimierung durch Pi fortgesetzt. Die Auswahl zeigt weiterhin gespeicherte Versuche mit jeweils neuer Aktivität und Nutzung. Unabhängige Prüfungen verwenden getrennte Kontexte, wenn die Prüfrichtlinie des Repositorys dies verlangt. Auch eine Sitzung des [KI-Reviews](#verification) ist getrennt. Die Auswahl nennt sie **KI-Review**, während sie läuft und nach ihrem Ende, und zeigt ihren Text ohne Formatierung.
 
 Sitzung, Auswahl und Live-Aktivität stehen in einer Zeile direkt über der Unterhaltung und nutzen deren Breite. Die Unterhaltung nutzt die verfügbare Bildschirmhöhe und scrollt bei neuen Nachrichten intern. Die Sendeschaltflächen stehen auf breiten Bildschirmen rechts neben dem Textfeld, auf schmalen darunter.
 
@@ -200,7 +200,7 @@ Die Nachricht erscheint mit **Wartend**, **Vom Agenten empfangen** oder einem Fe
 
 Unbestätigte Anweisungen bleiben für eine spätere Sitzung eingereiht. Bestätigter Empfang wird im Job gespeichert und im Ticket veröffentlicht; vorübergehende Kommentarfehler werden unabhängig erneut versucht.
 
-Ein prüfendes Modell erhält keine Nachrichten. Während es läuft, ist nur **Nachricht einreihen** verfügbar, und ADORE übergibt die Nachricht der nächsten Sitzung des Agenten. Besteht die Änderung die Prüfung, gibt es vielleicht keine. Die Nachricht bleibt dann **Wartend**, und die Unterhaltung sagt, dass keine Sitzung sie erhalten hat.
+Ein KI-Review erhält keine Nachrichten. Während es läuft, ist nur **Nachricht einreihen** verfügbar, und ADORE übergibt die Nachricht der nächsten Sitzung des Agenten. Besteht die Änderung das KI-Review, gibt es vielleicht keine. Die Nachricht bleibt dann **Wartend**, und die Unterhaltung sagt, dass keine Sitzung sie erhalten hat.
 
 ## Jobbudgets {#budgets}
 

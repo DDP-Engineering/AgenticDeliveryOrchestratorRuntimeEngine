@@ -16,6 +16,8 @@ differs. ADORE never edits the AEGIS journal. No repository tests run.
 
 ## Invariants
 
+- Texts for people say AI review (Revue IA, KI-Review, Review AI); code, keys, codes, events and archives
+  say verification or verifier.
 - Off means the same launches, evidence and texts as without the component.
 - A verdict that authorizes or is shown goes through `current_record(evidence, fingerprint, target)`.
 - The answer comes from `GateRun.final_message`, never from the agent-writable recording. Parse first,

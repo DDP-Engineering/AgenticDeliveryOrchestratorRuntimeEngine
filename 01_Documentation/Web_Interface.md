@@ -154,8 +154,8 @@ queueing remains available for a working job; historical conversations are read-
 A queued/received/failed status describes delivery, not completed implementation.
 Empty messages disable sending. Invalid input is explained when submitting.
 
-A session of the [verification](Configuration_Reference.md#verification-before-pr) appears in the
-selector as **Verification**, live and after it ended. A verifier gets no messages: while it runs only
+A session of the [AI review](Configuration_Reference.md#ai-review) appears in the
+selector as **AI review**, live and after it ended. It gets no messages: while it runs only
 Queue message is available, and the agent's next session gets the message. If the change passes there may be
 no such session; the message then stays queued, and the conversation says so.
 
@@ -178,13 +178,13 @@ The text comes from a model and can be wrong. It is plain text: links in it are 
 no step is performed. **Diagnose again** starts one more run while the setting is on; everyone
 who may use Retry on the project can use it. Retry and Delete work while a diagnosis runs.
 
-**Model verification** stands after it when a second model checked the change of this job, or checks
+**AI review** stands after it when a second model checked the change of this job, or checks
 it now. It is marked **Opinion of a model** and shows **Passed**, **Changes requested** or **Not
 completed** with the reason, then the summary, the model, the corrections made before this result and the
 time. Blocking findings come first, then notes, each with file, line, problem and expected result. The panel
 says so when the agent is correcting the change because of this verdict, and when the result is for an
 earlier candidate. ADORE ran no repository tests for it. Its texts come from a model, can be wrong and
-are plain text. The panel stays after the option was turned off; a job without a verification has none.
+are plain text. The panel stays after the option was turned off; a job without an AI review has none.
 
 Diagnostic starts collapsed and contains internal IDs, current-stage failures,
 preparation/direct evidence and the latest normalized executor output. It does
@@ -216,10 +216,10 @@ settings; developers retain authorized non-secret read-only information.
 shows its model, reasoning effort and time limit. It is off by default and sends job evidence to
 the model provider; see [Failure diagnosis](Configuration_Reference.md#failure-diagnosis).
 
-**Verification before PR**, with the publication settings, lets a second model compare each
+**AI review**, with the publication settings, lets a second model compare each
 finished change with its ticket, in AEGIS and Direct jobs, and shows its model, reasoning effort, correction
 rounds and time limit. It is off by default. The verdict stands on the job page, in the approval comment and
-in the PR/MR description; see [Verification before PR](Configuration_Reference.md#verification-before-pr).
+in the PR/MR description; see [AI review](Configuration_Reference.md#ai-review).
 
 Review/apply binds the proposed values to the current configuration revision.
 Important changes require monitoring paused, no conflicting work and confirmed

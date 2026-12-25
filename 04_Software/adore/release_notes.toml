@@ -18,8 +18,8 @@ text = { en = "A model can explain on the job page why a job failed. Turn it on 
 
 [[release.entry]]
 category = "new"
-topic = { en = "Verification before PR", fr = "Vérification avant la PR", de = "Prüfung vor dem PR", ro = "Verificare înainte de PR" }
-text = { en = "A second model can check a job’s change. The job page shows its verdict; ADORE runs no tests.", fr = "Un second modèle peut vérifier la modification. Son verdict est sur la page ; aucun test exécuté.", de = "Ein zweites Modell kann die Änderung prüfen. Die Jobseite zeigt das Urteil; ADORE testet nicht.", ro = "Un al doilea model poate verifica modificarea. Verdictul e pe pagina lucrării; ADORE nu testează." }
+topic = { en = "AI review", fr = "Revue IA", de = "KI-Review", ro = "Review AI" }
+text = { en = "A second model can review a job’s change. The job page shows its verdict; ADORE runs no tests.", fr = "Un second modèle peut examiner la modification. Son verdict est sur la page ; aucun test exécuté.", de = "Ein zweites Modell kann die Änderung bewerten. Die Jobseite zeigt das Urteil; ADORE testet nicht.", ro = "Un al doilea model poate analiza modificarea. Verdictul e pe pagina lucrării; ADORE nu testează." }
 
 [[release.entry]]
 category = "fixed"

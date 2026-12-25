@@ -41,27 +41,27 @@ La liste et le détail affichent **Workflow** : **AEGIS** ou **Direct**, selon l
 
 **Implémentation** directe utilise la limite `build` dans `workflow.stage_timeout_overrides`, sinon `budgets.per_gate_timeout_seconds`. **Validation** (`validate`) enregistre le candidat pour approbation sans commande de test séparée.
 
-## Vérification avant la PR {#verification}
+## Revue IA {#verification}
 
-Avec **Vérification avant la PR** activée dans les [Paramètres](/help/settings#groups), une seconde session de modèle compare la modification terminée d’un travail à son ticket, avec ou sans AEGIS, avant toute demande d’approbation et avant la publication. Elle peut lire et chercher dans les fichiers, mais ne peut rien modifier ni exécuter. ADORE n’exécute aucun test du dépôt.
+Avec **Revue IA** activée dans les [Paramètres](/help/settings#groups), une seconde session de modèle compare la modification terminée d’un travail à son ticket, avec ou sans AEGIS, avant toute demande d’approbation et avant la publication. Elle peut lire et chercher dans les fichiers, mais ne peut rien modifier ni exécuter. ADORE n’exécute aucun test du dépôt.
 
 | Verdict | Ce qui se passe |
 |---|---|
 | Réussie | Le travail continue : il attend l’approbation ou est publié. |
-| Modifications demandées | L’agent reçoit les constats et corrige la modification, puis la nouvelle modification est vérifiée à son tour. Un travail direct revient pour cela à **Implémentation**. Dans un travail AEGIS, l’agent renvoie d’abord la tâche close à **Validation**, puis la clôt à nouveau après la correction. Sans tour de correction restant, la modification attend l’approbation avec les constats en premier. Sans approbation humaine, le travail s’arrête. |
-| Non terminée | Il n’y a pas de verdict valable, par exemple à cause d’une limite de temps, d’une erreur du fournisseur ou d’un changement fait pendant la vérification. La modification attend l’approbation avec la raison. Sans approbation humaine, le travail s’arrête. |
+| Modifications demandées | L’agent reçoit les constats et corrige la modification, puis la nouvelle modification passe à son tour par la revue IA. Un travail direct revient pour cela à **Implémentation**. Dans un travail AEGIS, l’agent renvoie d’abord la tâche close à **Validation**, puis la clôt à nouveau après la correction. Sans tour de correction restant, la modification attend l’approbation avec les constats en premier. Sans approbation humaine, le travail s’arrête. |
+| Non terminée | Il n’y a pas de verdict valable, par exemple à cause d’une limite de temps, d’une erreur du fournisseur ou d’un changement fait pendant la revue IA. La modification attend l’approbation avec la raison. Sans approbation humaine, le travail s’arrête. |
 
 Une correction d’un travail AEGIS prend deux lancements : l’un renvoie la tâche, l’autre corrige la modification. S’il en reste moins, le verdict est définitif. Pour un travail AEGIS, la session reçoit aussi les écarts consignés dans la tâche. Un écart consigné n’est pas à lui seul une raison de refuser la modification.
 
 Le verdict figure sur la page du travail, dans le commentaire d’approbation du ticket et dans la description de la PR/MR.
 
-**Réessayer** après `VERIFICATION_UNAVAILABLE` ne répète que la vérification. Après `VERIFICATION_REJECTED`, l’agent reçoit les constats pour une correction de plus.
+**Réessayer** après `VERIFICATION_UNAVAILABLE` ne répète que la revue IA. Après `VERIFICATION_REJECTED`, l’agent reçoit les constats pour une correction de plus.
 
 > Un verdict favorable est l’avis d’un modèle et peut être faux. Une personne décide toujours de la fusion.
 
 ### Verdict sur la page du travail {#verdict}
 
-**Détails du travail** affiche le panneau **Vérification par un modèle** pendant et après une vérification. Le panneau reste visible si l’option est désactivée plus tard. Un travail sans vérification n’a pas de panneau.
+**Détails du travail** affiche le panneau **Revue IA** pendant et après une revue IA. Le panneau reste visible si l’option est désactivée plus tard. Un travail sans revue IA n’a pas de panneau.
 
 - **En cours** : un second modèle compare la modification au ticket.
 - **Réussie** ou **Modifications demandées** : le résumé, le modèle, l’heure et les corrections faites avant ce résultat. Les constats bloquants viennent d’abord, puis les remarques, chacun avec son fichier, sa ligne, le problème et le résultat attendu.
@@ -71,7 +71,7 @@ Pendant que l’agent corrige la modification, le panneau l’indique et montre 
 
 ### Coût et choix du modèle {#verification-cost}
 
-Chaque vérification est un lancement de plus et une session de modèle complète. Elle lit le ticket, la modification et des fichiers du dépôt ; une grande modification consomme donc plus de jetons. Elle compte dans les lancements, le temps actif et le coût du travail, et le fournisseur du modèle peut la facturer.
+Chaque revue IA est un lancement de plus et une session de modèle complète. Elle lit le ticket, la modification et des fichiers du dépôt ; une grande modification consomme donc plus de jetons. Elle compte dans les lancements, le temps actif et le coût du travail, et le fournisseur du modèle peut la facturer.
 
 | Déroulement du travail | Travail direct | Travail AEGIS |
 |---|---|---|
@@ -80,9 +80,9 @@ Chaque vérification est un lancement de plus et une session de modèle complèt
 
 Une session répétée, par exemple après une erreur réseau, ajoute un lancement.
 
-Pour **Modèle de la vérification**, choisissez un autre modèle que celui qui réalise la modification. Le même modèle laisse facilement passer ses propres erreurs une seconde fois.
+Pour **Modèle de la revue IA**, choisissez un autre modèle que celui qui réalise la modification. Le même modèle laisse facilement passer ses propres erreurs une seconde fois.
 
-> Avant d’activer l’option, vérifiez **Nombre maximal de lancements de l’exécuteur par tâche** dans les Paramètres. S’il ne reste aucun lancement, la vérification n’est pas terminée et, sans approbation humaine, le travail s’arrête.
+> Avant d’activer l’option, vérifiez **Nombre maximal de lancements de l’exécuteur par tâche** dans les Paramètres. S’il ne reste aucun lancement, la revue IA n’est pas terminée et, sans approbation humaine, le travail s’arrête.
 
 ## Clarification {#clarification}
 
@@ -182,7 +182,7 @@ Le détail remplace sa liste d’origine. **Activité**, **Sessions de l’agent
 
 **Sessions de l’agent** ouvre la session actuelle ou la dernière session terminée. La conversation montre la consigne initiale, les réponses de l’agent, les messages utilisateur et les appels/résultats d’outils dépliables. Les réponses utilisent Markdown. Les messages apparaissent directement avec un seul auteur ; le raisonnement et les outils peuvent être dépliés. La consommation reste dans le panneau droit.
 
-Pi conserve une conversation d’implémentation pour le travail entre étapes, reprises et corrections. Les processus peuvent redémarrer aux points de contrôle ; la conversation reprend avec son contexte et la compaction automatique de Pi. Le sélecteur montre toujours les tentatives enregistrées, avec leur nouvelle activité et consommation uniquement. Les revues indépendantes utilisent des contextes séparés si la politique du dépôt l’exige. Une session de la [vérification](#verification) est séparée elle aussi. Le sélecteur la nomme **Vérification**, pendant et après son déroulement, et son texte s’affiche sans mise en forme.
+Pi conserve une conversation d’implémentation pour le travail entre étapes, reprises et corrections. Les processus peuvent redémarrer aux points de contrôle ; la conversation reprend avec son contexte et la compaction automatique de Pi. Le sélecteur montre toujours les tentatives enregistrées, avec leur nouvelle activité et consommation uniquement. Les revues indépendantes utilisent des contextes séparés si la politique du dépôt l’exige. Une session de la [revue IA](#verification) est séparée elle aussi. Le sélecteur la nomme **Revue IA**, pendant et après son déroulement, et son texte s’affiche sans mise en forme.
 
 Session, son sélecteur et l’activité en direct partagent une ligne juste au-dessus de la conversation, sur sa largeur. La conversation tient dans la hauteur disponible et défile à l’intérieur à l’arrivée des messages. Les boutons d’envoi sont à droite du champ sur grand écran et dessous sur petit écran.
 
@@ -200,7 +200,7 @@ Le message apparaît dans la conversation avec **En attente**, **Reçu par l’a
 
 Les instructions non confirmées restent en attente pour une session ultérieure. La réception confirmée est conservée dans le travail et publiée sur le ticket ; les échecs temporaires du commentaire sont réessayés séparément.
 
-Un vérificateur ne reçoit aucun message. Pendant sa session, seul **Mettre en attente** est disponible, et ADORE remet le message à la prochaine session de l’agent. Si la modification est acceptée, il se peut qu’il n’y en ait pas. Le message reste alors **En attente**, et la conversation dit qu’aucune session ne l’a reçu.
+Une revue IA ne reçoit aucun message. Pendant sa session, seul **Mettre en attente** est disponible, et ADORE remet le message à la prochaine session de l’agent. Si la revue IA est réussie, il se peut qu’il n’y en ait pas. Le message reste alors **En attente**, et la conversation dit qu’aucune session ne l’a reçu.
 
 ## Budgets du travail {#budgets}
 

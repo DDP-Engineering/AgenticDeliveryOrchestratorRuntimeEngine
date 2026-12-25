@@ -41,27 +41,27 @@ The list and job page show **Workflow**: **AEGIS** or **Direct**, as recorded fo
 
 Direct **Implementation** uses the `build` override in `workflow.stage_timeout_overrides`, falling back to `budgets.per_gate_timeout_seconds`. **Validation** (`validate`) records the candidate for approval without running a separate test command.
 
-## Verification before PR {#verification}
+## AI review {#verification}
 
-With **Verification before PR** on in [Settings](/help/settings#groups), a second model session compares the finished change of a job with its ticket, with AEGIS and without it, before anybody is asked to approve it and before it is published. The session can read and search the files, but not change or run anything. ADORE runs no repository tests.
+With **AI review** on in [Settings](/help/settings#groups), a second model session compares the finished change of a job with its ticket, with AEGIS and without it, before anybody is asked to approve it and before it is published. The session can read and search the files, but not change or run anything. ADORE runs no repository tests.
 
 | Verdict | What happens |
 |---|---|
 | Passed | The job goes on: it waits for approval or is published. |
-| Changes requested | The agent gets the findings and corrects the change, and the new change is verified again. A direct job returns to **Implementation** for that. In an AEGIS job the agent first returns the closed task to **Validate**, and closes it again after the correction. When no correction round is left, the change waits for approval with the findings first. Without human approval the job stops. |
-| Not completed | There is no valid verdict, for example because of a time limit, a provider error or a change that was made during the verification. The change waits for approval with the reason. Without human approval the job stops. |
+| Changes requested | The agent gets the findings and corrects the change, and the AI review runs again for the new change. A direct job returns to **Implementation** for that. In an AEGIS job the agent first returns the closed task to **Validate**, and closes it again after the correction. When no correction round is left, the change waits for approval with the findings first. Without human approval the job stops. |
+| Not completed | There is no valid verdict, for example because of a time limit, a provider error or a change that was made during the AI review. The change waits for approval with the reason. Without human approval the job stops. |
 
 A correction of an AEGIS job takes two launches: one returns the task, one corrects the change. When fewer are left, the verdict is final. For an AEGIS job the session also gets the deviations that the task records. A recorded deviation is no reason to reject the change by itself.
 
 The verdict stands on the job page, in the approval comment on the ticket and in the description of the PR/MR.
 
-**Retry** after `VERIFICATION_UNAVAILABLE` repeats only the verification. After `VERIFICATION_REJECTED` the agent gets the findings for one more correction.
+**Retry** after `VERIFICATION_UNAVAILABLE` repeats only the AI review. After `VERIFICATION_REJECTED` the agent gets the findings for one more correction.
 
 > A passing verdict is the opinion of a model and can be wrong. A person still decides whether to merge.
 
 ### Verdict on the job page {#verdict}
 
-**Job details** shows the panel **Model verification** while a verification runs and after it. The panel stays when the option is turned off later. A job without a verification has no panel.
+**Job details** shows the panel **AI review** while an AI review runs and after it. The panel stays when the option is turned off later. A job without an AI review has no panel.
 
 - **Running**: a second model compares the change with the ticket.
 - **Passed** or **Changes requested**: the summary, the model, the time and the corrections made before this result. Blocking findings come first, then notes, each with its file, line, problem and expected result.
@@ -71,7 +71,7 @@ While the agent corrects the change, the panel says so and shows the verdict tha
 
 ### Cost and choice of the model {#verification-cost}
 
-Each verification is one more launch and a complete model session. It reads the ticket, the change and files of the repository, so a large change uses more tokens. It counts toward the launches, active time and cost of the job, and the model provider may charge for it.
+Each AI review is one more launch and a complete model session. It reads the ticket, the change and files of the repository, so a large change uses more tokens. It counts toward the launches, active time and cost of the job, and the model provider may charge for it.
 
 | Course of the job | Direct job | AEGIS job |
 |---|---|---|
@@ -80,9 +80,9 @@ Each verification is one more launch and a complete model session. It reads the 
 
 A repeated session, for example after a network error, adds a launch.
 
-For **Verification model**, choose a model other than the one that implements the change. The same model easily misses its own mistakes a second time.
+For **AI review model**, choose a model other than the one that implements the change. The same model easily misses its own mistakes a second time.
 
-> Before you turn the option on, check **Maximum executor launches per job** in Settings. When no launch is left, the verification is not completed, and without human approval the job stops.
+> Before you turn the option on, check **Maximum executor launches per job** in Settings. When no launch is left, the AI review is not completed, and without human approval the job stops.
 
 ## Clarification {#clarification}
 
@@ -182,7 +182,7 @@ The detail replaces its originating list while open. Above the title are **Activ
 
 **Agent sessions** opens the current session, or the latest completed session. The conversation shows the initial prompt, agent replies, user messages and expandable tool calls/results. Agent replies use readable Markdown. Messages appear inline with a single author label; reasoning and tools can be expanded. Usage remains in the right-hand Consumption panel.
 
-Pi keeps one implementation conversation for the job across stages, continuations and corrections. Processes can restart at checkpoints; the conversation resumes with its context and Pi's automatic compaction. The selector still shows recorded attempts, with only each attempt's new activity and usage. Independent reviews use separate contexts when the repository's review policy requires them. A session of the [verification](#verification) is separate too. The selector lists it as **Verification**, while it runs and after it ended, and shows its text without formatting.
+Pi keeps one implementation conversation for the job across stages, continuations and corrections. Processes can restart at checkpoints; the conversation resumes with its context and Pi's automatic compaction. The selector still shows recorded attempts, with only each attempt's new activity and usage. Independent reviews use separate contexts when the repository's review policy requires them. A session of the [AI review](#verification) is separate too. The selector lists it as **AI review**, while it runs and after it ended, and shows its text without formatting.
 
 Session, its selector and the live activity indicator share a row directly above the conversation, aligned with its width. The conversation fits the available screen height and scrolls internally as messages arrive. Send now and Queue message sit beside the message box on wide screens, below it on narrow screens.
 
@@ -200,7 +200,7 @@ Your message appears in the conversation with **Queued**, **Received by agent** 
 
 Unacknowledged instructions remain queued for a later session. Acknowledged delivery is saved in the job and posted to the ticket; temporary comment failures retry independently.
 
-A verifier gets no messages. While it runs, only **Queue message** is available, and ADORE gives the message to the agent's next session. If the change passes, there may be no such session. The message then stays **Queued**, and the conversation says that no session received it.
+An AI review gets no messages. While it runs, only **Queue message** is available, and ADORE gives the message to the agent's next session. If the change passes the AI review, there may be no such session. The message then stays **Queued**, and the conversation says that no session received it.
 
 ## Job budgets {#budgets}
 

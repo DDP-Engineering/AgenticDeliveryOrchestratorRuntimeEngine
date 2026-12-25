@@ -13,26 +13,26 @@ const unfinished = { ...rejected, result: "not_completed", reason: "timeout", su
 
 const texts: Record<Locale, { title: string; opinion: string; tests: string; running: string; passed: string; changes: string; timeout: string; interrupted: string;
   correcting: string; stopped: string; earlier: string; blocking: string; notes: string; line: string; expected: string; round: string; session: string; verifying: string; queue: string; undelivered: string }> = {
-  en: { title: "Model verification", opinion: "Opinion of a model", tests: "ADORE ran no repository tests.", running: "Running: a second model compares the change with the ticket.", passed: "Passed", changes: "Changes requested",
+  en: { title: "AI review", opinion: "Opinion of a model", tests: "ADORE ran no repository tests.", running: "Running: a second model compares the change with the ticket.", passed: "Passed", changes: "Changes requested",
     timeout: "Not completed: the time limit was reached.", interrupted: "Not completed: it was interrupted before its result was saved.",
     correcting: "The agent is correcting the change now. This verdict led to the correction.", stopped: "led to a correction that is not finished", earlier: "This result is for an earlier candidate.",
     blocking: "Blocking findings (1)", notes: "Notes (1)", line: "line 12", expected: "Expected result", round: "Corrections before this result",
-    session: "Verification · 1", verifying: "ADORE gives a queued message to the agent’s next session.", queue: "Queue message", undelivered: "No session received this message." },
-  fr: { title: "Vérification par un modèle", opinion: "Avis d’un modèle", tests: "ADORE n’a exécuté aucun des tests du dépôt.", running: "En cours : un second modèle compare la modification au ticket.", passed: "Réussie", changes: "Modifications demandées",
+    session: "AI review · 1", verifying: "ADORE gives a queued message to the agent’s next session.", queue: "Queue message", undelivered: "No session received this message." },
+  fr: { title: "Revue IA", opinion: "Avis d’un modèle", tests: "ADORE n’a exécuté aucun des tests du dépôt.", running: "En cours : un second modèle compare la modification au ticket.", passed: "Réussie", changes: "Modifications demandées",
     timeout: "Non terminée : la limite de temps est atteinte.", interrupted: "Non terminée : elle a été interrompue avant l’enregistrement de son résultat.",
     correcting: "L’agent corrige la modification en ce moment. Ce verdict est à l’origine de la correction.", stopped: "à l’origine d’une correction inachevée", earlier: "Ce résultat concerne un candidat précédent.",
     blocking: "Constats bloquants (1)", notes: "Remarques (1)", line: "ligne 12", expected: "Résultat attendu", round: "Corrections avant ce résultat",
-    session: "Vérification · 1", verifying: "ADORE remet un message en attente à la prochaine session de l’agent.", queue: "Mettre en attente", undelivered: "Aucune session n’a reçu ce message." },
-  de: { title: "Prüfung durch ein Modell", opinion: "Meinung eines Modells", tests: "ADORE hat keine Repository-Tests ausgeführt.", running: "Läuft: Ein zweites Modell vergleicht die Änderung mit dem Ticket.", passed: "Bestanden", changes: "Änderungen verlangt",
-    timeout: "Nicht abgeschlossen: Das Zeitlimit ist erreicht.", interrupted: "Nicht abgeschlossen: Sie wurde unterbrochen, bevor ihr Ergebnis gespeichert war.",
+    session: "Revue IA · 1", verifying: "ADORE remet un message en attente à la prochaine session de l’agent.", queue: "Mettre en attente", undelivered: "Aucune session n’a reçu ce message." },
+  de: { title: "KI-Review", opinion: "Meinung eines Modells", tests: "ADORE hat keine Repository-Tests ausgeführt.", running: "Läuft: Ein zweites Modell vergleicht die Änderung mit dem Ticket.", passed: "Bestanden", changes: "Änderungen verlangt",
+    timeout: "Nicht abgeschlossen: Das Zeitlimit ist erreicht.", interrupted: "Nicht abgeschlossen: Es wurde unterbrochen, bevor sein Ergebnis gespeichert war.",
     correcting: "Der Agent korrigiert die Änderung gerade. Dieses Urteil hat die Korrektur ausgelöst.", stopped: "eine Korrektur ausgelöst, die nicht beendet ist", earlier: "Dieses Ergebnis gilt einem früheren Kandidaten.",
     blocking: "Blockierende Befunde (1)", notes: "Hinweise (1)", line: "Zeile 12", expected: "Erwartetes Ergebnis", round: "Korrekturen vor diesem Ergebnis",
-    session: "Prüfung · 1", verifying: "ADORE übergibt eine eingereihte Nachricht der nächsten Sitzung des Agenten.", queue: "Nachricht einreihen", undelivered: "Keine Sitzung hat diese Nachricht erhalten." },
-  ro: { title: "Verificare făcută de un model", opinion: "Părerea unui model", tests: "ADORE nu a rulat testele repository-ului.", running: "În curs: un al doilea model compară modificarea cu tichetul.", passed: "Trecută", changes: "Modificări cerute",
-    timeout: "Nefinalizată: s-a atins limita de timp.", interrupted: "Nefinalizată: a fost întreruptă înainte ca rezultatul ei să fie salvat.",
+    session: "KI-Review · 1", verifying: "ADORE übergibt eine eingereihte Nachricht der nächsten Sitzung des Agenten.", queue: "Nachricht einreihen", undelivered: "Keine Sitzung hat diese Nachricht erhalten." },
+  ro: { title: "Review AI", opinion: "Părerea unui model", tests: "ADORE nu a rulat testele repository-ului.", running: "În curs: un al doilea model compară modificarea cu tichetul.", passed: "Trecut", changes: "Modificări cerute",
+    timeout: "Nefinalizat: s-a atins limita de timp.", interrupted: "Nefinalizat: a fost întrerupt înainte ca rezultatul lui să fie salvat.",
     correcting: "Agentul corectează acum modificarea. Acest verdict a dus la corectare.", stopped: "o corectare care nu s-a încheiat", earlier: "Acest rezultat este pentru un candidat anterior.",
     blocking: "Constatări blocante (1)", notes: "Observații (1)", line: "linia 12", expected: "Rezultat așteptat", round: "Corectări înainte de acest rezultat",
-    session: "Verificare · 1", verifying: "ADORE dă un mesaj pus în așteptare următoarei sesiuni a agentului.", queue: "Pune mesajul în așteptare", undelivered: "Nicio sesiune nu a primit acest mesaj." },
+    session: "Review AI · 1", verifying: "ADORE dă un mesaj pus în așteptare următoarei sesiuni a agentului.", queue: "Pune mesajul în așteptare", undelivered: "Nicio sesiune nu a primit acest mesaj." },
 };
 
 /** Sign in, choose the language and open one job on its tab: 0 activity, 1 sessions, 2 details. */
@@ -75,7 +75,7 @@ test("a saved verdict is shown with its findings as inactive text", async ({ pag
   await open(page, "ux-verified", 2);
   const panel = page.locator(".job-verification");
   const markup = '<img src=x onerror="window.verificationSentinel=true"> [open](https://x.invalid) https://x.invalid/plain';
-  await expect(panel.getByRole("heading", { level: 3 })).toHaveText("Model verification Opinion of a model");
+  await expect(panel.getByRole("heading", { level: 3 })).toHaveText("AI review Opinion of a model");
   await expect(panel.getByRole("status")).toHaveText("! Changes requested");
   await expect(panel.getByRole("note")).toHaveCount(0);
   for (const expected of [`Summary ${markup}`, `src/${markup}.py, line 7`, `Problem ${markup}`, markup, "offline-verifier"])
@@ -178,7 +178,7 @@ for (const locale of locales) {
 test("a damaged or foreign verification is an error on the panel only", async ({ page }) => {
   await open(page, "ux-damaged", 2);
   const panel = page.locator(".job-verification");
-  await expect(panel.getByRole("alert")).toHaveText("The verification record of this job is damaged and is not shown. The rest of this page still works.");
+  await expect(panel.getByRole("alert")).toHaveText("The AI review record of this job is damaged and is not shown. The rest of this page still works.");
   await expect(panel).toContainText("ADORE ran no repository tests.");
   await expect(page.locator("body")).not.toContainText("NEVER_SHOWN");
   await expect(panel).not.toContainText("Changes requested");
@@ -220,14 +220,14 @@ test("a verification that loses its conductor does not stay running", async ({ p
 
 test("a verifier session is opened from the activity and stays inactive text", async ({ page }) => {
   await open(page, "ux-verified", 0);
-  const row = page.locator(".job-activity-table tbody tr").filter({ hasText: "Verification started" });
-  await expect(row.locator("td").nth(2)).toHaveText("Verification");
-  await expect(page.locator(".job-activity-table")).toContainText("Verification ended");
+  const row = page.locator(".job-activity-table tbody tr").filter({ hasText: "AI review started" });
+  await expect(row.locator("td").nth(2)).toHaveText("AI review");
+  await expect(page.locator(".job-activity-table")).toContainText("AI review ended");
   await row.getByRole("button", { name: /Open conversation/ }).click();
-  await expect(page.locator(".job-session-toolbar-slot select option:checked")).toContainText("Verification · 2");
+  await expect(page.locator(".job-session-toolbar-slot select option:checked")).toContainText("AI review · 2");
   const messages = page.locator(".session-message");
   await expect(messages).toHaveCount(2);
-  await expect(messages.nth(1).locator("strong")).toHaveText("Verifier");
+  await expect(messages.nth(1).locator("strong")).toHaveText("AI reviewer");
   await expect(messages.nth(1)).toContainText('Answer <img src=x onerror="window.verificationSentinel=true"> [open](https://x.invalid) https://x.invalid/plain');
   await expect(messages.locator("a, img, script")).toHaveCount(0);
   expect(await page.evaluate(() => Object.hasOwn(window, "verificationSentinel"))).toBe(false);
