@@ -63,8 +63,8 @@ An AI review that is **Not completed** gave no valid verdict. Its comment on the
 reason, for example the time limit, the provider sign-in or a used-up budget. The PR/MR stays open, and ADORE
 does not repeat the review of that version; correct the cause before the next revision. "The job's files are no
 longer the published version" usually means that a process started by the agent still writes files; ignore or stop
-writing them. An AI review that stays **Waiting** has no free place within the limit of concurrent jobs. See
-[AI review](Configuration_Reference.md#ai-review).
+writing them. An AI review that stays **Waiting** has no free place within the limit of concurrent jobs. The help
+page about jobs in ADORE explains the AI review.
 
 When ADORE answers `agent-revise` with a comment that the last revision round is used, raise **Maximum revision
 rounds** and add the label again.

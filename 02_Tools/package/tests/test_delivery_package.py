@@ -8,6 +8,7 @@ import json
 import socket
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -29,6 +30,17 @@ PACKAGE_SPEC.loader.exec_module(PACKAGER)
 # PUBLIC API / TESTS
 class PortableDocumentation(unittest.TestCase):
     """User distributions contain a fixed practical guide set."""
+
+    def test_packaged_guides_link_only_to_each_other(self) -> None:
+        """The delivered guides must not link to documents that stay in the repository."""
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "Documentation"
+            PACKAGER.copy_user_documentation(destination)
+            for guide in PACKAGER.USER_DOC_FILES:
+                text = (destination / guide).read_text(encoding="utf-8")
+                for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", text):
+                    with self.subTest(guide=guide, target=target):
+                        self.assertTrue((destination / target.split("#", 1)[0]).is_file())
 
     def test_only_curated_user_guides_are_copied(self) -> None:
         """Extra engineering and handoff files never enter the user documentation."""
