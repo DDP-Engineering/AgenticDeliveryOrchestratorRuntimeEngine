@@ -84,6 +84,10 @@ def verify(bundle: Path = BUNDLE) -> dict:
     Raises DeliveryError: A file, manifest or host fails the delivery contract.
     """
     manifest = read_manifest(bundle)
+    if (not isinstance(manifest.get("commit"), str)
+            or not re.fullmatch(r"[0-9a-f]{40}", manifest["commit"])
+            or not isinstance(manifest.get("dirty"), bool)):
+        raise DeliveryError("package manifest does not name a valid source commit")
     manifest_path, files = bundle / "manifest.json", manifest["files"]
     try:
         actual, pending, total = {}, [bundle], 0

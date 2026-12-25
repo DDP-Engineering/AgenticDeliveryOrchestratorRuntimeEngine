@@ -32,6 +32,11 @@ topic = { en = "HTTPS", fr = "HTTPS", de = "HTTPS", ro = "HTTPS" }
 text = { en = "The web server can serve HTTPS on the network with your certificate, without a proxy.", fr = "Le serveur web peut servir HTTPS sur le réseau avec votre certificat, sans proxy.", de = "Der Webserver kann HTTPS mit Ihrem Zertifikat im Netzwerk anbieten, ohne Proxy.", ro = "Serverul web poate oferi HTTPS în rețea cu certificatul tău, fără proxy." }
 
 [[release.entry]]
+category = "new"
+topic = { en = "Running build", fr = "Build en cours", de = "Laufender Build", ro = "Build-ul care rulează" }
+text = { en = "About shows the commit of the installed package, to tell builds of one version apart.", fr = "À propos affiche le commit du paquet installé pour distinguer les builds d’une même version.", de = "Über ADORE zeigt den Commit des Pakets und unterscheidet so Builds derselben Version.", ro = "Despre arată commitul pachetului instalat, ca să deosebești build-urile aceleiași versiuni." }
+
+[[release.entry]]
 category = "improved"
 topic = { en = "Revision limit", fr = "Limite de révisions", de = "Revisionslimit", ro = "Limita reviziilor" }
 text = { en = "Without a round or budget left, the revision label gets a comment; the job stays in review.", fr = "Sans tour ni budget restant, l’étiquette reçoit un commentaire ; la tâche reste en revue.", de = "Ohne Runde oder Budget erhält das Label einen Kommentar; der Auftrag bleibt im Review.", ro = "Fără runde sau buget, eticheta primește un comentariu; lucrarea rămâne în review." }

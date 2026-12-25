@@ -24,7 +24,7 @@ La barre supérieure affiche le titre de la page et ces commandes.
 
 - **Projet** : un sélecteur, uniquement sur la Vue d’ensemble. Il limite **À traiter** et **Tâches actives** à un projet ; par défaut, ce sont tous les projets accessibles. Tâches a son propre sélecteur **Périmètre des travaux** et Statistiques a un sélecteur **Projet** dans sa ligne de période de rapport.
 - **Actualiser** et l’heure **Dernière actualisation réussie** figurent dans l’en-tête sur Utilisateurs.
-- **À propos** : la version d’ADORE, avec **Nouveautés** (notes de version par version, de la plus récente à la plus ancienne, regroupées en Nouveau, Amélioré et Corrigé), **Licence** et **Mentions des composants tiers**.
+- **À propos** : la version d’ADORE et le commit du paquet installé, qui distingue deux builds de la même version. **dirty** signifie que le paquet contient des modifications non validées. Sans paquet, la fenêtre affiche **Copie de travail des sources** ou la raison pour laquelle le commit est inconnu. On y trouve aussi **Nouveautés** (notes de version par version, de la plus récente à la plus ancienne, regroupées en Nouveau, Amélioré et Corrigé), **Licence** et **Mentions des composants tiers**.
 - **Comment fonctionne ADORE** : ouvre ce centre d’aide.
 
 Tâches et Tickets ont chacun un sélecteur **Périmètre des travaux** : tous les projets autorisés ou un seul.

@@ -1,7 +1,8 @@
 # Component: Portable user distribution
 
 Sources: `02_Tools/package/create_delivery_package.py`, `02_Tools/package/launcher_templates/`,
-`02_Tools/package/verify_delivery_package.py`, `02_Tools/package/tests/test_delivery_package.py`.
+`02_Tools/package/source_revision.py`, `02_Tools/package/verify_delivery_package.py`,
+`02_Tools/package/tests/test_delivery_package.py`.
 
 ## 1. Purpose
 
@@ -111,7 +112,8 @@ and durable state contracts are unchanged.
   `.sha256` file naming that archive without directory prefixes. There are no
   retained technical directories, README files, test reports or logs in delivery.
   Output is fixed to repository-relative `07_Delivery/`; no output option is needed.
-- Manifest: schema 1, required `runtime_delivery` (`offline` or `online`),
+- Manifest: schema 1, `commit` (the full source commit, 40 lowercase hex characters) and
+  `dirty` (`true` when uncommitted source changes are included), required `runtime_delivery` (`offline` or `online`),
   application/Python/OS/architecture and native tool versions (empty for online), dependency-lock hash,
   interpreter provenance and SHA-256 inventory. This detects damage, not signer identity.
 - Limits: each external build command 1800 seconds; 60000 files / 1 GiB before
@@ -122,7 +124,9 @@ and durable state contracts are unchanged.
 
 ## 8. Usage
 
-Prepare the checkout once, then create/verify on each native host:
+Prepare the checkout once, then create/verify on each native host. The checkout must be a
+Git checkout without uncommitted source changes; [Source commit](Component_Packaging.md#source-commit)
+has the exact rule, `--allow-dirty` and the recipe with a local clone:
 
 ```text
 python 02_Tools/setup/setup_development_environment.py
@@ -139,13 +143,23 @@ Linux can use `python3` for these tooling commands. User startup is
 
 `python -m unittest discover -s 02_Tools/package/tests -p test_delivery_package.py -v` covers
 complete manifests, tampering, missing/unlisted files, invalid external paths,
-host/schema mismatches, malformed launch limits and unsupported output overrides.
+host/schema mismatches, malformed launch limits and unsupported output overrides. It also covers
+the source commit: clean, changed and marked checkouts in temporary repositories, copies without
+Git data, and archives whose manifest has a missing or malformed commit.
+
+The commit is checked by `verify_delivery_package.py`, `check_release_consistency.py` and the
+launcher's `--verify`. Normal startup does not check it: a damaged commit never keeps ADORE from
+starting, and About then says that the manifest cannot be read. A missing or malformed manifest
+as a whole still stops the launcher (section 3). A web server that a service starts without the
+launcher runs also then.
 
 `python 02_Tools/package/verify_delivery_package.py <archive-in-07_Delivery>` extracts and moves
 the actual archive into a path with spaces, removes all host tools from PATH,
 verifies native dependency imports and CLI startup, checks corruption/port
 rejection, starts the actual API/worker, verifies the fake browser sees ready
 services, serves the compiled UI, reopens the existing instance and stops it.
+It compares the build in About with the manifest and checks that About, the health check and the
+OpenAPI document do not show the commit without sign-in.
 Persistent user data and unchanged media are checked. Extracted packages,
 isolated user data and temporary logs are owned by a context-managed OS temporary
 directory on both platforms and removed on success or failure. Results go to

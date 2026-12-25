@@ -63,6 +63,41 @@ SHA-256 file into repository-relative `07_Delivery/`. Temporary wheels, runtimes
 staging and verification data use automatically cleaned OS temporary directories.
 Results print to the console without retained verification reports.
 
+### Source commit
+
+`package/source_revision.py` names the commit of a package. The builder must run
+in its own Git checkout with a commit. A copy without `.git`, for example from
+`git archive`, is refused, also when it lies inside another repository. No option
+accepts a commit from the caller. A local clone is enough:
+
+```text
+git clone <repository> <build folder>
+cd <build folder>
+python 02_Tools/package/create_delivery_package.py --use-existing-web-assets
+```
+
+The builder refuses uncommitted source changes and names the files.
+`--allow-dirty` builds anyway and marks the package as `dirty`. A clean checkout
+gets no mark, with or without this option. The check runs before the build, after
+a web build, and again when all files are copied. A checkout that was clean at the
+start and changes in between stops the build.
+
+| Changed or new file | Counts |
+|---|---|
+| Any file that is not named below, also a new one at an unknown place | yes |
+| The three user guides, the Azure guide, `setup/install_container_sandbox_policy.sh` | yes |
+| `00_Planning/`, other files of `01_Documentation/`, `02_Tools/setup/`, `05_SoftwareDocu/`, `07_Delivery/`, `09_Others/` | no |
+| Tests: `02_Tools/package/tests/`, `04_Software/tests/`, `04_Software/web/tests/`, `04_Software/web/e2e/` | no |
+| Files that cannot change the content of the package: `README.md`, `CHANGELOG.md`, `AGENTS.md`, lint and test settings, other tools of `02_Tools/`, examples; `NEVER_PACKAGED` in `source_revision.py` is the complete list | no |
+| Hidden folders at the top, such as `.claude/` or `.agentic/` | no |
+| A file that the `.gitignore` at the top names | only where the build reads it: `LICENSES/`, the launcher templates, `web/src/`, `web/public/`, `web/.env*` |
+
+Other ignore files (`.git/info/exclude`, `core.excludesFile`, a `.gitignore` in a
+subfolder) do not hide a file, because the wheel build does not know them. Files marked `assume-unchanged`
+or `skip-worktree` count, because Git does not compare them.
+A builder that reads a new file from an excluded folder must add it to
+`PACKAGED_FILES` in `create_delivery_package.py`.
+
 ## 4. Usage
 
 ```text
@@ -72,6 +107,7 @@ python 02_Tools/package/create_delivery_package.py
 python 02_Tools/package/verify_delivery_package.py
 ```
 
+Commit the sources first, see [Source commit](#source-commit).
 Package creation runs the web build automatically. Build and verify each archive
 on its matching operating system. Explicit archive paths must be in `07_Delivery/`.
 

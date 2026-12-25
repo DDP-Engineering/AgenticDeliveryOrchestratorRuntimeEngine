@@ -1,0 +1,26 @@
+schema = 1
+
+id = "REQ-SEC-5f7abfcd"
+
+title = "Give the build commit only to signed-in accounts"
+
+status = "active"
+
+requirement = """
+The web server shall include the running build in its answer only for a signed-in account without an outstanding password change, and answer every other request without the source commit.
+"""
+
+verification = "Automated: with a package build, About contains the build after sign-in; without a session, with an invalid session and with an outstanding password change it does not. The health answer stays exactly {status: alive}, and ready, the OpenAPI document, an unknown path and a refused request do not contain the full or short commit."
+
+affected_paths = ["04_Software/adore/build_info.py", "04_Software/adore/web/app.py"]
+
+linked_tests = ["04_Software/tests/test_build_info.py::test_only_a_signed_in_account_sees_the_commit", "04_Software/tests/test_build_info.py::test_an_outstanding_password_change_hides_the_commit"]
+
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-25
+updated = 2026-12-25

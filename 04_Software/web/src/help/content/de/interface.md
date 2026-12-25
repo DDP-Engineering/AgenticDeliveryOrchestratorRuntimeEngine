@@ -24,7 +24,7 @@ Die obere Leiste zeigt den Seitentitel und diese Bedienelemente.
 
 - **Projekt**: eine Auswahl, nur auf der Übersicht. Sie beschränkt **Handlungsbedarf** und **Aktive Aufträge** auf ein Projekt; Standard sind alle Projekte, auf die Sie Zugriff haben. Aufträge hat eine eigene Auswahl **Jobbereich**, und Statistiken hat in der Zeile des Berichtszeitraums eine Auswahl **Projekt**.
 - **Aktualisieren** und **Letzte erfolgreiche Aktualisierung** stehen im Kopfbereich der Seite Benutzer.
-- **Über ADORE**: die ADORE-Version mit **Neuigkeiten** (Versionshinweise je Version, die neueste zuerst, gruppiert nach Neu, Verbessert und Behoben), **Lizenz** und **Hinweise zu Drittanbietern**.
+- **Über ADORE**: die ADORE-Version und der Commit des installierten Pakets, der zwei Builds derselben Version unterscheidet. **dirty** bedeutet, dass das Paket nicht committete Änderungen enthält. Ohne Paket steht dort **Quellcode-Checkout** oder warum der Commit unbekannt ist. Außerdem: **Neuigkeiten** (Versionshinweise je Version, die neueste zuerst, gruppiert nach Neu, Verbessert und Behoben), **Lizenz** und **Hinweise zu Drittanbietern**.
 - **So funktioniert ADORE**: öffnet dieses Hilfezentrum.
 
 Aufträge und Tickets haben jeweils eine Auswahl **Jobbereich** für alle berechtigten Projekte oder ein Projekt.

@@ -36,6 +36,7 @@ from adore import __version__, chatgpt, doctor, metrics
 from adore.aegis import RUN_KINDS
 from adore.branding import EXECUTOR_NAME
 from adore.build_bundle import BuildBundleError, export_build_bundle
+from adore.build_info import read_build
 from adore.capacity import admission_limit, occupied_slots
 from adore.cli import (
     _NOT_SECRET_KEYS,
@@ -3066,6 +3067,8 @@ def create_app(home: str | Path | None = None,
     app.add_middleware(_BodyLimit)
     # Added last, so it is outermost and also covers the body-limit refusal.
     app.add_middleware(_ResponseHeaders)
+    # Read once: after an update the same path can hold another package.
+    build = read_build()
     app.state.web_store = web
     app.state.profiles = profiles
     app.state.configuration_tasks = configuration
@@ -3284,7 +3287,10 @@ def create_app(home: str | Path | None = None,
                 "low": any(item["low"] for item in volumes), "volumes": volumes}
 
     @app.get("/api/v1/about")
-    def about() -> dict:
+    def about(request: Request) -> dict:
+        """Describe this release; only a signed-in account also gets the build."""
+        user = web.session_user(request.cookies.get(_COOKIE, ""))
+        admitted = user is not None and not user["password_change_required"]
         license_path = _STATIC / "LICENSE.txt"
         notices_path = _STATIC / "THIRD_PARTY_NOTICES.md"
         try:
@@ -3299,7 +3305,8 @@ def create_app(home: str | Path | None = None,
                 "license_text": license_path.read_text(encoding="utf-8")
                 if license_path.is_file() else "",
                 "third_party_notices": notices_path.read_text(encoding="utf-8")
-                if notices_path.is_file() else ""}
+                if notices_path.is_file() else "",
+                **({"build": build} if admitted else {})}
 
     @app.post("/api/v1/session")
     def login(body: Credentials, response: Response, request: Request) -> dict:

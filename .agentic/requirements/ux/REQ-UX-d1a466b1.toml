@@ -1,0 +1,26 @@
+schema = 1
+
+id = "REQ-UX-d1a466b1"
+
+title = "Say in About why no build is known"
+
+status = "active"
+
+requirement = """
+Where ADORE has no commit of a delivery package, the About dialog shall name the reason in the user's language: a source checkout, an installation without a package, or a package manifest that is missing or damaged.
+"""
+
+verification = "Automated: each of the three reasons has its own text in en, fr, de and ro; the browser test sees Source checkout on the development server. The server reports each reason for the matching folder layout, and never a commit."
+
+affected_paths = ["04_Software/adore/build_info.py", "04_Software/adore/web/app.py", "04_Software/web/src/App.tsx", "04_Software/web/src/buildInfo.ts", "04_Software/web/src/styles.css"]
+
+linked_tests = ["04_Software/tests/test_build_info.py::test_source_checkout_and_plain_installation_have_no_commit", "04_Software/web/tests/buildInfo.test.mjs", "04_Software/web/e2e/shell.spec.ts"]
+
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-25
+updated = 2026-12-25

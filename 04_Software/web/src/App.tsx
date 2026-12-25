@@ -25,6 +25,7 @@ import { ReadinessEvidence, readinessCheckLabel, readinessDetailsLabel, readines
 import { readReadiness, validProjectVerification, type ProjectReadiness } from "./readiness";
 import { AuditHistory } from "./AuditHistory";
 import { groupRelease, type Release } from "./releaseNotes";
+import { buildLabel, type Build } from "./buildInfo";
 import { auditPolicyPayload } from "./auditPolicy";
 import { ApiError, describeError } from "./errors";
 import { commandKey, startStatusPolling, startVisiblePolling } from "./polling";
@@ -206,7 +207,7 @@ export default function App() {
   const [readinessError, setReadinessError] = useState<unknown>(null);
   const readinessPending = useRef(false);
   const readinessTrigger = useRef<HTMLButtonElement>(null);
-  const [about, setAbout] = useState<{ name: string; version: string; license: string; license_text: string; third_party_notices: string; release_notes?: Release[] } | null>(null);
+  const [about, setAbout] = useState<{ name: string; version: string; license: string; license_text: string; third_party_notices: string; release_notes?: Release[]; build?: Build } | null>(null);
   const [aboutView, setAboutView] = useState<"about" | "whatsNew">("about");
   const [helpTopic, setHelpTopic] = useState<HelpTopic | undefined>();
   const [aboutOpen, setAboutOpen] = useState({ license: false, notices: false });
@@ -1344,6 +1345,7 @@ export default function App() {
       {aboutView === "about" ? <div className="about-body">
         <h2 id="adore-about-heading" className="about-name">ADORE</h2>
         <p className="about-version">{t("version")} {about.version}</p>
+        {about.build && <p className="about-build" title={about.build.commit ?? undefined}>{buildLabel(about.build, locale)}</p>}
         <p className="about-license-name">{about.license}</p>
         <div className="about-actions">
           <button type="button" className="primary" ref={aboutSwitch} onClick={() => setAboutView("whatsNew")}>{t("whatsNew")}</button>

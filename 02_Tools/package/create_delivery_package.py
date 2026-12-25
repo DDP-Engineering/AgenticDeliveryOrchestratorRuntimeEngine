@@ -20,6 +20,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bundle_native_tools import prepare_native_tools
+from source_revision import SourceRevision, read_source_revision
 
 REPO = Path(__file__).resolve().parents[2]
 PYTHON_VERSION = "3.12.13"
@@ -31,6 +32,14 @@ USER_DOC_SOURCES = {
     "Troubleshooting.md": "Troubleshooting.md",
 }
 USER_DOC_FILES = tuple(USER_DOC_SOURCES)
+AZURE_GUIDE = "01_Documentation/Azure_DevOps_Services.md"
+SANDBOX_POLICY = "02_Tools/setup/install_container_sandbox_policy.sh"
+# The files of the package that come from folders which otherwise stay out of it.
+PACKAGED_FILES = (
+    *(f"01_Documentation/{name}" for name in USER_DOC_SOURCES.values()),
+    AZURE_GUIDE,
+    SANDBOX_POLICY,
+)
 
 
 def copy_user_documentation(destination: Path, *, source: Path | None = None) -> None:
@@ -68,6 +77,45 @@ def run(argv: list[str], cwd: Path) -> str:
     return result.stdout
 
 
+def package_manifest(
+    *,
+    version: str,
+    system: str,
+    runtime_mode: str,
+    revision: SourceRevision,
+    native_tools: dict,
+    lock: bytes,
+    files: dict[str, str],
+) -> dict:
+    """
+    Describe one package: its version, source commit, host and file checksums.
+    revision: Checked commit; dirty means that uncommitted changes are included.
+    lock: Content of the dependency lock.
+    files: SHA-256 of every packaged file by its path in the package.
+    Returns: Content of manifest.json.
+    """
+    return {
+        "schema": 1,
+        "version": version,
+        "commit": revision.commit,
+        "dirty": revision.dirty,
+        "system": system,
+        "architecture": "x64",
+        "external_forge_tools": {
+            "github": ["gh"],
+            "gitlab": ["glab"],
+            "gitea": ["tea"],
+            "azure_devops": ["az", "azure-devops (official az extension; Services only)"],
+        },
+        "python_version": PYTHON_VERSION,
+        "runtime_delivery": runtime_mode,
+        "native_tools": native_tools,
+        "python_source": "https://github.com/astral-sh/python-build-standalone",
+        "lock_sha256": hashlib.sha256(lock).hexdigest(),
+        "files": files,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     """
     Build one host-matched ZIP or TAR.GZ without changing host Python.
@@ -87,6 +135,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="use the already built, fingerprint-verified frontend",
     )
+    parser.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="package uncommitted source changes and mark the build as dirty",
+    )
     options = parser.parse_args(argv)
     system = platform.system().lower()
     if system not in {"windows", "linux"} or platform.machine().lower() not in {"amd64", "x86_64"}:
@@ -96,8 +149,11 @@ def main(argv: list[str] | None = None) -> int:
     if not uv:
         parser.error("uv is required on the build host")
     software = REPO / "04_Software"
+    revision = read_source_revision(REPO, PACKAGED_FILES, allow_dirty=options.allow_dirty)
     if not options.use_existing_web_assets:
         print(run([sys.executable, str(REPO / "02_Tools/build/build_web_assets.py")], REPO).strip())
+        # A bundle that differs from the committed one is an uncommitted change too.
+        revision = read_source_revision(REPO, PACKAGED_FILES, allow_dirty=options.allow_dirty)
     for checker in ("check_release_notes.py",):
         print(
             run(
@@ -288,21 +344,21 @@ def main(argv: list[str] | None = None) -> int:
                     (bundle / source.name).chmod(0o755)
         shutil.copy2(REPO / "LICENSE.txt", bundle / "LICENSE.txt")
         shutil.copy2(REPO / "REUSE.toml", bundle / "REUSE.toml")
-        shutil.copytree(REPO / "LICENSES", bundle / "LICENSES")
+        shutil.copytree(
+            REPO / "LICENSES", bundle / "LICENSES", ignore=shutil.ignore_patterns("__pycache__")
+        )
         copy_user_documentation(bundle / "Documentation")
         # The policy is installed explicitly on the runtime host, including a
         # remote Linux/WSL host used by the Windows application.
         security = bundle / "ContainerSecurity"
         security.mkdir()
-        shutil.copy2(REPO / "02_Tools/setup/install_container_sandbox_policy.sh",
+        shutil.copy2(REPO / SANDBOX_POLICY,
                      security / "install-container-sandbox-policy.sh")
         (security / "install-container-sandbox-policy.sh").chmod(0o755)
         # Not `name`: that holds the archive's top folder, used when the TAR is written.
         for asset in ("executor-apparmor", "executor-apparmor.license"):
             shutil.copy2(software / "adore/container_assets" / asset, security / asset)
-        azure_guide = (REPO / "01_Documentation/Azure_DevOps_Services.md").read_text(
-            encoding="utf-8"
-        )
+        azure_guide = (REPO / AZURE_GUIDE).read_text(encoding="utf-8")
         (bundle / "Azure_DevOps_Services.md").write_text(
             azure_guide.replace(
                 "../04_Software/config.azure-devops.example.toml",
@@ -320,27 +376,23 @@ def main(argv: list[str] | None = None) -> int:
                 f"portable distribution exceeds the 60000-file / 1 GiB build limit "
                 f"({len(files)} files, {sum(path.stat().st_size for path in files)} bytes)"
             )
-        manifest = {
-            "schema": 1,
-            "version": version,
-            "system": system,
-            "architecture": "x64",
-            "external_forge_tools": {
-                "github": ["gh"],
-                "gitlab": ["glab"],
-                "gitea": ["tea"],
-                "azure_devops": ["az", "azure-devops (official az extension; Services only)"],
-            },
-            "python_version": PYTHON_VERSION,
-            "runtime_delivery": options.runtime_mode,
-            "native_tools": native_tools,
-            "python_source": "https://github.com/astral-sh/python-build-standalone",
-            "lock_sha256": hashlib.sha256((software / "uv.lock").read_bytes()).hexdigest(),
-            "files": {
+        manifest = package_manifest(
+            version=version,
+            system=system,
+            runtime_mode=options.runtime_mode,
+            revision=revision,
+            native_tools=native_tools,
+            lock=(software / "uv.lock").read_bytes(),
+            files={
                 path.relative_to(bundle).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
                 for path in files
             },
-        }
+        )
+        # Everything is copied now; the commit must still describe the sources.
+        if revision != read_source_revision(
+            REPO, PACKAGED_FILES, allow_dirty=options.allow_dirty
+        ):
+            raise RuntimeError("the sources changed during the build; build again")
         (bundle / "manifest.json").write_text(
             json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
         )
@@ -385,7 +437,8 @@ def main(argv: list[str] | None = None) -> int:
         newline="\n",
     )
     # REUSE-IgnoreEnd
-    print(f"Created {archive.relative_to(REPO)} ({archive.stat().st_size:,} bytes)", flush=True)
+    print(f"Created {archive.relative_to(REPO)} ({archive.stat().st_size:,} bytes) from commit "
+          f"{revision.commit}{', dirty' if revision.dirty else ''}", flush=True)
     return 0
 
 

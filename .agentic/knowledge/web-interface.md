@@ -86,7 +86,8 @@ configuration values, type/domain hints and field help use 0.875rem text with
 1.5 line height; long identifiers and guidance wrap within their panels.
 On narrow screens, setting labels, values and help stack vertically.
 
-About shows the DDP Engineering logo band, ADORE and its version, and What's
+About shows the DDP Engineering logo band, ADORE and its version, the running
+build (`adore/build_info.py`, `src/buildInfo.ts`; only after sign-in), and What's
 new / License / Third-party notices buttons; licenses stay folded until pressed.
 What's new renders `release_notes` from `/api/v1/about` (packaged
 `adore/release_notes.toml`, four locales, English fallback, `Unreleased` as In

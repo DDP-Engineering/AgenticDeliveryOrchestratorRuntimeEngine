@@ -65,6 +65,12 @@ python 02_Tools/package/verify_delivery_package.py --runtime-mode offline
 python 02_Tools/package/verify_delivery_package.py --runtime-mode online
 ```
 
+Creation needs a Git checkout and records its commit in the package. Uncommitted
+source changes are refused; `--allow-dirty` includes them and marks the package
+as dirty. The safe way is a local clone (`git clone <repository> <build folder>`):
+it contains only what is committed. A `git archive` copy no longer works. The exact rule is in
+[Source commit](../05_SoftwareDocu/Component_Packaging.md#source-commit).
+
 Creation builds web assets, checks release consistency and notes, builds the
 Python wheel and bundles CPython with locked dependencies. It writes the native
 final ZIP or TAR.GZ plus its SHA-256 file into repository-relative `07_Delivery/`.

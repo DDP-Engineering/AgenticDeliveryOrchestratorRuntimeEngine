@@ -24,7 +24,7 @@ The top bar shows the page title and these controls.
 
 - **Project**: a selector on Overview only. It narrows **Needs attention** and **Active jobs** to one project; the default is all projects you can access. Jobs has its own **Job scope** selector and Statistics has a **Project** selector in its reporting period row.
 - **Refresh** and the **Last successful update** time appear in the header on Users.
-- **About**: the ADORE version, with **What's new** (release notes by release, newest first, grouped New, Improved and Fixed), **License** and **Third-party notices**.
+- **About**: the ADORE version and the commit of the installed package, which tells two builds of the same version apart. **dirty** means that the package contains changes that were not committed. Without a package it shows **Source checkout** or why the commit is unknown. It also has **What's new** (release notes by release, newest first, grouped New, Improved and Fixed), **License** and **Third-party notices**.
 - **How ADORE works**: opens this help center.
 
 Jobs and Tickets each have a **Job scope** selector for all authorized projects or one project.

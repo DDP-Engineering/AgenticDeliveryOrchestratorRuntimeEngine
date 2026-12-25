@@ -80,6 +80,8 @@ has no automated product-test workflow under the repository applicability rule.
 ## Files
 
 - `02_Tools/package/create_delivery_package.py` - delivery media.
+- `02_Tools/package/source_revision.py` - source commit and dirty mark in the package manifest;
+  rule in Component_Packaging.md "Source commit". `adore/build_info.py` reads them at start.
 - `02_Tools/package/launcher_templates/` - offline install and launch.
 - `02_Tools/package/release_checks/check_release_consistency.py` - release contract checker.
 - `02_Tools/setup/` - OS service installation.

@@ -318,6 +318,8 @@ test("About shows the logo and version with folded licenses and a What's new win
   const dialog = page.getByRole("dialog", { name: "ADORE" });
   await expect(dialog.getByRole("img", { name: "DDP Engineering" })).toBeVisible();
   await expect(dialog.locator(".about-version")).toHaveText(`Version ${about.version}`);
+  // The test server runs from the repository, not from a package.
+  await expect(dialog.locator(".about-build")).toHaveText("Source checkout");
   // Licenses stay folded until their button is pressed.
   const license = dialog.getByRole("button", { name: "License", exact: true });
   const notices = dialog.getByRole("button", { name: "Third-party notices", exact: true });
@@ -354,6 +356,25 @@ test("About shows the logo and version with folded licenses and a What's new win
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(trigger).toBeFocused();
+});
+
+test("About names the commit of a package and marks a dirty build", async ({ page }) => {
+  await signIn(page);
+  const about = await (await page.request.get("/api/v1/about")).json();
+  const commit = "bd10d444256aadc7cdcd59003041ed6e012e80af";
+  let build: object | undefined;
+  await page.route("**/api/v1/about", route => route.fulfill({ json: { ...about, build } }));
+  const line = page.getByRole("dialog", { name: "ADORE" }).locator(".about-build");
+  for (const [answer, text] of [
+    [{ kind: "package", commit, dirty: false }, "Commit bd10d444"],
+    [{ kind: "package", commit, dirty: true }, "Commit bd10d444, dirty"],
+    [{ kind: "unreadable", commit: null, dirty: null }, "Commit unknown: the package manifest is missing or damaged"],
+  ] as const) {
+    build = answer;
+    await page.locator(".topbar").getByRole("button", { name: "About", exact: true }).click();
+    await expect(line).toHaveText(text);
+    await page.keyboard.press("Escape");
+  }
 });
 
 test("localized shell and assigned Dev remain usable in both themes and widths", async ({ page }, info) => {

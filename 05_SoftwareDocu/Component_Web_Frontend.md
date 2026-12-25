@@ -180,7 +180,7 @@ preference. Project grants determine which data may be requested.
 English, French, German and Romanian catalogs supply interface copy.
 Light/dark/system theme, language and account preferences remain account-scoped.
 `HelpCenter.tsx` renders the matching four-locale Markdown topic catalog;
-`help/README.md` defines its format. About reads release identity and translated
+`help/README.md` defines its format. About reads release identity, the running build (`buildInfo.ts`) and translated
 release notes from the server. See [Release notes](Component_Release_Notes.md).
 
 Request generations bind responses to the current account, project, scope and

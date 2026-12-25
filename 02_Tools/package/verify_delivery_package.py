@@ -144,6 +144,9 @@ def test_archive(argv: list[str] | None, resources: ExitStack) -> int:
                 links_ok = False
     check(guide_files == expected_guides and links_ok,
           "user documentation contains only three practical guides with valid packaged links")
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    commit, dirty = manifest["commit"], manifest["dirty"]
+    print(f"Package source: commit {commit}{', dirty' if dirty else ''}", flush=True)
     result = run(cli, ["--help"])
     check(result.returncode == 0, "included CLI runs with no installed Python")
     result = subprocess.run([str(python), "-I", "-c",
@@ -215,6 +218,10 @@ def test_archive(argv: list[str] | None, resources: ExitStack) -> int:
             with opener.open(url, timeout=3) as response:
                 check(response.status == 200 and b"<html" in response.read().lower(),
                       "compiled web interface is served from the included application")
+            for path in ("api/v1/about", "api/v1/health", "openapi.json"):
+                with opener.open(url + path, timeout=3) as response:
+                    check(commit[:8].encode() not in response.read(),
+                          f"{path} does not show the commit without sign-in")
             try:
                 opener.open(url + "api/v1/local-executors", timeout=3)
                 raise RuntimeError("anonymous executor discovery was accepted")
@@ -232,6 +239,10 @@ def test_archive(argv: list[str] | None, resources: ExitStack) -> int:
                 headers={"Content-Type": "application/json"})
             with authenticated.open(login_request, timeout=3) as response:
                 check(response.status == 200, "isolated administrator can sign in")
+            with authenticated.open(url + "api/v1/about", timeout=3) as response:
+                check(json.load(response).get("build")
+                      == {"kind": "package", "commit": commit, "dirty": dirty},
+                      "About shows the commit of this package after sign-in")
             with authenticated.open(url + "api/v1/local-executors", timeout=10) as response:
                 listing = json.load(response)
             check([item["agent"] for item in listing["executors"]] == ["pi"],

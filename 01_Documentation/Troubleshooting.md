@@ -95,7 +95,8 @@ avoid editing the active configuration while applying it.
 
 ## Before sharing diagnostics
 
-Retain the error, time, project/job identifier and relevant log excerpt. Remove
+Retain the error, time, project/job identifier and relevant log excerpt. Add the
+version and commit that **About** shows. Remove
 passwords, tokens and provider credentials. Keep the complete original evidence
 and a backup before making recovery changes.
 

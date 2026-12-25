@@ -16,6 +16,8 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Follow an AI review live in Agent sessions and read it afterwards. The reviewing model takes no messages.
 - Count the corrections after an AI review on their own in Statistics and its CSV export.
 - Serve HTTPS directly on a network address with `adore-web --tls-cert <file> --tls-key <file>`. The key must be readable only by the account that runs ADORE. Plain HTTP stays limited to loopback, also behind a TLS proxy.
+- Show the source commit of the installed package under About, with `dirty` when it contains uncommitted changes. Without a package About says "Source checkout" or why the commit is unknown. Only signed-in users see it; the health check is unchanged.
+- Record the source commit and the dirty mark in a package's `manifest.json`. The package check refuses a missing or malformed commit.
 
 ### Changed
 
@@ -25,6 +27,7 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Show on the job page when the forge refuses a comment that the job waits for, with the time and the reason. It stood only in the log.
 - Shorten the descriptions of settings. They no longer repeat the default value, which stands next to the setting.
 - Leave ADORE's own comments out of the discussion that a revision gets.
+- Build packages only from a Git checkout without uncommitted source changes. `--allow-dirty` includes them and marks the package. A `git archive` copy is refused; use a local clone.
 - Explain a refused start of `adore-web` in one line and exit with code 2, also when the address is in use or the ADORE home cannot be opened.
 - End a job when its PR/MR is merged or closed while a revision waits for approval. It waited until somebody approved or cancelled it.
 

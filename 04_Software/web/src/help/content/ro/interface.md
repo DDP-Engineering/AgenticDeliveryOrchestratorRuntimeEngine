@@ -24,7 +24,7 @@ Bara de sus afișează titlul paginii și aceste comenzi.
 
 - **Proiect**: un selector doar în Prezentare generală. Restrânge **Necesită intervenție** și **Lucrări active** la un singur proiect; implicit sunt toate proiectele la care aveți acces. Lucrări are propriul selector **Domeniul lucrărilor**, iar Statistici are un selector **Proiect** în rândul perioadei de raportare.
 - **Reîmprospătează** și ora **Ultima actualizare reușită** apar în antet pe pagina Utilizatori.
-- **Despre**: versiunea ADORE, cu **Noutăți** (notele de versiune pe versiuni, cele mai noi primele, grupate în Nou, Îmbunătățit și Corectat), **Licență** și **Notificări despre componente terțe**.
+- **Despre**: versiunea ADORE și commitul pachetului instalat, care deosebește două build-uri ale aceleiași versiuni. **dirty** înseamnă că pachetul conține modificări necomise. Fără pachet apare **Checkout din surse** sau motivul pentru care commitul nu este cunoscut. Mai conține **Noutăți** (notele de versiune pe versiuni, cele mai noi primele, grupate în Nou, Îmbunătățit și Corectat), **Licență** și **Notificări despre componente terțe**.
 - **Cum funcționează ADORE**: deschide acest centru de ajutor.
 
 Lucrări și Tichete au fiecare selectorul **Domeniul lucrărilor** pentru toate proiectele autorizate sau unul singur.

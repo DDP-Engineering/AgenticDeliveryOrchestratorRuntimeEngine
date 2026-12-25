@@ -397,6 +397,13 @@ def _check_portable_artifact(artifact: Path, issues: list[str]) -> None:
             }.items()
         ):
             raise ValueError("portable manifest release identity does not match")
+        commit = metadata.get("commit")
+        if (
+            not isinstance(commit, str)
+            or not re.fullmatch(r"[0-9a-f]{40}", commit)
+            or not isinstance(metadata.get("dirty"), bool)
+        ):
+            raise ValueError("portable manifest does not name a valid source commit")
         checksum = artifact.with_name(artifact.name + ".sha256")
         if checksum.exists() or checksum.is_symlink():
             if checksum.is_symlink() or checksum.stat().st_size > 4096:

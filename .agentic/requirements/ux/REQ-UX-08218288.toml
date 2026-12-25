@@ -1,0 +1,26 @@
+schema = 1
+
+id = "REQ-UX-08218288"
+
+title = "Show the running build in About"
+
+status = "active"
+
+requirement = """
+When a signed-in user opens About while ADORE runs from a delivery package, the dialog shall show the first eight characters of the package's source commit next to the version, followed by "dirty" when the package was built from uncommitted source changes.
+"""
+
+verification = "Automated: with a clean and a dirty package build the label shows Commit and eight characters, the dirty one also dirty, in en, fr, de and ro; the browser test opens About for both. A server started from a package folder returns the full commit and the dirty mark of its own manifest."
+
+affected_paths = ["04_Software/adore/build_info.py", "04_Software/adore/web/app.py", "04_Software/web/src/App.tsx", "04_Software/web/src/buildInfo.ts", "04_Software/web/src/styles.css"]
+
+linked_tests = ["04_Software/tests/test_build_info.py::test_about_names_the_commit_of_its_own_package", "04_Software/tests/test_build_info.py::test_about_keeps_the_build_that_was_started", "04_Software/web/tests/buildInfo.test.mjs", "04_Software/web/e2e/shell.spec.ts"]
+
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-25
+updated = 2026-12-25

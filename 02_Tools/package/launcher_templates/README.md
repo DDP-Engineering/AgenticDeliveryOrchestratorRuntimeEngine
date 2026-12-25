@@ -130,6 +130,7 @@ The delivery manifest records their exact versions and checksums. CPython
 licenses are retained inside `python/`, together with third-party license
 files distributed by the runtime. Python dependency licenses are retained in
 their installed package metadata. ADORE's license is in `LICENSE.txt`.
-`manifest.json` records versions, the dependency-lock checksum and SHA-256
+`manifest.json` records versions, the source commit (`commit`; `dirty` is true when
+uncommitted changes are included), the dependency-lock checksum and SHA-256
 checksums for the installation. It detects damaged media; it is not a signed
 publisher identity certificate.

@@ -1,0 +1,26 @@
+schema = 1
+
+id = "REQ-REL-a15b0512"
+
+title = "Start without a readable package manifest"
+
+status = "active"
+
+requirement = """
+If the manifest of the running package is missing, linked, larger than 16 MiB, malformed or made for another version, then the web server shall start and report the build as unreadable with one warning in its log.
+"""
+
+verification = "Automated: for each defect, including a short, uppercase or non-text commit and a dirty mark that is not a boolean, the application is created, About answers 200 with the unreadable build and no commit, and the log has one warning."
+
+affected_paths = ["04_Software/adore/build_info.py", "04_Software/adore/web/app.py"]
+
+linked_tests = ["04_Software/tests/test_build_info.py::test_a_bad_manifest_never_stops_adore", "04_Software/tests/test_build_info.py::test_a_linked_manifest_is_not_read"]
+
+
+spec = ""
+
+priority = "normal"
+rationale = ""
+
+created = 2026-12-25
+updated = 2026-12-25

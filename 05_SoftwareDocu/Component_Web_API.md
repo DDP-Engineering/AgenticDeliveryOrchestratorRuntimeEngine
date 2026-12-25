@@ -218,7 +218,22 @@ See [Metrics](Component_Metrics.md).
 
 Audit paging/filtering and retention policy use the identity store; secret values
 and arbitrary command output are not audit payloads. `/api/v1/about` supplies
-release identity and four-locale release notes. Account preferences cover language,
+release identity and four-locale release notes. It needs no sign-in.
+
+A signed-in account without an outstanding password change also gets `build` there:
+`{"kind", "commit", "dirty"}`. `build_info.read_build` reads it once in `create_app`, so an update
+that replaces the files does not rename the running process. No Git command runs.
+
+| `kind` | When | `commit`, `dirty` |
+|---|---|---|
+| `package` | the interpreter has the marker of a delivery package and its `manifest.json` is valid | full commit, boolean |
+| `unreadable` | the marker is there; the manifest is missing, linked, over 16 MiB, malformed or of another version | null; one warning in the log |
+| `checkout` | `pyproject.toml` lies beside the `adore` folder | null |
+| `installation` | any other installation, such as a plain wheel | null |
+
+No answer without sign-in contains the commit. `/api/v1/health` stays `{"status":"alive"}`.
+
+Account preferences cover language,
 theme and supported presentation choices. In-app help is shipped frontend content.
 
 ## Stored formats and error contracts

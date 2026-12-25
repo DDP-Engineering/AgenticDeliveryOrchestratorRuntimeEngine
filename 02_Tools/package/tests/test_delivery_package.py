@@ -5,16 +5,19 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import socket
 from pathlib import Path
 import platform
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 from types import ModuleType, SimpleNamespace
 import unittest
 from unittest import mock
+import zipfile
 
 REPO = Path(__file__).resolve().parents[3]
 WORK = Path(tempfile.gettempdir())
@@ -25,6 +28,10 @@ SPEC.loader.exec_module(LAUNCHER)
 PACKAGE_SPEC = importlib.util.spec_from_file_location("portable_packager", REPO / "02_Tools/package/create_delivery_package.py")
 PACKAGER = importlib.util.module_from_spec(PACKAGE_SPEC)
 PACKAGE_SPEC.loader.exec_module(PACKAGER)
+from release_checks import check_release_consistency as RELEASE  # noqa: E402 - path set by the packager
+
+BAD_COMMITS = (None, "", 7, "bd10d444", "BD10D444256AADC7CDCD59003041ED6E012E80AF", "g" * 40,
+               "a" * 41, "a" * 40 + "\n")
 
 
 # PUBLIC API / TESTS
@@ -82,6 +89,167 @@ class PortableDocumentation(unittest.TestCase):
             self.assertFalse(destination.exists())
 
 
+class SourceCommit(unittest.TestCase):
+    """A package names the commit it was built from, and only a checked one."""
+
+    def setUp(self) -> None:
+        """Create a small checkout with the folders that the rule distinguishes."""
+        temporary = tempfile.TemporaryDirectory(prefix="portable-source-unit-", dir=WORK)
+        self.addCleanup(temporary.cleanup)
+        self.outer = Path(temporary.name).resolve()
+        self.repo = self.outer / "checkout"
+        for name in ("LICENSES/license.txt", "04_Software/adore/cli.py",
+                     "04_Software/adore/staged.py", "04_Software/adore/hidden.py",
+                     "04_Software/tests/test_cli.py", "00_Planning/plan.md",
+                     "01_Documentation/User_Guide.md", "01_Documentation/Code_Style.md"):
+            self.write(name, "first\n")
+        self.write(".gitignore", ".env\n.env.*\n__pycache__/\nThumbs.db\n")
+        self.git("init", "--quiet")
+        self.commit = self.commit_all()
+
+    def git(self, *arguments: str, cwd: Path | None = None) -> str:
+        """Run Git in the temporary checkout with its own identity only."""
+        environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        return subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "-c", "commit.gpgsign=false", *arguments], cwd=cwd or self.repo, env=environment,
+            check=True, capture_output=True, text=True, timeout=60).stdout.strip()
+
+    def commit_all(self) -> str:
+        """Commit the present files and return the full commit."""
+        self.git("add", "--all")
+        self.git("commit", "--quiet", "--message", "state")
+        return self.git("rev-parse", "HEAD")
+
+    def write(self, name: str, text: str) -> None:
+        """Write one file of the temporary checkout."""
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+    def read(self, **options: bool):
+        """Read the revision with the packager's own list of documents."""
+        return PACKAGER.read_source_revision(self.repo, PACKAGER.PACKAGED_FILES, **options)
+
+    def test_clean_checkout_names_its_commit_in_the_manifest(self) -> None:
+        """The manifest has the full commit and no dirty mark, also with --allow-dirty."""
+        for allow in (False, True):
+            revision = self.read(allow_dirty=allow)
+            manifest = PACKAGER.package_manifest(
+                version="1.2.3", system="linux", runtime_mode="online", revision=revision,
+                native_tools={}, lock=b"lock", files={"a": "0" * 64})
+            self.assertEqual((manifest["commit"], manifest["dirty"]), (self.commit, False))
+
+    def assert_uncommitted(self, *names: str) -> None:
+        """The build is refused naming exactly these files, and marked when allowed."""
+        with self.assertRaises(RuntimeError) as refused:
+            self.read()
+        self.assertEqual(str(refused.exception).partition(";")[0],
+                         "uncommitted source changes: " + ", ".join(sorted(names)))
+        self.assertIn("--allow-dirty", str(refused.exception))
+        revision = self.read(allow_dirty=True)
+        self.assertEqual((revision.commit, revision.dirty), (self.commit, True))
+
+    def test_changed_sources_are_refused_or_marked(self) -> None:
+        """Changed, staged, deleted and hidden changes of committed files count."""
+        self.write("04_Software/adore/staged.py", "second\n")
+        self.git("add", "--all")
+        self.write("04_Software/adore/cli.py", "second\n")
+        self.write("01_Documentation/User_Guide.md", "second\n")
+        (self.repo / "LICENSES/license.txt").unlink()
+        self.git("update-index", "--assume-unchanged", "04_Software/adore/hidden.py")
+        self.write("04_Software/adore/hidden.py", "second\n")
+        self.assert_uncommitted(
+            "04_Software/adore/staged.py", "04_Software/adore/cli.py",
+            "01_Documentation/User_Guide.md", "LICENSES/license.txt",
+            "04_Software/adore/hidden.py")
+
+    def test_new_files_are_refused_or_marked(self) -> None:
+        """New files count, also when an ignore file that the wheel build does not know names them."""
+        names = ("04_Software/adore/new module.py", "uv.toml", "08_New/file.txt",
+                 "LICENSES/Thumbs.db", "04_Software/web/.env.local", "04_Software/adore/private.py",
+                 "04_Software/adore/THUMBS.DB", "04_Software/adore/cache/.gitignore",
+                 "04_Software/adore/cache/tool.py")
+        for name in names:
+            self.write(name, "*\n" if name.endswith(".gitignore") else "new\n")
+        (self.repo / ".git/info").mkdir(exist_ok=True)
+        (self.repo / ".git/info/exclude").write_text("private.py\n", encoding="utf-8")
+        self.assert_uncommitted(*names)
+
+    def test_files_that_never_enter_a_package_do_not_count(self) -> None:
+        """Planning, tests, other documents, tool folders and caches need no --allow-dirty."""
+        for name in ("00_Planning/plan.md", "00_Planning/new.md", "04_Software/tests/test_cli.py",
+                     "01_Documentation/Code_Style.md", ".tool/settings.json", ".env",
+                     "07_Delivery/old.zip", "LICENSES/__pycache__/x.pyc", "AGENTS.md",
+                     "04_Software/ruff.toml", "02_Tools/package/verify_delivery_package.py"):
+            self.write(name, "second\n")
+        self.git("init", "--quiet", str(self.repo / ".tool/nested"))
+        self.assertEqual((self.read().commit, self.read().dirty), (self.commit, False))
+
+    def test_only_the_own_checkout_can_name_the_commit(self) -> None:
+        """A copy without Git data is refused, also inside another repository."""
+        copy = self.repo / "copy"
+        copy.mkdir()
+        with self.assertRaisesRegex(RuntimeError, "git clone"):
+            PACKAGER.read_source_revision(copy, PACKAGER.PACKAGED_FILES, allow_dirty=True)
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(self.repo / ".git"),
+                                          "GIT_WORK_TREE": str(self.outer)}), \
+                self.assertRaisesRegex(RuntimeError, "git clone"):
+            PACKAGER.read_source_revision(self.outer, PACKAGER.PACKAGED_FILES, allow_dirty=True)
+        empty = self.outer / "empty"
+        empty.mkdir()
+        self.git("init", "--quiet", cwd=empty)
+        with self.assertRaisesRegex(RuntimeError, "git clone"):
+            PACKAGER.read_source_revision(empty, PACKAGER.PACKAGED_FILES, allow_dirty=True)
+
+    def test_packager_checks_the_source_before_any_build_step(self) -> None:
+        """The command itself refuses a changed checkout and starts nothing."""
+        self.write("04_Software/adore/cli.py", "second\n")
+        with mock.patch.object(PACKAGER, "REPO", self.repo), \
+                mock.patch.object(PACKAGER.shutil, "which", return_value="uv"), \
+                mock.patch.object(PACKAGER, "run") as build, \
+                self.assertRaisesRegex(RuntimeError, "04_Software/adore/cli.py"):
+            PACKAGER.main(["--use-existing-web-assets"])
+        build.assert_not_called()
+
+
+class ArchiveSourceCommit(unittest.TestCase):
+    """The check of a finished archive requires its source commit."""
+
+    def check(self, system: str, changes: dict) -> list[str]:
+        """Check a minimal archive; a change to None removes the field."""
+        manifest = {"schema": 1, "version": RELEASE.EXPECTED_VERSION, "commit": "a" * 40,
+                    "dirty": False, "system": system, "architecture": "x64",
+                    "runtime_delivery": "offline", **changes}
+        name = f"adore-{RELEASE.EXPECTED_VERSION}-offline-{system}-x64"
+        with tempfile.TemporaryDirectory(prefix="portable-unit-", dir=WORK) as temporary:
+            data = json.dumps({key: value for key, value in manifest.items()
+                               if value is not None}).encode()
+            if system == "windows":
+                archive = Path(temporary) / f"{name}.zip"
+                with zipfile.ZipFile(archive, "w") as handle:
+                    handle.writestr(f"{name}/manifest.json", data)
+            else:
+                archive = Path(temporary) / f"{name}.tar.gz"
+                with tarfile.open(archive, "w:gz") as handle:
+                    member = tarfile.TarInfo(f"{name}/manifest.json")
+                    member.size = len(data)
+                    handle.addfile(member, io.BytesIO(data))
+            return RELEASE.check_package(archive)
+
+    def test_missing_or_malformed_commit_is_refused(self) -> None:
+        """A valid commit passes, clean or dirty; everything else is named."""
+        for system in ("windows", "linux"):
+            for dirty in (False, True):
+                self.assertEqual(self.check(system, {"dirty": dirty}), [])
+            for changes in [{"commit": value} for value in BAD_COMMITS] + [
+                    {"dirty": value} for value in (None, 0, "false")]:
+                with self.subTest(system=system, changes=changes):
+                    issues = self.check(system, changes)
+                    self.assertEqual(len(issues), 1)
+                    self.assertIn("source commit", issues[0])
+
+
 class PortableDelivery(unittest.TestCase):
     """Verify media contracts without depending on packaging libraries."""
 
@@ -98,6 +266,7 @@ class PortableDelivery(unittest.TestCase):
             "native_tools": {"node": "22.23.4", "pi": "1.11.0", "web": "0.46.0",
                              "fd": "10.5.1", "rg": "15.2.0"},
             "schema": 1, "version": "0.15.0", "architecture": "x64",
+            "commit": "a" * 40, "dirty": False,
             "system": platform.system().lower(), "python_version": platform.python_version(),
             "files": {"payload.txt": hashlib.sha256(b"content").hexdigest()},
         }
@@ -139,6 +308,26 @@ class PortableDelivery(unittest.TestCase):
         (self.bundle / "manifest.json").write_bytes(b"{truncated")
         with self.assertRaises(LAUNCHER.DeliveryError):
             LAUNCHER.verify(self.bundle)
+
+    def test_package_check_requires_a_valid_source_commit(self) -> None:
+        """The explicit check refuses a manifest that does not name its source."""
+        self.manifest["dirty"] = True
+        self.write_manifest()
+        self.assertIs(LAUNCHER.verify(self.bundle)["dirty"], True)
+        for field, values in (("commit", BAD_COMMITS), ("dirty", (None, 0, "false"))):
+            original = self.manifest[field]
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    self.manifest[field] = value
+                    self.write_manifest()
+                    with self.assertRaisesRegex(LAUNCHER.DeliveryError, "source commit"):
+                        LAUNCHER.verify(self.bundle)
+            del self.manifest[field]
+            self.write_manifest()
+            with self.subTest(missing=field), \
+                    self.assertRaisesRegex(LAUNCHER.DeliveryError, "source commit"):
+                LAUNCHER.verify(self.bundle)
+            self.manifest[field] = original
 
     def test_manifest_paths_cannot_escape_bundle(self) -> None:
         """External paths, traversal and malformed digests are refused."""

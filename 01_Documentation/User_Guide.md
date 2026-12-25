@@ -92,6 +92,7 @@ and **New job** connect the executions. A failed job's **Retry** keeps its work;
 Stop with **Stop-ADORE.cmd**, **./stop-adore.sh** or Ctrl+C in the launch window.
 Before updating, stop ADORE, back up its data and extract the new package into a
 new folder. Accounts, projects and history live outside the application folder.
+**About** shows the version and commit that run now.
 The package-root README lists the data locations and startup options.
 
 - [Administration](Administrator_Guide.md): host prerequisites, credentials and backups.
