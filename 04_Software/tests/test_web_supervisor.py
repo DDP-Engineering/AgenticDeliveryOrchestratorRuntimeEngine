@@ -25,6 +25,11 @@ from tests.execution_records import execution_record
 from tests.supervisor_helper import offline_engine
 
 
+def written(marker):
+    """Whether a child has written its marker; the file exists empty just before that."""
+    return marker.exists() and marker.stat().st_size > 0
+
+
 def eventually(predicate, *, timeout=12):
     """Await only bounded local observations, surfacing process errors in assertions."""
     deadline = time.monotonic() + timeout
@@ -113,7 +118,7 @@ def test_actual_project_and_pool_overlap(tmp_path, limits):
     try:
         for worker in workers:
             assert worker.tick()
-        eventually(lambda: all(marker.exists() for marker in markers))
+        eventually(lambda: all(written(marker) for marker in markers))
         evidence = [json.loads(marker.read_text()) for marker in markers]
         assert len({row["pid"] for row in evidence}) == len(markers)
         assert all(process_birth(row["pid"]) == row["birth"] for row in evidence)
@@ -158,7 +163,7 @@ def test_process_tree_reports_exit_and_contains_blocked_descendants(tmp_path):
               "time.sleep(60)")
     child = ProcessTree([sys.executable, "-c", script, str(marker)], dict(os.environ))
     try:
-        eventually(marker.exists)
+        eventually(lambda: written(marker))
         pid, birth = json.loads(marker.read_text())
         assert process_birth(pid) == birth
         started = time.monotonic()
@@ -405,7 +410,7 @@ def test_parent_crash_quiesces_tree_and_preserves_uncertain_claim(tmp_path):
                                str(profiles.home), alpha.project_id, str(marker)],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        eventually(marker.exists)
+        eventually(lambda: written(marker))
         identities = json.loads(marker.read_text())
         assert web.operation(operation["id"])["status"] == "running"
         parent.kill()
@@ -732,7 +737,7 @@ def test_wrapper_root_crash_does_not_leave_live_descendants(tmp_path):
     )
     child = ProcessTree([sys.executable, "-c", script, str(marker)], dict(os.environ))
     try:
-        eventually(marker.exists)
+        eventually(lambda: written(marker))
         identities = json.loads(marker.read_text())
         # Kill only the wrapper, bypassing both its finally and ProcessTree.kill.
         child.process.kill()

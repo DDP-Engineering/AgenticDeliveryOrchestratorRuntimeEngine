@@ -354,7 +354,8 @@ def test_an_abandoned_sign_in_ends_itself(tmp_path, monkeypatch):
     session, runtime, _, _ = start(tmp_path)
     session.start()
     deadline = time.monotonic() + 10
-    while not session.finished and time.monotonic() < deadline:
+    # The session is marked finished just before its helper is stopped.
+    while not (session.finished and ended(runtime)) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert session.finished
     assert ended(runtime)
