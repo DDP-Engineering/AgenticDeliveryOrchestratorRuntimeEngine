@@ -94,10 +94,10 @@ test("people read AI review and never a verification",()=>{
 });
 
 test("the help explains the option, its cost, the choice of the model and the launch limit",()=>{
-  const words={en:[/tokens/,/more launch\b/,/a model other than the one that implements/,/launch limit/],
-    fr:[/jetons/,/lancement de plus/,/un autre modèle que celui qui réalise/,/limite de lancements/],
-    de:[/Token/,/weiterer Start/,/ein anderes Modell als das, das/,/Limit der Starts/],
-    ro:[/tokenuri/,/lansare în plus/,/alt model decât cel care face/,/limita de lansări/]};
+  const words={en:[/tokens/,/more launch\b/,/a model other than the one that implements/],
+    fr:[/jetons/,/lancement de plus/,/un autre modèle que celui qui réalise/],
+    de:[/Token/,/weiterer Start/,/ein anderes Modell als das, das/],
+    ro:[/tokenuri/,/lansare în plus/,/alt model decât cel care face/]};
   const promises={en:["one comment on the PR/MR","never closes, approves or merges","**Maximum revision rounds**"],fr:["un seul commentaire de la PR/MR","Il ne ferme, n’approuve et ne fusionne jamais","**Nombre maximal de tours de révision**"],
     de:["einen Kommentar an den PR/MR","schließt keinen PR/MR, gibt keinen frei","**Maximale Überarbeitungsrunden**"],ro:["un singur comentariu pe PR/MR","Nu închide, nu aprobă și nu integrează niciodată","**Numărul maxim de runde de revizie**"]};
   for(const locale of locales){
@@ -109,11 +109,10 @@ test("the help explains the option, its cost, the choice of the model and the la
     const panel=part("verdict");
     for(const name of [copy.title,...[copy.waiting,copy.running].map(text=>text.split(/\s*:/)[0]),copy.results.pass,copy.results.changes_requested,copy.results.not_completed.replace(/\s*:$/,""),jobDetailsCopy[locale].details])
       assert.ok(panel.includes(`**${name}**`),`${locale}: ${name}`);
-    const cost=part("verification-cost"),[tokens,launch,other,limit]=words[locale];
+    const cost=part("verification-cost"),[tokens,launch,other]=words[locale];
     for(const text of [tokens,launch,other])assert.match(cost,text,locale);
     for(const key of ["verifier.model","budgets.max_iterations"])assert.ok(cost.includes(`**${implementationSettingLabel(key,locale)}**`),`${locale}: ${key}`);
     assert.match(cost,/^\|.*\b3 .*\b7 .*\|$/m);
-    assert.match(settingHelp("verifier.enabled",locale),limit);
     assert.match(settingHelp("verifier.model",locale),other);
     assert.ok(part("agent-sessions").includes(`**${messages[locale].verifyStage}**`),locale);
     for(const name of [instructionCopy[locale].queued])assert.ok(part("instructions").includes(`**${name}**`),`${locale}: ${name}`);

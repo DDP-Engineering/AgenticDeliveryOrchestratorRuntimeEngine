@@ -341,14 +341,15 @@ test("the fields of a section follow its own switch, which itself is always show
  assert.deepEqual(["verifier.model", "diagnosis.model"].map(key => switchedRowVisible(key, verifierOn)), [true, false]);
 });
 
-test("the verifier says in every language that it applies to both workflows", async () => {
+test("the AI review setting says in a few words when it runs, how often and who decides", async () => {
  const { settingHelp } = await import("../src/settingHelp.ts");
  const { implementationSettingLabel } = await import("../src/settingsCopy.ts");
+ const promises = {en: [/opens a PR\/MR/, /up to Maximum revision rounds/, /stays open/], fr: [/ouvre une PR\/MR/, /nombre maximal de tours de révision/, /reste ouverte/],
+  de: [/PR\/MR öffnet/, /maximalen Überarbeitungsrunden/, /bleibt offen/], ro: [/deschide un PR\/MR/, /numărul maxim de runde de revizie/, /rămâne deschis/]};
  for (const locale of ["en", "fr", "de", "ro"]) {
-  assert.match(settingHelp("verifier.enabled", locale), /AEGIS.* Direct/, locale);
-  const promises = {en: [/on the open PR\/MR/, /stays open/, /runs no repository tests/], fr: [/sur la PR\/MR ouverte/, /reste ouverte/, /n'exécute aucun test/],
-   de: [/am offenen PR\/MR/, /bleibt offen/, /keine Repository-Tests/], ro: [/pe PR\/MR-ul deschis/, /rămâne deschis/, /nu rulează testele/]};
-  for (const promise of promises[locale]) assert.match(settingHelp("verifier.enabled", locale), promise, locale);
+  const text = settingHelp("verifier.enabled", locale);
+  for (const promise of promises[locale]) assert.match(text, promise, locale);
+  assert.ok(text.length < 300, locale);
   for (const name of ["enabled", "model", "thinking", "timeout_seconds"]) assert.ok(implementationSettingLabel(`verifier.${name}`, locale), `${locale} ${name}`);
  }
 });
