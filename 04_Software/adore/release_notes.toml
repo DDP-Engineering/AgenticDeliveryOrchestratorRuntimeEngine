@@ -11,6 +11,10 @@ schema = 1
 [[release]]
 version = "Unreleased"
 
+[[release]]
+version = "0.23.0"
+date = "2026-12-26"
+
 [[release.entry]]
 category = "new"
 topic = { en = "Failure diagnosis", fr = "Diagnostic des échecs", de = "Fehlerdiagnose", ro = "Diagnosticarea eșecurilor" }
@@ -47,30 +51,6 @@ topic = { en = "Rollback", fr = "Retour en arrière", de = "Rückkehr", ro = "Re
 text = { en = "A command returns a server to the previous version and can restore a saved database.", fr = "Une commande ramène le serveur à la version précédente et peut restaurer une base sauvegardée.", de = "Ein Befehl bringt den Server zur vorigen Version zurück, auf Wunsch mit gesicherter Datenbank.", ro = "O comandă readuce serverul la versiunea anterioară și poate restaura o bază de date salvată." }
 
 [[release.entry]]
-category = "improved"
-topic = { en = "Revision limit", fr = "Limite de révisions", de = "Revisionslimit", ro = "Limita reviziilor" }
-text = { en = "Without a round or budget left, the revision label gets a comment; the job stays in review.", fr = "Sans tour ni budget restant, l’étiquette reçoit un commentaire ; la tâche reste en revue.", de = "Ohne Runde oder Budget erhält das Label einen Kommentar; der Auftrag bleibt im Review.", ro = "Fără runde sau buget, eticheta primește un comentariu; lucrarea rămâne în review." }
-
-[[release.entry]]
-category = "improved"
-topic = { en = "Revision without a change", fr = "Révision sans modification", de = "Überarbeitung ohne Änderung", ro = "Revizie fără modificări" }
-text = { en = "A comment on the PR/MR says when a revision changed nothing, why, and how to go on.", fr = "Un commentaire sur la PR/MR dit quand une révision n’a rien changé, pourquoi et comment continuer.", de = "Ein Kommentar am PR/MR sagt, wenn eine Überarbeitung nichts änderte, warum und wie es weitergeht.", ro = "Un comentariu pe PR/MR spune când o revizie nu a schimbat nimic, de ce și cum continui." }
-
-[[release.entry]]
-category = "fixed"
-topic = { en = "Target branch", fr = "Branche cible", de = "Zielbranch", ro = "Branch țintă" }
-text = { en = "A target branch that moved during validation is integrated before approval or publication.", fr = "Une branche cible modifiée pendant la validation est intégrée avant l’approbation ou la publication.", de = "Ein Zielbranch, der sich bei der Validierung änderte, wird vor Freigabe oder PR integriert.", ro = "Un branch țintă schimbat în timpul validării este integrat înainte de aprobare sau publicare." }
-
-[[release.entry]]
-category = "fixed"
-topic = { en = "AEGIS jobs", fr = "Tâches AEGIS", de = "AEGIS-Aufträge", ro = "Lucrări AEGIS" }
-text = { en = "Retry continues a job whose closed task must be validated again. That session is listed too.", fr = "Réessayer poursuit une tâche dont le travail clos doit être revalidé. Cette session est listée.", de = "Wiederholen setzt einen Auftrag fort, dessen Aufgabe neu zu validieren ist. Sitzung ist gelistet.", ro = "Reîncearcă poate continua o lucrare al cărei task se validează din nou. Sesiunea apare în listă." }
-
-[[release]]
-version = "0.23.0"
-date = "2026-12-21"
-
-[[release.entry]]
 category = "new"
 topic = { en = "AI access", fr = "Accès IA", de = "KI-Zugang", ro = "Acces AI" }
 text = { en = "Enrollment has an AI access step. ChatGPT sign-in can also follow later.", fr = "L’inscription a une étape Accès IA. La connexion ChatGPT peut aussi venir plus tard.", de = "Die Aufnahme hat einen Schritt KI-Zugang. Die ChatGPT-Anmeldung geht auch später.", ro = "Înrolarea are pasul Acces AI. Autentificarea ChatGPT se poate face și mai târziu." }
@@ -79,6 +59,16 @@ text = { en = "Enrollment has an AI access step. ChatGPT sign-in can also follow
 category = "new"
 topic = { en = "ChatGPT sign-in", fr = "Connexion ChatGPT", de = "ChatGPT-Anmeldung", ro = "Autentificare ChatGPT" }
 text = { en = "Sign in with a code on any device, or use the browser link instead.", fr = "Connectez-vous avec un code sur n’importe quel appareil, ou via le lien du navigateur.", de = "Mit einem Code auf beliebigem Gerät anmelden oder stattdessen den Browserlink nutzen.", ro = "Autentifică-te cu un cod pe orice dispozitiv sau folosește linkul din browser." }
+
+[[release.entry]]
+category = "improved"
+topic = { en = "Revision limit", fr = "Limite de révisions", de = "Revisionslimit", ro = "Limita reviziilor" }
+text = { en = "Without a round or budget left, the revision label gets a comment; the job stays in review.", fr = "Sans tour ni budget restant, l’étiquette reçoit un commentaire ; la tâche reste en revue.", de = "Ohne Runde oder Budget erhält das Label einen Kommentar; der Auftrag bleibt im Review.", ro = "Fără runde sau buget, eticheta primește un comentariu; lucrarea rămâne în review." }
+
+[[release.entry]]
+category = "improved"
+topic = { en = "Revision without a change", fr = "Révision sans modification", de = "Überarbeitung ohne Änderung", ro = "Revizie fără modificări" }
+text = { en = "A comment on the PR/MR says when a revision changed nothing, why, and how to go on.", fr = "Un commentaire sur la PR/MR dit quand une révision n’a rien changé, pourquoi et comment continuer.", de = "Ein Kommentar am PR/MR sagt, wenn eine Überarbeitung nichts änderte, warum und wie es weitergeht.", ro = "Un comentariu pe PR/MR spune când o revizie nu a schimbat nimic, de ce și cum continui." }
 
 [[release.entry]]
 category = "improved"
@@ -102,6 +92,16 @@ text = { en = "If your model left Pi’s list, choose a listed one or clear its 
 
 [[release.entry]]
 category = "fixed"
+topic = { en = "Target branch", fr = "Branche cible", de = "Zielbranch", ro = "Branch țintă" }
+text = { en = "A target branch that moved during validation is integrated before approval or publication.", fr = "Une branche cible modifiée pendant la validation est intégrée avant l’approbation ou la publication.", de = "Ein Zielbranch, der sich bei der Validierung änderte, wird vor Freigabe oder PR integriert.", ro = "Un branch țintă schimbat în timpul validării este integrat înainte de aprobare sau publicare." }
+
+[[release.entry]]
+category = "fixed"
+topic = { en = "AEGIS jobs", fr = "Tâches AEGIS", de = "AEGIS-Aufträge", ro = "Lucrări AEGIS" }
+text = { en = "Retry continues a job whose closed task must be validated again. That session is listed too.", fr = "Réessayer poursuit une tâche dont le travail clos doit être revalidé. Cette session est listée.", de = "Wiederholen setzt einen Auftrag fort, dessen Aufgabe neu zu validieren ist. Sitzung ist gelistet.", ro = "Reîncearcă poate continua o lucrare al cărei task se validează din nou. Sesiunea apare în listă." }
+
+[[release.entry]]
+category = "fixed"
 topic = { en = "Enrollment", fr = "Inscription", de = "Aufnahme", ro = "Înrolare" }
 text = { en = "Reasoning effort no longer blocks creation; images built at creation are not shown as failed.", fr = "L’effort de raisonnement ne bloque plus la création ; les images à construire ne sont plus en échec.", de = "Der Denkaufwand blockiert das Anlegen nicht; beim Anlegen gebaute Images gelten nicht als Fehler.", ro = "Efortul de raționament nu mai blochează crearea; imaginile construite la creare nu apar ca eșuate." }
 
@@ -117,11 +117,6 @@ text = { en = "A failed checkpoint ends its job; container jobs cancel after a s
 
 [[release.entry]]
 category = "fixed"
-topic = { en = "Execution", fr = "Exécution", de = "Ausführung", ro = "Execuție" }
-text = { en = "Unreadable check output fails at once; a Dockerfile with a byte order mark is accepted.", fr = "Une sortie illisible échoue tout de suite ; un Dockerfile avec BOM est accepté.", de = "Unlesbare Prüfausgabe scheitert sofort; ein Dockerfile mit BOM wird akzeptiert.", ro = "Ieșirea ilizibilă eșuează imediat; un Dockerfile cu marcaj BOM este acceptat." }
-
-[[release.entry]]
-category = "fixed"
 topic = { en = "Windows", fr = "Windows", de = "Windows", ro = "Windows" }
 text = { en = "Stuck commands stop at their limit, and no ticket title stops polling or the log.", fr = "Les commandes bloquées s’arrêtent au délai ; aucun titre n’arrête l’interrogation.", de = "Hängende Befehle enden beim Zeitlimit; kein Ticket-Titel stoppt Abfrage oder Protokoll.", ro = "Comenzile blocate se opresc la limită; niciun titlu nu oprește interogarea sau jurnalul." }
 
@@ -134,11 +129,6 @@ text = { en = "A failed sign-in says why Pi cannot run; each new code gets its f
 category = "fixed"
 topic = { en = "Summary", fr = "Résumé", de = "Übersicht", ro = "Rezumat" }
 text = { en = "The Summary names failed checks and links to ChatGPT sign-in when it is missing.", fr = "Le résumé nomme les contrôles échoués et mène à la connexion ChatGPT manquante.", de = "Die Übersicht nennt fehlgeschlagene Prüfungen und führt zur ChatGPT-Anmeldung.", ro = "Rezumatul numește verificările eșuate și duce la autentificarea ChatGPT lipsă." }
-
-[[release.entry]]
-category = "fixed"
-topic = { en = "Users", fr = "Utilisateurs", de = "Benutzer", ro = "Utilizatori" }
-text = { en = "Role names when adding a user follow the selected language.", fr = "Les noms de rôle à l’ajout d’un utilisateur suivent la langue choisie.", de = "Rollennamen beim Hinzufügen eines Benutzers folgen der gewählten Sprache.", ro = "Numele rolurilor la adăugarea unui utilizator urmează limba aleasă." }
 
 [[release.entry]]
 category = "fixed"

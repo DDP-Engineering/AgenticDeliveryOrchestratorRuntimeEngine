@@ -1,6 +1,6 @@
 # ADORE documentation
 
-Current documentation: **ADORE 0.23.0** (2026-12-21).
+Current documentation: **ADORE 0.23.0** (2026-12-26).
 
 These guides describe the current implementation. Source code and the CLI's
 `--help` define exact runtime contracts; component details live in

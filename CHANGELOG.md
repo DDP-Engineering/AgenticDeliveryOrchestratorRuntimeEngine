@@ -5,6 +5,8 @@ This project follows Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-26
+
 ### Added
 
 - Explain a failed job with a model. With Failure diagnosis on (`[diagnosis] enabled`, off by default) the project's worker asks once after each new failure, and the job page shows the checked answer as a suggestion. Diagnose again starts one more run. The model gets a bounded packet of job evidence without known credentials; the job stays unchanged and can be retried meanwhile.
@@ -23,6 +25,8 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Delete releases that are neither current nor previous with `adore-server prune`, after a question. Releases in use, unknown folders and all backups stay.
 - Show the state of a server with `adore-server status`: version and commit, services, health, address, active jobs, and the Pi version of each project image.
 - Record the source commit and the dirty mark in a package's `manifest.json`. The package check refuses a missing or malformed commit.
+- Add an AI access step to enrollment; it never blocks Continue, and ChatGPT sign-in may follow later.
+- Sign in with ChatGPT by device code, with the browser link as the fallback.
 
 ### Changed
 
@@ -38,6 +42,11 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Build packages only from a Git checkout without uncommitted source changes. `--allow-dirty` includes them and marks the package. A `git archive` copy is refused; use a local clone.
 - Explain a refused start of `adore-web` in one line and exit with code 2, also when the address is in use or the ADORE home cannot be opened.
 - End a job when its PR/MR is merged or closed while a revision waits for approval. It waited until somebody approved or cancelled it.
+- Sign in with ChatGPT once per server, without a project, container or executor image.
+- Get every ChatGPT stage and model-check token from the server's managed Pi; executor images no longer carry the ChatGPT helper. Sign in with ChatGPT again after updating.
+- Check the AEGIS payload during `adore init` by reading `.agentic/aegis.py`, never by running it, as REQ-SEC-3a92db66 requires for enrollment.
+- Update managed and container Pi to 1.11.0 and refresh the offline model catalog. ADORE keeps an existing `adore-executor-base:1.0.0`, so rebuild it and your project images to get the new Pi.
+- Refuse an explicit reasoning level for models that Pi 1.11.0 no longer lists, such as OpenAI `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3` and `o3-pro`; choose a listed model or clear the level.
 
 ### Fixed
 
@@ -49,24 +58,6 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Conclude a merge whose conflicts were resolved to exactly the job's own version. A Direct job stopped with `GIT_INTEGRATION`, and an AEGIS candidate went out without the merge.
 - Continue an AEGIS job on Retry when its agent had not returned the closed task to validate. Without human approval, each Retry stopped with `PUBLICATION_EVIDENCE_INVALID`.
 - Run the session that returns a closed AEGIS task in the job's conversation, as its prompt says, and list it in Agent sessions.
-
-## [0.23.0] - 2026-12-21
-
-### Added
-
-- Add an AI access step to enrollment; it never blocks Continue, and ChatGPT sign-in may follow later.
-- Sign in with ChatGPT by device code, with the browser link as the fallback.
-
-### Changed
-
-- Sign in with ChatGPT once per server, without a project, container or executor image.
-- Get every ChatGPT stage and model-check token from the server's managed Pi; executor images no longer carry the ChatGPT helper. Sign in with ChatGPT again after updating.
-- Check the AEGIS payload during `adore init` by reading `.agentic/aegis.py`, never by running it, as REQ-SEC-3a92db66 requires for enrollment.
-- Update managed and container Pi to 1.11.0 and refresh the offline model catalog. ADORE keeps an existing `adore-executor-base:1.0.0`, so rebuild it and your project images to get the new Pi.
-- Refuse an explicit reasoning level for models that Pi 1.11.0 no longer lists, such as OpenAI `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `gpt-5-pro`, `o3` and `o3-pro`; choose a listed model or clear the level.
-
-### Fixed
-
 - Edit only the requested setting when a configuration file has commented or spaced table headers or quoted keys, and refuse key spellings that cannot be edited safely instead of writing an invalid file.
 - Apply the same value and embedded-secret checks to direct project setting edits as to reviewed edits.
 - Fail a job with CHECKPOINT_FAILED when its task-creation or revision checkpoint fails, instead of leaving it working.
