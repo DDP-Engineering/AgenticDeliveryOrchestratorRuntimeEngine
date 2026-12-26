@@ -75,7 +75,8 @@ When ADORE answers `agent-revise` with a comment instead of a revision, the last
 job's budget is too small for another one. Raise the limit that the comment names and add the label again.
 
 **Revision round n ended without a change** in a comment on the PR/MR means that the agent left the version as it is.
-Read its report there. To insist on a change, say in a comment what you expect and add `agent-revise`.
+Read its report there. To insist on a change, say in a comment what you expect and add `agent-revise`. A pipeline that
+stays failed for this version starts no other repair by itself.
 
 **ADORE cannot post a comment on the PR/MR** on the job page means that the forge refuses it. AI reviews, corrections,
 pipeline repairs or the answer to the revision label wait until then. Check the reason shown, the sign-in and

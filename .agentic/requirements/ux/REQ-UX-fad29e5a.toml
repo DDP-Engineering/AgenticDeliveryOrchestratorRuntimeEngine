@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-UX-fad29e5a"
+
+title = "Say that a failed pipeline starts no repair of an unchanged version"
+
+status = "active"
+
+requirement = """If a failed forge pipeline starts no automatic repair for the sole reason that the last revision round left the version unchanged, then the conductor shall say so with the way to another round in exactly one comment on the MR/PR for that round, tried again at each poll while the forge refuses it, the pipeline stays failed and no other round starts."""
+
+verification = "Offline: a failure that the comment about the round names gives no notice; a failure that comes later, after an AI review without a correction, or after that comment was posted but not recorded gives one notice, also when the pipeline fails again; a refused notice is shown as refused and posted later, or dropped when the pipeline succeeds or a round starts; without a round or budget left the notice names the limit instead."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_failure_after_the_comment_about_the_round_is_told", "04_Software/tests/test_verification.py::test_a_pipeline_that_fails_again_starts_nothing_for_the_same_version", "04_Software/tests/test_verification.py::test_a_failure_that_the_posted_comment_does_not_name_is_told", "04_Software/tests/test_verification.py::test_a_refused_notice_about_the_failure_is_posted_later", "04_Software/tests/test_verification.py::test_a_refused_notice_that_is_over_is_dropped", "04_Software/tests/test_verification.py::test_an_unreadable_pipeline_does_not_end_a_refused_notice", "04_Software/tests/test_verification.py::test_a_label_that_is_taken_back_leaves_the_failure_as_news", "04_Software/tests/test_verification.py::test_a_later_failure_without_a_round_left_names_the_limit", "04_Software/tests/test_verification.py::test_a_review_without_a_correction_leaves_the_failure_to_people"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

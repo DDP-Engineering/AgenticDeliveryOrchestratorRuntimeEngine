@@ -511,8 +511,9 @@ the launch, time or cost budget for a whole revision, gets one comment and is re
 review; raise the limit that the comment names and add the label again. A repair without that budget does
 not start; one comment says so. A round of any kind can end without a change. Then no new commits appear, and
 one comment says so, with the agent's report, the findings of the last AI review that are still open and how to get
-another round. While the pipeline of that version stays failed, `revise` starts the next repair, until the
-limit is reached. Only a changed verdict is a signal, and an
+another round. After such a round, `revise` starts no repair for that version any more, also when its pipeline
+fails again: a comment says so and a person decides. A new version is repaired again. When the AI review requests
+changes for the unchanged version, its correction handles the failed pipeline too. Only a changed verdict is a signal, and an
 unreadable verdict is silent. Nobody asked for an automatic repair round, so it
 is not given the comments on the MR/PR. A revision requested with the revise
 label is given the newest 20 that people wrote; ADORE's own comments are left out.

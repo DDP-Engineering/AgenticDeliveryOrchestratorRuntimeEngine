@@ -532,27 +532,245 @@ def test_the_last_round_suggests_no_label_that_is_refused(job, short):
     assert "starts no other round" in body and "say in a comment" not in body
 
 
-def test_a_pipeline_that_stays_failed_is_repaired_within_the_limit(job):
-    """Each comment tells what follows it, and the last one leaves it to people."""
-    subject = job(PASSED, approval=False, rounds=2)
+NO_REPAIR = "ADORE starts no automatic repair of this version"
+
+
+@pytest.mark.parametrize("approval", [True, False])
+@pytest.mark.parametrize("cause", ["ai-review", "revise-label", "pipeline-failed"])
+def test_a_pipeline_that_stays_failed_is_not_repaired_again(job, cause, approval):
+    """One comment says that nothing changed and that the failure is left to people."""
+    subject = job(approval=approval)
+    ends_unchanged(subject, cause)
+    subject.forge.pipeline = "failed"
+    run = subject.poll(4)
+    assert (run.lifecycle, run.review_rounds, len(subject.sessions)) == ("in-review", 1, 1)
+    body, = subject.comments("revision-unchanged")
+    assert body.index("pipeline reports `failed`") < body.index(NO_REPAIR) < body.index(AGAIN)
+    assert "a person decides" in body and body.count(AGAIN) == 1
+    assert subject.comments("pipeline") == subject.comments("pipeline-unrepaired") == []
+    assert len(subject.comments("pipeline-repair")) == (cause == "pipeline-failed")
+
+
+@pytest.mark.parametrize("first", ["failed", "success"])
+def test_a_pipeline_that_fails_again_starts_nothing_for_the_same_version(job, first):
+    """A run in between makes the verdict new, but not the version; people are told once."""
+    subject = job(approval=False)
+    ends_unchanged(subject, "pipeline-failed")
+    for status in (first, "failed", "running", "failed", "success", "failed"):
+        subject.forge.pipeline = status
+        run = subject.poll(2)
+        assert (run.lifecycle, run.review_rounds) == ("in-review", 1)
+    assert len(subject.comments("revision-unchanged")) == 1
+    assert len(subject.comments("pipeline-repair")) == 1
+    assert len(subject.comments("pipeline-unrepaired")) == (first == "success")
+    assert subject.comments("pipeline") == []
+
+
+@pytest.mark.parametrize("place", ["the forge lost its answer", "before revision-unchanged"])
+def test_a_failure_that_the_posted_comment_does_not_name_is_told(direct, monkeypatch, place):
+    """The comment is there already, so what it says counts, not what it would say now."""
+    subject = direct(approval=False)
+    ends_unchanged(subject)
+    if place == "before revision-unchanged":
+        with stopped_at(subject, place):
+            subject.poll()
+    else:
+        post = subject.forge.post_mr_comment
+
+        def lost(number, body):
+            post(number, body)
+            raise ForgeError("connection lost")
+        with monkeypatch.context() as broken:
+            broken.setattr(subject.forge, "post_mr_comment", lost)
+            subject.poll()
+    subject.forge.pipeline = "failed"
+    subject.poll(3)
+    body, = subject.comments("revision-unchanged")
+    assert "pipeline" not in body
+    assert len(subject.comments("pipeline-unrepaired")) == 1
+
+
+def test_a_refused_notice_about_the_failure_is_posted_later(job):
+    """Nothing else tells people that the failure is left to them."""
+    subject = job(approval=False)
+    ends_unchanged(subject)
+    subject.poll()
+    subject.forge.fail_comments, subject.forge.pipeline = True, "failed"
+    subject.poll(2)
+    assert refused(subject) == ["pipeline-unrepaired"]
+    assert len(subject.events("comment-refused")) == 1
+    subject.forge.fail_comments = False
+    assert subject.poll(3).review_rounds == 1
+    assert len(subject.comments("pipeline-unrepaired")) == 1 and refused(subject) == []
+
+
+def test_an_unreadable_pipeline_does_not_end_a_refused_notice(direct):
+    """Nobody knows that the failure is over."""
+    subject = direct(approval=False)
+    ends_unchanged(subject)
+    subject.poll()
+    subject.forge.fail_comments, subject.forge.pipeline = True, "failed"
+    subject.poll()
+    subject.forge.pipeline = "unknown"
+    subject.poll()
+    assert refused(subject) == ["pipeline-unrepaired"]
+    subject.forge.fail_comments, subject.forge.pipeline = False, "failed"
+    subject.poll()
+    assert len(subject.comments("pipeline-unrepaired")) == 1 and refused(subject) == []
+    assert len(subject.events("comment-refused")) == 1
+
+
+@pytest.mark.parametrize("changed", [True, False])
+def test_a_label_that_is_taken_back_leaves_the_failure_as_news(direct, monkeypatch, changed):
+    """No round started for the label, so the failure is still to be told or repaired."""
+    subject = direct(*[PASSED] * 3, approval=False, versions=2 if changed else 1)
+    subject.publish()
+    subject.poll()
+    if not changed:
+        subject.script_unchanged()
+        subject.revise()
+        subject.poll(2)
+    rounds = subject.run.review_rounds
+    subject.revise()
+    subject.forge.pipeline = "failed"
+    with monkeypatch.context() as full:
+        full.setattr(subject.engine, "_has_capacity", lambda **_: False)
+        subject.poll(2)
+    assert subject.run.review_rounds == rounds
+    subject.forge.mr.labels.clear()
+    subject.poll()
+    assert subject.run.review_rounds == rounds + changed
+    assert len(subject.comments("pipeline-unrepaired")) == (not changed)
+
+
+@pytest.mark.parametrize("way", ["success", "ignore", "revise-label"])
+def test_a_refused_notice_that_is_over_is_dropped(direct, way):
+    """A pipeline that works again or a round that a person starts needs no notice."""
+    subject = direct(approval=False)
+    ends_unchanged(subject)
+    subject.poll()
+    subject.forge.fail_comments, subject.forge.pipeline = True, "failed"
+    subject.poll()
+    assert refused(subject) == ["pipeline-unrepaired"]
+    if way == "success":
+        subject.forge.pipeline = "success"
+    elif way == "ignore":
+        subject.engine.config.review.on_pipeline_failure = "ignore"
+    else:
+        subject.script_unchanged()
+        subject.revise()
+    subject.poll()
+    assert refused(subject) == [] and subject.comments("pipeline-unrepaired") == []
+
+
+def test_a_correction_gets_a_failure_that_people_were_told_already(direct):
+    """The AI review was turned on only after the comment about the round."""
+    subject = direct(REJECTED, enabled=False, approval=False)
+    subject.publish()
+    subject.revise()
+    subject.script_unchanged()
+    subject.script_unchanged()
+    subject.poll()
+    subject.forge.pipeline = "failed"
+    subject.poll(2)
+    assert subject.run.review_rounds == 1
+    subject.engine.config.verifier.enabled = True
+    assert subject.poll(3).review_rounds == 2
+    assert "make it green" in subject.prompts[2] and BLOCKING["problem"] in subject.prompts[2]
+
+
+@pytest.mark.parametrize("before", ["success", "running"])
+def test_a_failure_after_the_comment_about_the_round_is_told(job, before):
+    """The comment could not name it, so one notice does, with the way to another round."""
+    subject = job(approval=False)
+    ends_unchanged(subject)
+    subject.forge.pipeline = before
+    subject.poll(2)
+    body, = subject.comments("revision-unchanged")
+    assert "pipeline" not in body and subject.comments("pipeline-unrepaired") == []
+    subject.forge.pipeline = "failed"
+    assert subject.poll(3).review_rounds == 1
+    notice, = subject.comments("pipeline-unrepaired")
+    assert "left it as it is" in notice and AGAIN in notice
+    assert "is off" not in notice and "budget" not in notice
+
+
+@pytest.mark.parametrize("short, named", [("rounds", "review-round budget is spent"),
+                                          ("budget", "launch, time or cost budget")])
+def test_a_later_failure_without_a_round_left_names_the_limit(direct, short, named):
+    """The revision label would be refused, so the notice does not suggest it."""
+    subject = direct(approval=False)
+    ends_unchanged(subject)
+    subject.poll()
+    if short == "rounds":
+        subject.engine.config.review.max_review_rounds = 1
+    else:
+        subject.engine.config.budgets.max_iterations = subject.run.iterations
+    subject.forge.pipeline = "failed"
+    assert subject.poll(2).lifecycle == "in-review"
+    notice, = subject.comments("pipeline")
+    assert named in notice and AGAIN not in notice
+
+
+@pytest.mark.parametrize("changes", [True, False])
+def test_a_new_version_can_be_repaired_again(direct, changes):
+    """A label starts a round for the same version; only a new one gets repairs again."""
+    subject = direct(PASSED, approval=False)
     subject.publish()
     subject.poll()
     subject.forge.pipeline = "failed"
     subject.script_unchanged()
+    assert subject.poll(3).review_rounds == 1
+    if changes:
+        subject.script_version(SECOND)
+        subject.executor.verdicts.append(PASSED)
+    else:
+        subject.script_unchanged()
     subject.script_unchanged()
-    run = subject.poll(6)
-    assert (run.lifecycle, run.review_rounds) == ("in-review", 2)
-    first, last = subject.comments("revision-unchanged")
-    assert "round 1/2" in first and "starts another automatic repair" in first
-    assert AGAIN not in first and "a person decides" in first
-    assert "round 2/2" in last and "automatic repair" not in last
-    assert len(subject.comments("pipeline-repair")) == 2
-    assert len(subject.comments("pipeline")) == 1 and len(subject.sessions) == 1
+    subject.revise()
+    assert subject.poll(5).review_rounds == (3 if changes else 2)
+    assert [event["trigger"] for event in subject.events("revision-started")] == [
+        "pipeline-failed", "revise-label", "pipeline-failed"][:3 if changes else 2]
+    assert ["round 1/5" in body for body in subject.comments("revision-unchanged")] == [
+        True, False]
+
+
+def test_a_review_after_an_unchanged_round_still_gets_both_causes_corrected(direct):
+    """The version is reviewed only after the round; its correction handles the failure too."""
+    subject = direct(REJECTED, approval=False)
+    subject.publish()
+    subject.revise()
+    subject.script_unchanged()
+    subject.script_unchanged()
+    subject.poll()
+    assert subject.run.review_rounds == 1 and subject.sessions == []
+    subject.forge.pipeline = "failed"
+    assert subject.poll(4).review_rounds == 2
+    assert len(subject.sessions) == 1
+    assert "make it green" in subject.prompts[2] and BLOCKING["problem"] in subject.prompts[2]
+    announced, = subject.comments("correction")
+    assert "pipeline" in announced and subject.comments("pipeline") == []
+    first, _ = subject.comments("revision-unchanged")
+    assert "review of this version follows" in first and "pipeline" not in first
+
+
+@pytest.mark.parametrize("verdict", [PASSED, "no verdict"])
+def test_a_review_without_a_correction_leaves_the_failure_to_people(direct, verdict):
+    """The comment about the round left it open, so one notice after the review tells it."""
+    subject = direct(verdict, approval=False)
+    subject.publish()
+    subject.revise()
+    subject.script_unchanged()
+    subject.poll()
+    subject.forge.pipeline = "failed"
+    assert subject.poll(3).review_rounds == 1
+    notice, = subject.comments("pipeline-unrepaired")
+    assert "left it as it is" in notice and AGAIN in notice
 
 
 @pytest.mark.parametrize("mode", ["notify", "ignore"])
-def test_no_repair_is_announced_that_does_not_start(direct, mode):
-    """A failed pipeline alone is no reason to announce anything."""
+def test_nothing_is_said_about_repairs_that_are_turned_off(direct, mode):
+    """The comment about the round is silent; `notify` keeps its own notice."""
     subject = direct(approval=False)
     ends_unchanged(subject)
     subject.engine.config.review.on_pipeline_failure = mode
@@ -560,6 +778,9 @@ def test_no_repair_is_announced_that_does_not_start(direct, mode):
     assert subject.poll(3).review_rounds == 1
     body, = subject.comments("revision-unchanged")
     assert "automatic repair" not in body
+    notices = subject.comments("pipeline")
+    assert ["is off for this profile" in notice for notice in notices] == (
+        [True] if mode == "notify" else [])
 
 
 def test_a_report_is_literal_masked_and_short(job):
@@ -618,17 +839,19 @@ def test_a_report_that_cannot_be_masked_is_left_out(direct, monkeypatch):
 
 
 def test_a_refused_comment_about_the_round_holds_back_what_would_overtake_it(job):
-    """It is shown as refused and posted later; the repair of a failed pipeline waits."""
-    subject = job(approval=False)
-    ends_unchanged(subject)
+    """It is shown as refused and posted later; the AI review that is due waits."""
+    subject = job(PASSED, approval=False)
+    subject.publish()
+    subject.revise()
+    subject.script_unchanged()
+    subject.poll()
     subject.forge.fail_comments, subject.forge.pipeline = True, "failed"
     run = subject.poll(3)
-    assert (run.lifecycle, run.review_rounds) == ("in-review", 1)
+    assert (run.lifecycle, run.review_rounds, subject.sessions) == ("in-review", 1, [])
     assert refused(subject) == ["revision-unchanged"]
     assert len(subject.events("comment-refused")) == 1
     subject.forge.fail_comments = False
-    subject.script_unchanged()
-    assert subject.poll().review_rounds == 2
+    assert subject.poll(2).review_rounds == 1 and len(subject.sessions) == 1
     assert len(subject.comments("revision-unchanged")) == 1 and refused(subject) == []
 
 
@@ -1273,6 +1496,7 @@ def test_a_stopped_conductor_tells_once_that_nothing_changed(job, monkeypatch, p
         subject.poll()
         with stopped_at(subject, place):
             subject.poll()
+    subject.forge.pipeline = "failed"  # Starts no repair of this version either.
     run = subject.poll(3)
     assert (run.lifecycle, run.review_rounds, len(subject.sessions)) == ("in-review", 1, 1)
     assert len(subject.comments("revision-unchanged")) == 1

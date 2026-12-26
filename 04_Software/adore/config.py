@@ -533,7 +533,8 @@ class ReviewConfig:
     `on_pipeline_failure` decides what a red forge pipeline on the
              published draft does. "revise" starts a governed repair round on
              the SAME bounded path the revise label uses, so the repair still
-             follows the project publication approval policy;
+             follows the project publication approval policy, but not for a
+             version that the last round left unchanged;
              "notify" posts one comment and waits for a human; "ignore" skips
              the pipeline read entirely. Every mode obeys `max_review_rounds`.
     """

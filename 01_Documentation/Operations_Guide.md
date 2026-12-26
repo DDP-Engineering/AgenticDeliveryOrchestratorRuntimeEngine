@@ -218,7 +218,7 @@ is too small for a revision, gets one comment and is removed, and the job stays 
 limit that the comment names and add the label again to continue.
 
 When a round publishes the same version again, one comment on the MR/PR says that nothing changed and shows the
-agent's report. A person then decides. An AEGIS job usually commits its task file, so its version is a new one.
+agent's report. A person then decides: a failed pipeline starts no other repair of that version. An AEGIS job usually commits its task file, so its version is a new one.
 
 With [AI review](Configuration_Reference.md#ai-review) on, a second model reviews each published
 version and comments its verdict on the PR/MR. It is advice: the PR/MR stays open and a person

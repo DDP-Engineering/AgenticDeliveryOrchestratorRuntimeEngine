@@ -25,8 +25,11 @@ advice. It never delays approval or publication and never ends, closes, approves
   its marker with a hash of the record.
 - After a session the poll starts again from the forge, so people win.
 - A round is unchanged when `published` in its event `revision-task-created` is the fingerprint that is published now
-  (`unchanged_round`). Do not decide it in `_enter_review`: Retry passes there with a published version. The page
+  (`left_unchanged`; `unchanged_round` until people are told). Do not decide it in `_enter_review`: Retry passes there with a published version. The page
   state `unchanged` and the comment share `findings_open`.
+- A failed pipeline starts no repair while `left_unchanged` is true. Do not derive that from `pipeline_reported`: it is
+  cleared at each round, and `running` in between makes the same failure new. A correction overrides it. `_post_once` returns the comment that stands on
+  the MR/PR; decide what people know from that text, not from the text of this poll.
 - One limit for people, pipelines and AI reviews: `review.max_review_rounds`. `follow_up` is decided once.
 - A correction, and after a review a pipeline repair, starts only with launches for a whole round
   (`_revision_affordable`): one in a Direct job, five in an AEGIS job.
@@ -54,7 +57,7 @@ advice. It never delays approval or publication and never ends, closes, approves
 | Questions and answers, their limit | `answered_questions`, `_bounded_rounds`, `prompts/verification/order-with-answers.md`, `state.py::clarifications` | answers cases, `test_state.py` rounds |
 | Record | `new_record`, `_check_record` | damaged-record cases |
 | Comments | `comment_text`, `_review_next_step`, `_announce_correction` | literal-text and size cases |
-| Round without a change | `_comment_unchanged`, `_unchanged_text`, `unchanged_round`, `agent_report` | unchanged, report and stopped-conductor cases |
+| Round without a change | `_comment_unchanged`, `_unchanged_text`, `left_unchanged`, `unchanged_round`, `_tell_unrepaired`, `agent_report` | unchanged, report and stopped-conductor cases |
 | Job page tolerance | `web/jobs.py::_event_stage`, `_job_history` | `test_web_jobs.py` reviewed job |
 | Panel states and record check | `web/job_verification.py`, `JobVerification.tsx`, `verificationCopy.ts` | `test_web_verification.py`, `verification.test.mjs`, `jobVerification.spec.ts` |
 
@@ -66,6 +69,7 @@ advice. It never delays approval or publication and never ends, closes, approves
 - `REQ-UX-9fb2986c`, `REQ-UX-4072b301`, `REQ-REL-c632f695` - comments, posted without a second review.
 - `REQ-UX-04c30178`, `REQ-UX-63217a81`, `REQ-REL-7916a9d6`, `REQ-SEC-e2d1f4c2` - a round without a change: its
   comment, how to go on, once after any stop, masked report.
+- `REQ-REL-0438151d`, `REQ-UX-fad29e5a` - no pipeline repair of an unchanged version, and the notice about it.
 - `REQ-FUNC-05b94f56`, `REQ-REL-feaf43ab`, `REQ-REL-fe13b772`, `REQ-REL-3d24ef49` - people win, cancel, capacity,
   interrupted review.
 - `REQ-REL-1e453f5b`, `REQ-REL-203ef3b1` - one repeat, launch budget.

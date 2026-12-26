@@ -87,8 +87,8 @@ the option off. It holds, in this order:
    the same function, so both always agree.
 3. That the AI review of this version is not repeated, when it had one, or that it follows, when it is due. A
    revision label that is set already starts the next round right after the comment, which then says so.
-4. That another repair starts, when the pipeline still reports `failed` and `on_pipeline_failure = "revise"` has a
-   round and the budget for it. A new repair of the same version is limited only by `max_review_rounds`.
+4. That no automatic repair of this version starts, when the pipeline reports `failed` and only the missing change
+   prevents one. It is left out while an AI review of this version is due.
 5. That a person decides, and how to get another round: the revision label, or first the limit to raise.
 6. The agent's report of this round: the summary of a Direct job, the newest entries of the task's log in an AEGIS
    job, at most 5. `agent_report` removes control and invisible characters, masks the known values of the job and recognizable
@@ -97,10 +97,18 @@ the option off. It holds, in this order:
 
 Whether a round changed something follows from saved data, not from an event at the publication. The event
 `revision-task-created`, written before the round counts, has `published`: the fingerprint on the PR/MR when the
-round began. `unchanged_round` compares it with the fingerprint that is published now. A fingerprint includes the commits, so a
+round began. `left_unchanged` compares it with the fingerprint that is published now. A fingerprint includes the commits, so a
 round of an AEGIS job that commits its task file or a newly integrated target is a new version: it has new commits and is reviewed.
-The event `revision-unchanged` with `round` records the comment. A job that leaves its review, or whose next round
+The event `revision-unchanged` with `round` records the comment; `unchanged_round` is true until then. A job that leaves its review, or whose next round
 started, gets no comment about the earlier round any more.
+
+While `left_unchanged` is true, a failed pipeline starts no repair. It is a rule about the version, not about the
+verdict, so `failed`, `running`, `failed` for the same version changes nothing. A revision label still starts a
+round, and a new version can be repaired again. An AI review that requests changes for the unchanged version starts its
+correction, which then gets the failed pipeline too, also when people were told about the failure before. A failure
+that the comment about the round does not name gets one notice (`_tell_unrepaired`), however often the pipeline fails
+again. What the posted comment says decides that: `revision-unchanged` records it as `unrepaired`. For a round that
+began under an earlier build, `published` is missing; it counts as changed.
 
 ### Limit of revision rounds
 
@@ -112,11 +120,12 @@ with the option off. A label without the budget for a whole revision is answered
 
 ### Refused comments
 
-The result of a review, the end of a round without a change and the answer to a label must be on the PR/MR before ADORE goes on. While the forge
+The result of a review, the end of a round without a change, the notice about an unrepaired version and the
+answer to a label must be on the PR/MR before ADORE goes on. While the forge
 refuses one, each poll tries again and corrections and pipeline repairs wait. `_post_once` records the first
-refusal as `comment-refused` with `kind` (`ai-review`, `revision-unchanged` or `revision-limit`) and `reason`, and `comment-settled`
+refusal as `comment-refused` with `kind` (`ai-review`, `revision-unchanged`, `pipeline-unrepaired` or `revision-limit`) and `reason`, and `comment-settled`
 when the comment is posted or nobody waits for it any more. `refused_comments` reads what is still open; a
-started revision also ends the answer to its label and the comment about the round before it. The job page shows it while the job is in review.
+started revision also ends the answer to its label and the comments about the round before it. The job page shows it while the job is in review.
 
 ### Capacity and requests
 

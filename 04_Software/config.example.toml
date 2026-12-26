@@ -191,7 +191,8 @@ require_human_approval = true
 publish_checkpoints = true
 
 # People, a new failed pipeline and an AI review can start a revision round; they share
-# max_review_rounds. Publication follows require_human_approval above. For a failed pipeline,
+# max_review_rounds. After a round without a change, a failed pipeline starts no other round for
+# that version. Publication follows require_human_approval above. For a failed pipeline,
 # notify asks for intervention; ignore skips CI reads.
 [review]
 revise_label = "agent-revise"

@@ -8,7 +8,7 @@ status = "active"
 
 requirement = """If the conductor could not post the comment of a revision round without a change or stopped before it recorded the post, then a later poll shall post that comment only when the MR/PR does not have it, unless another round has started or the job has left its review."""
 
-verification = "Offline: a conductor stopped after the publication, after the post or before its record leaves exactly one comment; a refused post is shown as refused, holds back a pipeline repair and is posted later; a revision label that starts another round, a merge, a close, a cancel and a handoff end it."
+verification = "Offline: a conductor stopped after the publication, after the post or before its record leaves exactly one comment; a refused post is shown as refused, holds back an AI review that is due and is posted later; a revision label that starts another round, a merge, a close, a cancel and a handoff end it."
 
 affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
 

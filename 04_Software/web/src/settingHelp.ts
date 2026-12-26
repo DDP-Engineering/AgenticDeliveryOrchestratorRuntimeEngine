@@ -108,7 +108,7 @@ export const SETTING_HELP: Record<Locale, Record<string, string>> = {
     "verifier.thinking": "How much the AI review model reasons before it answers. Empty uses the project's level; the AI review model must support the level in use.",
     "verifier.timeout_seconds": "Longest model session of one AI review, from 60 to 3000 seconds. It counts toward the launches, active time and cost of the job.",
     "review.max_review_rounds": "How many times the agent may revise a PR/MR after its first version; at least 1. Requests by people, pipeline repairs and AI review corrections share this number. After the last round the revision label only gets a comment: raise the limit and add the label again to continue.",
-    "review.on_pipeline_failure": "Automatic repair starts a revision while rounds remain and follows the project approval policy before publication. Notify only posts a comment; Ignore skips CI status checks.",
+    "review.on_pipeline_failure": "Automatic repair starts a revision and follows the project approval policy before publication. Notify only posts a comment; Ignore skips CI status checks.",
     "review.revise_label": "Label a reviewer adds to the merge request to ask ADORE for a revision round.",
     "state.store_root": "Folder with this project's run state, journals, lock and metrics. Empty means .<slug>; a relative path is resolved from the folder ADORE runs in. Moving it hides existing runs from ADORE.",
     "workflow.aegis_python": "Python command (one word) used to run .agentic/aegis.py in the worktree, for example python or python3.",

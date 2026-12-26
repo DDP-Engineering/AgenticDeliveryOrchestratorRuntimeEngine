@@ -68,6 +68,8 @@ LABEL_ANSWER = "revision-limit"
 #: Kind of the comment about a revision round that published the version it started from, and
 #: the journal event that this comment is posted.
 UNCHANGED = "revision-unchanged"
+#: Kind of the notice that a failed pipeline starts no repair of an unchanged version.
+UNREPAIRED = "pipeline-unrepaired"
 #: Longest report of the agent in that comment, and the entries of a task's log that it shows.
 REPORT_CHARS, REPORT_ENTRIES = 2000, 5
 _LINE_LIMIT = 2**31 - 1
@@ -332,7 +334,7 @@ def refused_comments(events: Iterable[dict[str, Any]]) -> dict[str, dict[str, An
     """
     Find the comments on the MR/PR that the forge refused and ADORE still wants to post.
     A started revision answers its label and has an end of its own, so a refused answer to that
-                label and a refused comment about the round before it are over.
+                label and the refused comments about the round before it are over.
     Returns: The `comment-refused` event by kind of comment, oldest first.
     """
     refused: dict[str, dict[str, Any]] = {}
@@ -345,6 +347,7 @@ def refused_comments(events: Iterable[dict[str, Any]]) -> dict[str, dict[str, An
         elif name == "revision-started":
             refused.pop(LABEL_ANSWER, None)
             refused.pop(UNCHANGED, None)
+            refused.pop(UNREPAIRED, None)
     return refused
 
 
@@ -359,22 +362,26 @@ def review_due(run: RunState, review: Review | None) -> bool:
             and not (review and review.about(run.published_fingerprint, run.candidate_base_ref)))
 
 
-def unchanged_round(run: RunState, events: Iterable[dict[str, Any]]) -> bool:
+def left_unchanged(run: RunState, events: Iterable[dict[str, Any]]) -> bool:
     """
-    Whether people have yet to read that the last revision round changed nothing.
+    Whether the last revision round published the version that it started from.
     `revision-task-created` names the version that was `published` when a round began. It is
                 written before the round counts, so a stopped conductor cannot lose it.
     run: A job in review, so its last round is published.
     """
     began = ""
     for event in events:
-        if event.get("round") != run.review_rounds:
-            continue
-        if event.get("event") == "revision-task-created":
+        if (event.get("event") == "revision-task-created"
+                and event.get("round") == run.review_rounds):
             began = event.get("published")
-        elif event.get("event") == UNCHANGED:
-            return False
     return bool(began) and began == run.published_fingerprint
+
+
+def unchanged_round(run: RunState, events: list[dict[str, Any]]) -> bool:
+    """Whether people have yet to read that the last revision round changed nothing."""
+    told = any(event.get("event") == UNCHANGED and event.get("round") == run.review_rounds
+               for event in events)
+    return not told and left_unchanged(run, events)
 
 
 def findings_open(run: RunState, review: Review | None) -> bool:

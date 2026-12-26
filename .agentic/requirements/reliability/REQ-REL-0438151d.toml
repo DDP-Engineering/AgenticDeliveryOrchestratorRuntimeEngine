@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-0438151d"
+
+title = "Start no pipeline repair after a round without a change"
+
+status = "active"
+
+requirement = """If the last revision round published the version that it started from, then the conductor shall start no revision for the sole reason that the forge pipeline of this version failed."""
+
+verification = "Offline for a round after an AI review, a revision label and a failed pipeline, in Direct and AEGIS jobs: many polls, a pipeline that goes failed, running, failed, and a stopped conductor start nothing more; a revision label starts a round for the same version, and a failed pipeline of a new version is repaired."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_pipeline_that_stays_failed_is_not_repaired_again", "04_Software/tests/test_verification.py::test_a_pipeline_that_fails_again_starts_nothing_for_the_same_version", "04_Software/tests/test_verification.py::test_a_new_version_can_be_repaired_again", "04_Software/tests/test_verification.py::test_a_stopped_conductor_tells_once_that_nothing_changed"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

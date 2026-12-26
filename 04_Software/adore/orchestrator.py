@@ -127,6 +127,9 @@ _STDERR_TAIL_CHARS = 2000
 _SUMMARY_CUT = "[ADORE cut the beginning of this summary]\n"
 # Largest comment about an AI review on the MR/PR.
 _REVIEW_COMMENT = 8000
+# In the comment about a round without a change, or in a notice when the failure comes later.
+_UNREPAIRED = ("The pipeline reports `failed`, but ADORE starts no automatic repair of this "
+               "version, because the last revision round left it as it is.")
 # Valid only while the single-conductor lock prevents another process from
 # reconciling a legitimately long-running stage as abandoned.
 _STALE_WORKING_GRACE_SECONDS = 60
@@ -3693,15 +3696,32 @@ class Orchestrator:
         observed = self._observe_pipeline(run)
         pipeline_failed = observed == "failed"
         auto_repair = (
-            pipeline_failed
+            # A correction handles a failure too that is not news any more.
+            (pipeline_failed
+             or bool(correction and not observed and run.pipeline_reported == "failed"))
             and not requested
             and self.config.review.on_pipeline_failure == "revise"
             and run.review_rounds < limit
             and not self._revision_shortage(run)
         )
-        if observed and not auto_repair:
+        events = self.store.read_journal(run.run_id)
+        # A round left this version as it is: only another cause asks the agent again.
+        unrepaired = (auto_repair and not correction
+                      and verification.left_unchanged(run, events))
+        if unrepaired:
+            auto_repair = False
+            if not self._tell_unrepaired(run, events):
+                # A later poll tells it. The verdict before is over, so its return is news too.
+                run.pipeline_reported = ""
+                self.store.save(run)
+                return
+        elif (observed and not requested) or self.config.review.on_pipeline_failure == "ignore":
+            self._settle_comment(run, verification.UNREPAIRED, events)
+        # A requested round clears the verdict when it starts. Until then the failure stays news,
+        # because the label can be taken back.
+        if observed and not auto_repair and not requested:
             self._record_pipeline(run, observed)
-        if pipeline_failed and not auto_repair and not requested:
+        if pipeline_failed and not auto_repair and not requested and not unrepaired:
             # Either the mode is notify/ignore, or a budget is spent: say so on
             # the MR and leave the pipeline for a human.
             self._notify_pipeline_failure(run)
@@ -3710,7 +3730,7 @@ class Orchestrator:
         if not self._reserve_execution(run):
             # At capacity. An automatic revision stays unrecorded and is tried again.
             return
-        if auto_repair:
+        if auto_repair and observed:
             self._record_pipeline(run, observed)
         try:
             # Nobody asked for an automatic revision, so nobody vouched for the
@@ -3762,7 +3782,7 @@ class Orchestrator:
         run.approval_label_removed = False
         run.lifecycle = "working"
         # Clear the surfaced verdict: new commits get a new pipeline run, whose result must be
-        # observed afresh. A failure that a round without a change left is repaired again.
+        # observed afresh.
         run.pipeline_reported = ""
         self.store.save(run)
         self.store.journal(
@@ -4086,17 +4106,43 @@ class Orchestrator:
         if not verification.unchanged_round(run, events):
             self._settle_comment(run, verification.UNCHANGED, events)
             return True
-        text = self._unchanged_text(run, review, requested)
+        refusal = self._revision_refusal(run)
+        # While a review follows, its correction can still handle a failed pipeline too.
+        follows = self.config.verifier.enabled and verification.review_due(run, review)
+        failed = (not refusal and not requested and not follows
+                  and self.config.review.on_pipeline_failure == "revise"
+                  and self._observe_pipeline(run) == "failed")
+        text = self._unchanged_text(run, review, requested, refusal, failed)
         # A job that starts again has the same rounds and can adopt the MR/PR of the one before.
         key = f"{run.review_rounds}-{run.published_fingerprint[:16]}"
-        if not self._post_once(run, verification.UNCHANGED, key, text):
+        posted = self._post_once(run, verification.UNCHANGED, key, text)
+        if not posted:
             return False
-        self.store.journal(run.run_id, verification.UNCHANGED, round=run.review_rounds)
+        # The comment can be older than this text. Only what stands before the report counts.
+        self.store.journal(run.run_id, verification.UNCHANGED, round=run.review_rounds,
+                           unrepaired=_UNREPAIRED in posted.partition("\n    ")[0])
         return True
 
+    def _tell_unrepaired(self, run: RunState, events: list[dict[str, Any]]) -> bool:
+        """
+        Say once on the MR/PR that a failed pipeline starts no repair of an unchanged version.
+        Returns: False when the forge did not take it; a later poll tries again.
+        """
+        if any(event.get("event") == verification.UNCHANGED and event.get("unrepaired")
+               and event.get("round") == run.review_rounds for event in events):
+            return True
+        return bool(self._post_once(
+            run, verification.UNREPAIRED, f"{run.review_rounds}-{run.published_fingerprint[:16]}",
+            f"{_UNREPAIRED} The MR/PR stays open, and a person decides about it. "
+            f"{self._another_round_hint()}"))
+
     def _unchanged_text(self, run: RunState, review: verification.Review | None,
-                        requested: bool) -> str:
-        """The end of a round without a change: what is open, who decides, the agent's report."""
+                        requested: bool, refusal: str, failed: bool) -> str:
+        """
+        The end of a round without a change: what is open, who decides, the agent's report.
+        refusal: Why another round cannot start, from `_revision_refusal`.
+        failed: Whether only the missing change keeps a failed pipeline from another repair.
+        """
         try:
             target_redact = getattr(self._execute(run), "redact", str)
             report = verification.agent_report(
@@ -4109,29 +4155,28 @@ class Orchestrator:
             state.append("The findings of the last AI review are still open.")
         if review is not None and review.about(run.published_fingerprint, run.candidate_base_ref):
             state.append("The AI review of this version is not repeated.")
-        refusal = self._revision_refusal(run)
-        repaired = (not refusal and not requested
-                    and self.config.review.on_pipeline_failure == "revise"
-                    and self._observe_pipeline(run) == "failed")
         if requested and not refusal:
             state.append(f"`{self.config.review.revise_label}` is set, so another round starts "
                          "now.")
         elif self.config.verifier.enabled and verification.review_due(run, review):
             state.append("The AI review of this version follows.")
-        if repaired:
-            state.append("The pipeline still reports `failed`, so ADORE starts another automatic "
-                         "repair round.")
+        if failed:
+            state.append(_UNREPAIRED)
         state.append("The MR/PR stays open, and a person decides about it.")
         if refusal:
             state.append(f"ADORE starts no other round now: {refusal}")
-        elif not repaired and not requested:
-            state.append("For another round, say in a comment what to change and add "
-                         f"`{self.config.review.revise_label}`.")
+        elif not requested:
+            state.append(self._another_round_hint())
         rounds = f"{run.review_rounds}/{self.config.review.max_review_rounds}"
         return (f"Revision round {rounds} ended without a change: the agent left this version as "
                 "it is. " + ("Its report stands below; ADORE did not check it." if report else
                              "There is no report of the agent to show.")
                 + f"\n\n{' '.join(state)}" + (f"\n\n{report}" if report else ""))
+
+    def _another_round_hint(self) -> str:
+        """How people get another revision while there is a round left."""
+        return ("For another round, say in a comment what to change and add "
+                f"`{self.config.review.revise_label}`.")
 
     def _raise_limit_hint(self) -> str:
         """How people get another revision after the last round."""
@@ -4171,27 +4216,30 @@ class Orchestrator:
             return
         self.store.journal(run.run_id, "revision-label-removed")
 
-    def _post_once(self, run: RunState, kind: str, key: str, text: str) -> bool:
+    def _post_once(self, run: RunState, kind: str, key: str, text: str) -> str:
         """
         Post one comment on the MR/PR unless it is there already.
         key: What tells this comment from others of its kind.
-        Returns: False when the forge failed. The job goes on: a later poll tries again, and
-                    the journal tells the job page until then.
+        Returns: The comment as it stands on the MR/PR, or "" when the forge failed. The job
+                    goes on: a later poll tries again, and the journal tells the job page
+                    until then.
         """
         marker = self.identity.make_marker(run.run_id, kind, id=key)
         fields = self.identity.parse_marker(marker)
         try:
-            if not any(self.identity.parse_marker(item.body) == fields
-                       for item in self.forge.list_mr_comments(run.mr_iid)):
-                self.forge.post_mr_comment(run.mr_iid, f"{self.identity.tag} {text}\n{marker}")
+            body = next((item.body for item in self.forge.list_mr_comments(run.mr_iid)
+                         if self.identity.parse_marker(item.body) == fields), "")
+            if not body:
+                body = f"{self.identity.tag} {text}\n{marker}"
+                self.forge.post_mr_comment(run.mr_iid, body)
         except ForgeError as exc:
             reason = _sanitize(exc, 300)
             self.log(f"{run.run_id}: {kind} comment not posted: {reason}")
             if kind not in verification.refused_comments(self.store.read_journal(run.run_id)):
                 self.store.journal(run.run_id, "comment-refused", kind=kind, reason=reason)
-            return False
+            return ""
         self._settle_comment(run, kind, self.store.read_journal(run.run_id))
-        return True
+        return body
 
     def _settle_comment(self, run: RunState, kind: str, events: list[dict[str, Any]]) -> None:
         """Record that a refused comment is posted now or that nobody waits for it any more."""
