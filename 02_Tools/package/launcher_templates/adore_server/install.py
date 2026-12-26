@@ -54,7 +54,7 @@ from .services import (
     wait_until_running,
     write_unit,
 )
-from .switch import read_change
+from .switch import read_change, settle
 
 
 @dataclass
@@ -110,9 +110,6 @@ def prepare(args: argparse.Namespace) -> Plan:
         raise ServerError(f"{layout.root} already has the release {current}; this package is "
                           f"{source.name}. Install repairs a release; to replace it, use: "
                           "adore-server update <archive>")
-    if (change := read_change(layout)) and (layout.releases / change.target).is_dir():
-        raise ServerError("an update was interrupted. Finish it first: "
-                          f"{layout.releases / change.target / 'adore-server.sh'} update")
     settings = choose_settings(args, deployment)
     units = render_units(layout, settings, account)
     check_folders(layout, settings, account)
@@ -288,6 +285,8 @@ def install(args: argparse.Namespace) -> int:
     Raises ServerError: A check or step failed; an unfinished installation has no units.
     """
     with only_one():
+        if not _settle_first(args):
+            return 0
         plan = prepare(args)
         say("Checking the package. This can take a minute.")
         verify_package(BUNDLE)
@@ -303,6 +302,31 @@ def install(args: argparse.Namespace) -> int:
     say(f"\n{plan.source.title} runs at {plan.settings.url}")
     finish_notes(plan)
     return 0
+
+
+def _settle_first(args: argparse.Namespace) -> bool:
+    """
+    Finish or undo an interrupted update or rollback before the repair.
+    Returns: Whether the installation can go on; not in a dry run with something interrupted.
+    """
+    account = service_account()
+    layout = Layout(args.root.expanduser().resolve() if args.root else default_root(account))
+    change, deployment = read_change(layout), read_deployment(layout)
+    if change is None:
+        return True
+    if deployment is None:
+        raise ServerError(f"{layout.unfinished} exists, but {layout.record} is missing. Restore "
+                          "that file")
+    if args.dry_run:
+        say(change.dry_run_text)
+        return False
+    settle(layout, deployment.settings, account, change, None)
+    current = layout.current_name()
+    if BUNDLE.parent == layout.releases and BUNDLE.name != current:
+        raise ServerError(f"the interrupted {change.kind} was undone; {current} is the current "
+                          "release. If something is still missing, run adore-server install again")
+    say(f"{current} is the current release. Now the installation")
+    return True
 
 
 def apply(plan: Plan) -> None:
@@ -334,7 +358,6 @@ def apply(plan: Plan) -> None:
             previous = plan.deployment.previous if plan.deployment else None
             write_deployment(layout, Deployment(plan.source.name, previous, now(), "installed",
                                                 settings))
-        layout.unfinished.unlink(missing_ok=True)  # Its new release is gone, see prepare.
     except (Exception, Interrupted) as error:
         ignore_stops()
         cause = f"stopped by {error}" if isinstance(error, Interrupted) else str(error)

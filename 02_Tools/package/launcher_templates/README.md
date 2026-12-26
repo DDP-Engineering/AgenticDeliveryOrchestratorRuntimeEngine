@@ -41,6 +41,8 @@ with the server. Run it as the account that will run ADORE, not as root. It asks
 ```sh
 ./adore-server.sh install --listen 192.0.2.10:18443 --tls-cert <file> --tls-key <file>
 adore-server update <new archive>.tar.gz
+adore-server rollback
+adore-server prune
 adore-server status
 ```
 
@@ -61,7 +63,19 @@ adore-server status
   new tickets and waits. Jobs that wait for a person can stay. Afterwards each project is paused
   or not, as before.
 - `update --dry-run` only checks. `--replace-units` accepts changed unit files without a question.
-  After an interruption run `adore-server update` without an archive.
+- `rollback` returns to the previous release with the present data, with the same checks, `--wait`,
+  `--dry-run` and `--replace-units` as `update`. It is refused when that release cannot read the
+  data. A second `rollback` returns to the newer release.
+- `rollback --restore-data <backup>` also restores a database from `<root>/backups/`; `<backup>` is
+  the name of its folder. Everything saved in the web interface since then is lost: accounts,
+  passwords, project access, prices, requests and the audit log. Disabled accounts and old
+  passwords can work again, so check the accounts afterwards. Projects and jobs stay as they are.
+  The present database is saved first. The command asks; `--discard-new-data` answers yes.
+- After an interruption run `adore-server status`, then the command that it shows. It finishes or
+  undoes the change.
+- `prune` lists the releases that are neither current nor previous, asks, and deletes them; `--yes`
+  answers yes. Releases in use, other files and all backups stay. Backups hold password hashes:
+  keep them private, and delete by hand what you no longer need.
 - `status` needs no `sudo`. It ends with code 0 only when both services run and are ready.
 - Do not use the start and stop scripts for the data folder of the services.
 

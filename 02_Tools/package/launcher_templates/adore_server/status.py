@@ -66,7 +66,7 @@ def image_pi_version(runtime: list[str], image: str) -> tuple[str, str]:
 
 def read_images(home: Path, pi_version: str) -> list[str]:
     """
-    Describe the image of each project and mark those older than the release.
+    Describe the image of each project and mark those older or newer than the release.
     home: ADORE data folder.
     pi_version: Pi version of the running release; empty when unknown.
     """
@@ -103,6 +103,8 @@ def read_images(home: Path, pi_version: str) -> list[str]:
         text = f"Pi {version}" if version else f"Pi version unknown: {problem}"
         if version and pi_version and _numbers(version) < _numbers(pi_version):
             text += f", OUTDATED: this release has Pi {pi_version}"
+        elif version and pi_version and _numbers(version) > _numbers(pi_version):
+            text += f", NEWER: this release has Pi {pi_version}"
         lines.append(f"{name}: {image}, {text}")
     return sorted(lines)
 
@@ -181,14 +183,16 @@ def status(args: argparse.Namespace) -> int:
             problems.append(f"{layout.record} names the release {deployment.current}, but "
                             f"{layout.current} points to {name}")
         if change := read_change(layout):
-            problems.append(f"the update from {change.source} to {change.target} was interrupted, "
-                            "or is at work now. Finish it with: "
-                            f"{layout.releases / change.target / 'adore-server.sh'} update")
+            problems.append(f"the {change.title} was interrupted, or is at work now. Finish or "
+                            f"undo it with: {layout.current / 'adore-server.sh'} {change.kind}")
     except ServerError as error:
         deployment = None
         problems.append(str(error))
     say(f"Release:      {folder}")
-    say(f"Previous:     {(deployment.previous or 'none') if deployment else 'unknown'}")
+    previous = (deployment.previous or "none") if deployment else "unknown"
+    if deployment and deployment.previous and not (layout.releases / previous).is_dir():
+        previous += " (its folder is missing)"
+    say(f"Previous:     {previous}")
     say(f"Address:      {deployment.settings.url if deployment else 'unknown'}")
     say(f"Data:         {deployment.settings.home if deployment else 'unknown'}")
     healthy = not problems
@@ -251,8 +255,8 @@ def show_work(home: Path, pi_version: str) -> None:
         lines = [f"cannot be read ({error})"]
     try:
         if paused := own_pauses(home):
-            lines.append(f"ticket pickup paused by an update: {', '.join(paused)}. If none is at "
-                         "work, resume it with: adore-server update")
+            lines.append(f"ticket pickup paused by adore-server: {', '.join(paused)}. If none is "
+                         "at work, resume it with: adore-server update")
     except (OSError, ValueError, RuntimeError) as error:
         lines.append(f"pauses cannot be read ({error})")
     say(f"Active jobs:  {lines[0]}")

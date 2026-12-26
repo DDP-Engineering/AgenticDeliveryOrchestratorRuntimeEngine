@@ -42,6 +42,11 @@ topic = { en = "Linux server", fr = "Serveur Linux", de = "Linux-Server", ro = "
 text = { en = "Commands install, update and check ADORE; if an update fails, the old version runs again.", fr = "Des commandes installent, mettent à jour et vérifient ADORE ; un échec rétablit l'ancienne version.", de = "Befehle installieren, aktualisieren und prüfen ADORE; nach einem Fehler läuft die alte Version.", ro = "Comenzile instalează, actualizează și verifică ADORE; după o eroare rulează versiunea veche." }
 
 [[release.entry]]
+category = "new"
+topic = { en = "Rollback", fr = "Retour en arrière", de = "Rückkehr", ro = "Revenire" }
+text = { en = "A command returns a server to the previous version and can restore a saved database.", fr = "Une commande ramène le serveur à la version précédente et peut restaurer une base sauvegardée.", de = "Ein Befehl bringt den Server zur vorigen Version zurück, auf Wunsch mit gesicherter Datenbank.", ro = "O comandă readuce serverul la versiunea anterioară și poate restaura o bază de date salvată." }
+
+[[release.entry]]
 category = "improved"
 topic = { en = "Revision limit", fr = "Limite de révisions", de = "Revisionslimit", ro = "Limita reviziilor" }
 text = { en = "Without a round or budget left, the revision label gets a comment; the job stays in review.", fr = "Sans tour ni budget restant, l’étiquette reçoit un commentaire ; la tâche reste en revue.", de = "Ohne Runde oder Budget erhält das Label einen Kommentar; der Auftrag bleibt im Review.", ro = "Fără runde sau buget, eticheta primește un comentariu; lucrarea rămâne în review." }

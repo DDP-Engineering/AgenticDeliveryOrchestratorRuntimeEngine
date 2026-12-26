@@ -12,6 +12,8 @@ sys.path[0] = str(Path(__file__).resolve().parents[1])
 
 from adore_server.install import install  # noqa: E402
 from adore_server.layout import Interrupted, ServerError  # noqa: E402
+from adore_server.prune import prune  # noqa: E402
+from adore_server.rollback import rollback  # noqa: E402
 from adore_server.status import status  # noqa: E402
 from adore_server.update import take_over, update  # noqa: E402
 
@@ -27,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="adore-server", description="Run ADORE as "
                                      "systemd services on a Linux server.")
     commands = parser.add_subparsers(dest="command", required=True,
-                                     metavar="install | update | status")
+                                     metavar="install | update | rollback | prune | status")
     setup = commands.add_parser("install", help="install this package as two systemd services",
                                 description="Install this package as two systemd services. The "
                                 "same command repairs an installation. Run it as the account that "
@@ -52,14 +54,26 @@ def main(argv: list[str] | None = None) -> int:
         "anything changes. Jobs that wait for a person can stay.")
     change.add_argument("archive", type=Path, nargs="?", metavar="ARCHIVE",
                         help="adore-<version>-offline-linux-x64.tar.gz, with its .sha256 file "
-                        "beside it; leave it out to finish an interrupted update or to "
-                        "resume the pickup that an interrupted one paused")
+                        "beside it; leave it out to finish or undo an interrupted "
+                        "command and to resume the pickup that it paused")
+    back = commands.add_parser(
+        "rollback", help="return to the previous release",
+        description="Return to the previous release, with the same checks as an update. The data "
+        "stays as it is. If the previous release does not work, the present one runs again. A "
+        "second rollback returns to the present release.")
     # Started by `update` of another build. Keep it compatible, or change the number in the file
     # `take-over`: a command starts only packages with its own number.
-    handover = commands.add_parser("take-over", description="Internal: second part of update.")
+    handover = commands.add_parser("take-over", description="Internal: second part of "
+                                   "update and rollback.")
     handover.add_argument("--lock", type=int, required=True)
-    handover.add_argument("--finish", action="store_true")
-    for command in (change, handover):
+    handover.add_argument("--rollback", action="store_true")
+    for command in (back, handover):
+        command.add_argument("--restore-data", metavar="BACKUP",
+                             help="also restore the web.db of this folder in backups/ and lose "
+                             "everything that was saved in the web interface since then")
+        command.add_argument("--discard-new-data", action="store_true",
+                             help="accept that loss without a question")
+    for command in (change, back, handover):
         command.add_argument("--wait", type=_minutes, default=0, metavar="MINUTES",
                              help="pause the pickup of new tickets and wait so long for active "
                              "jobs; the pause state of each project is restored afterwards")
@@ -67,11 +81,17 @@ def main(argv: list[str] | None = None) -> int:
                              help="accept changed service unit files without a question")
         command.add_argument("--dry-run", action="store_true",
                              help="check everything, show the changes and change nothing")
+    clean = commands.add_parser(
+        "prune", help="delete old releases",
+        description="Delete all releases except the current and the previous one. Backups, "
+        "releases in use and unknown folders stay.")
+    clean.add_argument("--yes", action="store_true", help="delete without a question")
+    clean.add_argument("--dry-run", action="store_true", help="show the list and delete nothing")
     show = commands.add_parser("status", help="show the state of the installation",
                                description="Show the state of the installation. Needs no sudo and "
                                "changes nothing.")
-    for command, action in ((setup, install), (change, update), (handover, take_over),
-                            (show, status)):
+    for command, action in ((setup, install), (change, update), (back, rollback),
+                            (handover, take_over), (clean, prune), (show, status)):
         command.add_argument("--root", type=Path, metavar="FOLDER",
                              help="installation folder (default ~/apps/adore)")
         command.set_defaults(action=action)

@@ -1,4 +1,4 @@
-"""Find out whether ADORE works on something, and pause its pickups while an update waits."""
+"""Find out whether ADORE works on something, and pause its pickups while the release changes."""
 
 from __future__ import annotations
 
@@ -14,7 +14,8 @@ from .layout import ServerError, now, say, sync_folder
 from .services import WORKER, read_service, run
 
 #: Job states in which ADORE itself works on the job. In the others it waits for a person:
-#: the container is stopped and no process is left, so such a job may stay during an update.
+#: the container is stopped and no process is left, so such a job may stay during an update or
+#: a rollback.
 ACTIVE_LIFECYCLES = ("working", "publishing", "handoff-pending")
 #: Checks of tickets and waiting jobs start every minute or so and take a few seconds.
 _SHORT_WORK_SECONDS = 60
@@ -40,7 +41,7 @@ class ActiveWork:
 
     def lines(self, *, worker: bool) -> list[str]:
         """
-        Everything that stops an update, one line each.
+        Everything that stops an update or a rollback, one line each.
         worker: The worker service runs. Without it nothing works on a job or an operation; the
         next worker continues them from their saved state, as after a restart of the server.
         """
@@ -174,6 +175,20 @@ def wait_until_idle(home: Path, minutes: int = 0) -> None:
         time.sleep(1)
 
 
+def require_idle(home: Path, minutes: int | None = 0) -> None:
+    """
+    As wait_until_idle, for a command that has not stopped anything yet.
+    minutes: None when the command has no option to wait.
+    Raises ServerError: Also says that nothing was changed.
+    """
+    try:
+        wait_until_idle(home, minutes or 0)
+    except ServerError as error:
+        advice = "Nothing was changed. Run the command again later"
+        raise ServerError(f"{error}\n{advice}" + (
+            "" if minutes != 0 else ", or let it wait with --wait <minutes>")) from error
+
+
 def _projects(home: Path) -> Iterator[tuple[str, bool, Path]]:
     """Name every project, whether it is archived, and its pause file."""
     from adore.profiles import ProfileStore
@@ -194,7 +209,7 @@ def _is_own(path: Path) -> bool:
 
 
 def own_pauses(home: Path) -> list[str]:
-    """Name the projects that an update has paused and not yet given back."""
+    """Name the projects that an update or a rollback has paused and not yet given back."""
     return [name for name, _, path in _projects(home) if _is_own(path)]
 
 

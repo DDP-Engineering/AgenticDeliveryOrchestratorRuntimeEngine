@@ -5,6 +5,8 @@ Description=ADORE web interface
 Wants=network-online.target
 After=network-online.target docker.service
 RequiresMountsFor=@ROOT@ @HOME@
+# Present only while `adore-server rollback --restore-data` replaces the database.
+AssertPathExists=!@ROOT@/restoring
 
 [Service]
 Type=simple

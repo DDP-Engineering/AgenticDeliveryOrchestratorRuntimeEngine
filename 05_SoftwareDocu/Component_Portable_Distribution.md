@@ -146,18 +146,20 @@ Linux can use `python3` for these tooling commands. User startup is
 `adore-server.sh` starts the folder `adore_server/` with the package's Python. Its modules:
 `layout.py` (folders, `deployment.json`, release identity), `services.py` (units, sudo, health),
 `checks.py`, `guard.py` (one command at a time, stop signals), `work.py` (active work, pauses),
-`install.py`, `status.py`, the templates in `units/`, and for the update `archive.py`, `data.py`
-(data test, database copy), `switch.py` and `update.py`. Only the offline Linux x64 package with
-systemd is supported. Commands: `install`, `update` and `status`; options are in the package
-README.
+`install.py`, `status.py`, `prune.py`, the templates in `units/`, and for a change of the release
+`archive.py`, `data.py` (data test, database copies), `switch.py`, `update.py` and `rollback.py`.
+Only the offline Linux x64 package with systemd is supported. Commands: `install`, `update`,
+`rollback`, `prune` and `status`; options are in the package README.
 
 ```text
 <root>/                        default ~/apps/adore, mode 0700
-  releases/<version>-<commit>/ one package, never changed; a copy in progress is .incoming-*
+  releases/<version>-<commit>/ one package, never changed; .incoming-* is a copy in progress,
+                               .deleting-* a deletion in progress
   current -> releases/...      the only program path in the units
   deployment.json              schema 1: current, previous, time, result, settings
-  backups/<time>/              web.db before an update, and replaced unit files
-  unfinished.json              only while an update is at work or was interrupted
+  backups/<time>/              web.db before a change of the release, and replaced unit files
+  unfinished.json              only while a change is at work or was interrupted
+  restoring                    only while a saved database replaces web.db; ADORE cannot start
   .check/                      private copies in progress, mode 0700; deleted afterwards
 ```
 
@@ -201,9 +203,9 @@ data. The new release controls its own start, so two commands share the work:
    does the folder get its final name. The checksum proves that the archive is complete, not who
    made it: take archives only from a trusted source.
 2. It replaces itself (`exec`) by `take-over` of the new release, which inherits the lock. The
-   number in `adore_server/take-over` is the version of this interface. A package without the file
-   or with another number is refused. Change the number when the options of `take-over` change in
-   an incompatible way.
+   number in `adore_server/take-over` is the version of this interface, now 2. A package without
+   the file or with another number is refused. Change the number when the options of `take-over`
+   or the content of `unfinished.json` change in an incompatible way.
 
 `take-over` first checks everything while the old release runs:
 
@@ -227,7 +229,7 @@ Every update pauses ticket pickup until the new release is accepted; `--wait <mi
 that long for active jobs. The pause is the normal pause file of each project that is not paused,
 with a mark in its content, which ADORE does not read. The update takes back only marked files,
 so the pause or resume of an operator stays. After a killed command `status` names the marked
-pauses, and the next `adore-server update` removes them, also without an archive.
+pauses, and the next `update` or `rollback` removes them, also `update` without an archive.
 
 The switch, in this order: `unfinished.json`, stop the web interface, wait until the worker does
 nothing, stop it, save the database, `current`, changed unit files, start and check the web
@@ -239,18 +241,97 @@ and version of that release.
   `current`, and only the services that ran before. `deployment.json` then has the result
   `returned`. The database is not put back, because that would lose what was written since; the
   copy stays in `backups/`, and the message names it if the return fails.
-- After a kill or a power loss `current` always names a complete release. `adore-server update`
-  without an archive finishes the update when `current` is the new release, otherwise it returns.
-  `status` shows the state as a problem with the command to run, and `install` refuses.
+- After a kill or a power loss `current` always names a complete release. The next `update`,
+  `rollback` or `install` settles the change before anything else, whichever command began it:
+  it finishes when `current` is the new release, otherwise it returns. `update` without an archive
+  does only this. `status` shows the state as a problem with the command to run.
 - A waiting job can continue in the new release before that is accepted. If it then fails, the
   return interrupts this job, says so, and the old release continues it.
 - The extracted release of a refused update stays in `releases/`; the next try uses it again.
 - `sudo` that needs a password cannot ask again when the terminal is lost or after a long wait. A
-  lost terminal in the switch can leave ADORE stopped until `adore-server update` runs again. Use
+  lost terminal in the switch can leave ADORE stopped until the command runs again. Use
   the printed rule for long waits and unstable connections.
 
-For a rollback, reuse `Change`, `Switch`, `check_data`, `wait_until_idle`, `pause_pickups` and
-`restore_pickups`.
+### Rollback
+
+`adore-server rollback` returns to `previous` in `deployment.json`. The current command verifies
+that release and hands over to the `take-over --rollback` in it, so the build that will run tests
+the data with its own loaders and conducts the switch. All checks, pauses, steps, returns and exit
+codes are those of an update. Only the web interface's `web.db` can go back. Project files, jobs
+and project images are never touched, and nothing is converted.
+
+It is refused, and the current release keeps running, when:
+
+- there is no previous release, its folder is missing, or its verification fails;
+- the previous release has another interface number. The package of #110 and older ones cannot
+  conduct a rollback. The message says how to return with `update` where that is possible;
+- the previous build cannot read the present data. With a refused database the message names
+  `--restore-data` and the newest backups.
+
+`previous` always names the release that ran before the last completed change. So a second
+rollback returns to the newer release. A return after a failure and an undone interruption keep
+the value from before.
+
+#### `--restore-data <backup>`
+
+The value is the name of a folder in `backups/`, or the path of that folder or its `web.db`. Links,
+other folders and files of other accounts are refused. The saved database must pass SQLite's
+integrity check and the data test. The command names its time and age and what will be lost, and
+asks; without a terminal it needs `--discard-new-data`.
+
+What an older `web.db` means:
+
+- Accounts, passwords, project access, prices, preferences and the audit log are as they were. An
+  account that was disabled later is enabled again; an old password works again.
+- Sessions are in `web.db` too and end after 12 hours, so with an older backup everybody signs in
+  again. With a newer one, a session that was closed since can be valid until then.
+- Requests that waited when it was saved run now. The command shows their number.
+- Projects, configurations and job states are files and stay. The files beside `web.db` stay too.
+  A project created since then exists, but its members need access again. Usage figures are read
+  again from the journals. Audit entries about deletions since then are lost.
+
+The present database is saved in a new backup first, as before every change. A database cannot be
+replaced in one step with `current`, so a file guards the time between:
+
+1. Copy the saved database beside `web.db` and check it.
+2. Create `<root>/restoring`. Both units have `AssertPathExists=!<root>/restoring`, so nothing
+   starts ADORE now, not even a restart of the server. Check that no process has `web.db` open.
+3. Delete the journal files of the old database and rename the copy to `web.db`.
+4. Point `current` to the target, then delete `restoring`.
+
+The next command decides by this file and the link:
+
+| `restoring` | `current` | State | Next command |
+| --- | --- | --- | --- |
+| there | either | unknown which database is in place | puts the old database and release back |
+| absent | target | the restored database is in place | finishes |
+| absent | source | the old database is in place | returns, leaves the database alone |
+
+- A return puts back the database from the new backup. What was in `web.db` until then
+  stays beside it as `web.db.restored`, because people can have worked with it after a restart.
+- When the old database cannot be put back, ADORE stays stopped: a release must never run with the
+  database of the other one. The message names the backup.
+- Units without the `AssertPathExists` line are refused, on both sides. A plain rollback works.
+- A present database that is damaged cannot be saved and is refused before the stop, with the steps
+  to restore by hand.
+- A kill after the change is recorded and before the last message leaves a completed rollback. The
+  same command again would go back to the newer release: look at `status` first.
+
+### Prune
+
+`adore-server prune` lists the releases, asks, and deletes those that are neither current nor
+previous. `--yes` is for use without a terminal. It keeps:
+
+- the releases of an interrupted change and the release that runs the command;
+- everything that is not a release of this installation: other names, links, mount points, folders of
+  other accounts, and folders whose manifest does not match their name;
+- a release that a process uses as program, open file, mapped library or working folder. Processes of
+  other accounts are found by their command line only.
+
+A release is renamed to `.deleting-<name>` and checked again before it is deleted, so a half
+deleted one never looks complete. The next `prune` removes such a leftover. Files with several
+hard links count as freed only when all their names go. Backups are never deleted: they hold
+password hashes, keep mode 0600 in folders with mode 0700 and must be removed by hand.
 
 There is no uninstall command. To remove an installation, stop and disable both units, delete
 their files in `/etc/systemd/system`, run `systemctl daemon-reload`, then delete `<root>` and

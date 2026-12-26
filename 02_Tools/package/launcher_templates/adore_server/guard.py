@@ -29,7 +29,7 @@ def only_one(inherited: int | None = None) -> Iterator[int]:
         except OSError:
             same = False
         if not same:
-            raise ServerError("take-over is started only by `adore-server update`")
+            raise ServerError("take-over is started only by another adore-server command")
         os.set_inheritable(descriptor, False)
     try:
         try:

@@ -2,14 +2,16 @@
 Replace the running release with the one in an archive.
 
 `update` is the part of the installed command: it checks and extracts the archive. `take_over`
-is the part of the command inside the new package: it tests the data and switches. Between them
-is only the command line of `take-over`, so that the new version controls its own installation.
+is the part of the command inside the release that will run, also after a rollback: it tests the
+data with its own loaders and switches. Between them is only the command line of `take-over`.
 """
 
 from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
+from contextlib import suppress
+from datetime import UTC, datetime
 import os
 from pathlib import Path
 import shutil
@@ -25,7 +27,17 @@ from .checks import (
     service_account,
     verify_package,
 )
-from .data import check_data, remove_scratch
+from .data import (
+    backup_time,
+    check_data,
+    copy_database,
+    find_backup,
+    list_backups,
+    new_backup_name,
+    remove_draft,
+    remove_scratch,
+    waiting_requests,
+)
 from .guard import ignore_stops, only_one, orderly_stop
 from .install import check_unchanged
 from .layout import (
@@ -46,20 +58,19 @@ from .services import (
     InstalledUnit,
     Sudo,
     override_files,
-    read_service,
     read_unit,
     readiness,
     render_units,
     unit_difference,
 )
 from .status import read_images
-from .switch import Change, Switch, new_backup_name, read_change
-from .work import own_pauses, pause_pickups, restore_pickups, wait_until_idle
+from .switch import Change, Switch, clean_up, read_change, settle
+from .work import own_pauses, pause_pickups, require_idle, restore_pickups
 
-_INTERFACE = (BUNDLE / INTERFACE_FILE).read_text(encoding="ascii").strip()
+INTERFACE = (BUNDLE / INTERFACE_FILE).read_text(encoding="ascii").strip()
 
 
-def _installation(root: Path) -> tuple[Layout, Deployment]:
+def installation(root: Path) -> tuple[Layout, Deployment]:
     """
     Find the finished installation that will be changed.
     Raises ServerError: There is none, or its records contradict each other.
@@ -77,46 +88,61 @@ def update(args: argparse.Namespace) -> int:
     Raises ServerError: A check failed; the running installation was not touched.
     """
     account = service_account()
-    layout, deployment = _installation(
+    layout, deployment = installation(
         args.root.expanduser().resolve() if args.root else default_root(account))
     with only_one() as lock, orderly_stop():
-        change, resumed = read_change(layout), []
-        if change is None and not args.dry_run:  # Leftovers of a command that was killed.
-            remove_scratch(layout)
-            if resumed := restore_pickups(deployment.settings.home):
-                say("Resumed ticket pickup that an interrupted update had paused: "
-                    + ", ".join(resumed))
+        if change := read_change(layout):
+            if args.dry_run:
+                say(change.dry_run_text)
+                return 0
+            settle(layout, deployment.settings, account, change, args.wait)
+            layout, deployment = installation(layout.root)
+            if args.archive is None:
+                return report_settled(layout, deployment, change)
+        elif not args.dry_run:
+            resumed = resume_leftovers(layout, deployment)
+            if args.archive is None and resumed:
+                return 0
         if args.archive is None:
-            if change is None:
-                if resumed:
-                    return 0
-                raise ServerError("name the archive of the new release")
-            _hand_over(layout, layout.releases / change.target, lock, args, "--finish")
+            raise ServerError("name the archive of the new release")
         path = Path(os.path.abspath(args.archive.expanduser()))
         say(f"Checking {path}")
         with open_archive(path) as stream:
             package = inspect(path, stream, layout.releases)
             release = package.release
-            if (change and change.target != release.name
-                    and (layout.releases / change.target).is_dir()):
-                raise ServerError(f"the update to {change.target} was interrupted. Finish it "
-                                  "first: adore-server update")
-            if change is None and release.name == layout.current_name():
+            if release.name == layout.current_name():
                 _check_same_build(release)
                 say(f"{release.title} is already installed. Nothing was changed")
                 return 0
-            if package.interface != _INTERFACE:
+            if package.interface != INTERFACE:
                 raise ServerError(
                     f"{release.title} cannot take over from this command, because it "
                     + ("has no update command" if not package.interface else
                        "expects another one. Extract the archive to another folder and run there: "
                        f"./adore-server.sh update --root {layout.root} {path}"))
             say(release.title)
-            if change is None and not args.wait:  # The new release checks this again.
-                _idle(deployment.settings.home, 0)
+            if not args.wait:  # The new release checks this again.
+                require_idle(deployment.settings.home)
             folder = _provide(layout, deployment, package, lambda target: extract(
                 package, stream, target), keep=not args.dry_run)
-        _hand_over(layout, folder, lock, args)
+        hand_over(layout, folder, lock, args)
+
+
+def resume_leftovers(layout: Layout, deployment: Deployment) -> list[str]:
+    """Remove what a command left that was killed before the switch. Returns: Resumed projects."""
+    remove_scratch(layout)
+    remove_draft(deployment.settings.home)
+    if resumed := restore_pickups(deployment.settings.home):
+        say("Resumed ticket pickup that an interrupted command had paused: " + ", ".join(resumed))
+    return resumed
+
+
+def report_settled(layout: Layout, deployment: Deployment, change: Change) -> int:
+    """Say how an interrupted change ended."""
+    if deployment.current == change.target:
+        return _report(layout, deployment, read_release(layout.releases / change.target), change)
+    say(f"The interrupted {change.kind} was undone; {change.source} is the current release")
+    return 0
 
 
 def _check_same_build(release: Release) -> None:
@@ -165,7 +191,7 @@ def _provide(layout: Layout, deployment: Deployment, package: Package,
         raise
 
 
-def _hand_over(layout: Layout, folder: Path, lock: int, args: argparse.Namespace,
+def hand_over(layout: Layout, folder: Path, lock: int, args: argparse.Namespace,
                *more: str) -> None:
     """
     Replace this process by the command of another release; the lock stays held.
@@ -189,7 +215,7 @@ def take_over(args: argparse.Namespace) -> int:
     Raises ServerError: A check failed and nothing was changed, or the old release runs again.
     """
     with only_one(args.lock), orderly_stop():
-        layout, deployment = _installation(args.root)
+        layout, deployment = installation(args.root)
         try:
             code = _take_over(args, layout, deployment)
         except BaseException:
@@ -204,98 +230,92 @@ def take_over(args: argparse.Namespace) -> int:
 def _clean_up(args: argparse.Namespace, layout: Layout, deployment: Deployment) -> list[str]:
     """Leave no private copy, no pause and no release of a dry run. Returns: What failed."""
     ignore_stops()
-    problems = []
+    if BUNDLE.name.startswith(".incoming-"):
+        shutil.rmtree(BUNDLE, ignore_errors=True)
+    if not args.dry_run:
+        return clean_up(layout, deployment.settings.home)
     try:
         remove_scratch(layout)
     except OSError as error:
-        problems.append(f"{layout.scratch} could not be deleted: {error}. It can hold a copy of "
-                        "the database; delete it")
-    if not args.dry_run:
-        try:
-            restore_pickups(deployment.settings.home)
-        except (ServerError, OSError) as error:
-            problems.append(str(error))
-    if BUNDLE.name.startswith(".incoming-"):
-        shutil.rmtree(BUNDLE, ignore_errors=True)
-    return problems
+        return [f"{layout.scratch} could not be deleted: {error}. It can hold a copy of the "
+                "database; delete it"]
+    return []
 
 
 def _take_over(args: argparse.Namespace, layout: Layout, deployment: Deployment) -> int:
     account, release, home = service_account(), package_release(), deployment.settings.home
+    kind = "rollback" if args.rollback else "update"
+    restore = find_backup(layout, args.restore_data) if args.restore_data else None
     units = render_units(layout, deployment.settings, account)
     sudo = Sudo()
-    if change := read_change(layout):
-        if args.dry_run:
-            say(f"The update from {change.source} to {change.target} was interrupted. Without "
-                "--dry-run this command finishes or undoes it first.\nNothing was changed")
-            return 0
-        _continue(Switch(layout, deployment.settings, sudo, change, release, units, "updated"),
-                  args.wait)
-        if layout.current_name() == release.name:
-            restore_pickups(home)
-            return _report(layout, deployment, release, change.source, change.backup)
-        if args.finish:
-            say(f"The interrupted update was undone; {change.source} is the current release")
-            return 0
-    before, source = _check(layout, deployment, account, release, units)
+    if read_change(layout):
+        raise ServerError("something was interrupted; run the command again")
+
+    def test_data() -> None:
+        check_data(layout, home, release, restore, _other_databases(layout, kind))
+
+    before, source = _check(layout, deployment, account, release)
+    if restore:
+        _check_restore(layout, home, restore, before, units)
+    say(f"Testing the {'saved database' if restore else 'present data'} with {release.title}")
+    test_data()
     differing = [unit for unit in UNITS if before[unit].text != units[unit]]
-    _describe(layout, source, release, before, units, account, deployment)
+    _describe(layout, source, release, before, units, account, deployment, kind)
+    if restore:
+        _describe_restore(layout, restore)
     if args.dry_run:
         if paused := own_pauses(home):
-            say(f"An interrupted update left ticket pickup paused for {', '.join(paused)}; "
+            say(f"An interrupted command left ticket pickup paused for {', '.join(paused)}; "
                 "without --dry-run this command resumes it")
         if not args.wait:
-            _idle(home, 0)
+            require_idle(home)
         say("\nDry run: nothing was changed")
         return 0
     if differing and not args.replace_units:
-        _confirm_units()
-        check_unchanged(before)
+        _confirm("Replace the unit files? The old ones are saved.", "the unit files change",
+                 "Add --replace-units to accept the new unit files")
+    if restore and not args.discard_new_data:
+        _confirm("Restore this database and lose everything newer?",
+                 "restoring a database loses newer changes",
+                 "Add --discard-new-data to accept that")
+    check_unchanged(before)
     _probe_sudo(sudo, before, replace=bool(differing))
     if not args.wait:
-        _idle(home, 0)
+        require_idle(home)
     # The pause stays until the new release is accepted: a return would end a job that it started.
     pause_pickups(home)
-    _idle(home, args.wait)
+    require_idle(home, args.wait)
     if args.wait:  # Waiting can take long; people work meanwhile.
-        check_data(layout, home)
+        test_data()
         check_unchanged(before)
         _probe_sudo(sudo, before, replace=bool(differing), ask=False)
     else:
         check_unchanged(before)
     change = Change(
-        source.name, release.name, new_backup_name(layout), bool(differing),
+        kind, source.name, release.name, deployment.previous, new_backup_name(layout), restore,
+        bool(differing),
         tuple(unit for unit in UNITS if before[unit].service.active),
         all(before[unit].service.running for unit in UNITS)
         and readiness(deployment.settings) == "ready")
-    Switch(layout, deployment.settings, sudo, change, release, units, "updated").run()
-    restore_pickups(home)  # Now, because the report can take a minute.
-    return _report(layout, deployment, release, source.name, change.backup)
+    Switch(layout, deployment.settings, sudo, change, release, units).run()
+    with suppress(ServerError, OSError):  # Now, because the report can take a minute.
+        restore_pickups(home)
+    return _report(layout, deployment, release, change)
 
 
-def _continue(switch: Switch, minutes: int) -> None:
+def _other_databases(layout: Layout, kind: str) -> str:
+    """What to do when a rollback is refused because of the database."""
+    names = list_backups(layout)
+    if kind != "rollback" or not names:
+        return ""
+    return ("\nTo go back with a saved database and lose what is newer: adore-server rollback "
+            f"--restore-data <backup>. Newest: {', '.join(names[:5])}")
+
+
+def _check(layout: Layout, deployment: Deployment, account: Account,
+           release: Release) -> tuple[dict[str, InstalledUnit], Release]:
     """
-    Finish or undo an interrupted update; a failure to finish returns to the old release.
-    Raises ServerError: ADORE is at work, or the change failed.
-    """
-    change, home = switch.change, switch.settings.home
-    say(f"The update from {change.source} to {change.target} was interrupted")
-    if any(read_service(unit).active for unit in UNITS):
-        pause_pickups(home)
-        _idle(home, minutes)
-    if (change.target == switch.target.name == switch.layout.current_name()
-            and not change.undoing):
-        say("Finishing it")
-        switch.finish()
-    else:
-        say(f"Returning to {change.source}")
-        switch.undo_interrupted()
-
-
-def _check(layout: Layout, deployment: Deployment, account: Account, release: Release,
-           units: dict[str, str]) -> tuple[dict[str, InstalledUnit], Release]:
-    """
-    Check everything that can refuse the new release while the old one keeps running.
+    Check what can refuse the new release while the old one keeps running, except the data.
     Returns: The installed units and the release behind `current`.
     Raises ServerError: The first condition that is not met.
     """
@@ -325,14 +345,47 @@ def _check(layout: Layout, deployment: Deployment, account: Account, release: Re
                        deployment.settings.key)
     except StartError as error:
         raise ServerError(f"{error}. Neither release could start again") from error
-    say("Testing the present data with the new build")
-    check_data(layout, deployment.settings.home)
     return before, source
+
+
+def _check_restore(layout: Layout, home: Path, restore: str, before: dict[str, InstalledUnit],
+                   units: dict[str, str]) -> None:
+    """
+    Check what only a restored database needs.
+    Raises ServerError: The database is a link, the disk is too full, or the units would start
+    ADORE in the middle of the replacement when the server restarts.
+    """
+    database = home / "web.db"
+    if database.is_symlink():
+        raise ServerError(f"{database} is a link; it cannot be replaced safely")
+    remove_scratch(layout)
+    layout.scratch.mkdir(mode=0o700)
+    try:
+        copy_database(database, layout.scratch / "web.db")
+    except ServerError as error:
+        raise ServerError(
+            f"the present database cannot be saved first: {error}. Nothing was changed. To "
+            f"restore by hand, stop both services, move {database} and the files {database.name}-* "
+            f"away, copy {layout.backups / restore / 'web.db'} to {database}, then run the "
+            "rollback without --restore-data") from error
+    finally:
+        remove_scratch(layout)
+    size = sum(path.stat().st_size for path in (
+        database, layout.backups / restore / "web.db") if path.exists())
+    for folder in (layout.root, home):
+        check_space(folder, 2 * size)
+    guard = f"AssertPathExists=!{layout.restoring}"
+    for unit in UNITS:
+        if any(guard not in (text or "").splitlines() for text in (before[unit].text,
+                                                                   units[unit])):
+            raise ServerError(f"{unit} does not have the line {guard}, which keeps ADORE from "
+                              "starting while the database is replaced. Without --restore-data "
+                              "the rollback works")
 
 
 def _describe(layout: Layout, source: Release, release: Release,
               before: dict[str, InstalledUnit], units: dict[str, str], account: Account,
-              deployment: Deployment) -> None:
+              deployment: Deployment, kind: str) -> None:
     """Show what will change, with the difference of the unit files."""
     older = [int(part) for part in release.version.split(".")] < [
         int(part) for part in source.version.split(".")]
@@ -346,7 +399,7 @@ def _describe(layout: Layout, source: Release, release: Release,
     for unit in UNITS:
         installed = before[unit]
         if not installed.service.active:
-            say(f"Note: {unit} does not run; the update starts it")
+            say(f"Note: {unit} does not run; the {kind} starts it")
         if installed.text == units[unit]:
             say(f"{UNIT_FOLDER / unit} is unchanged")
         else:
@@ -354,20 +407,36 @@ def _describe(layout: Layout, source: Release, release: Release,
                 installed, units[unit], own=installed.text == own.get(unit)))
 
 
-def _confirm_units() -> None:
+def _describe_restore(layout: Layout, restore: str) -> None:
+    """Name the time of the saved database and what is lost."""
+    time = backup_time(restore)
+    minutes = max(0, int((datetime.now(UTC) - time).total_seconds())) // 60
+    age = (f"{minutes} minutes" if minutes < 120 else f"{minutes // 60} hours"
+           if minutes < 2880 else f"{minutes // 1440} days")
+    say(f"\nThe database of {time:%Y-%m-%d %H:%M:%S} UTC ({age} ago) replaces the present one.\n"
+        "Everything saved in the web interface since then is lost: accounts, passwords, project "
+        "access, prices, requests and the audit log.\nAn account that was disabled and a password "
+        "that was changed since then work as before again.\n"
+        "Projects, their settings and jobs are files; they stay as they are now.\n"
+        "The present database is saved first.")
+    if count := waiting_requests(layout.backups / restore / "web.db"):
+        say(f"Note: requests that waited when it was saved and will run now: {count}")
+
+
+def _confirm(question: str, reason: str, option: str) -> None:
     """
-    Ask before unit files are replaced.
+    Ask before something that the operator must accept.
     Raises ServerError: The answer is not yes, or nobody can answer.
     """
-    refused = "Nothing was changed. Add --replace-units to accept the new unit files"
+    refused = f"Nothing was changed. {option}"
     if not sys.stdin.isatty():
-        raise ServerError(f"the unit files change and there is no terminal to ask. {refused}")
+        raise ServerError(f"{reason} and there is no terminal to ask. {refused}")
     try:
-        answer = input("\nReplace the unit files? The old ones are saved. [y/N] ")
+        answer = input(f"\n{question} [y/N] ")
     except EOFError:
         answer = ""
     if answer.strip().lower() not in ("y", "yes"):
-        raise ServerError(f"the new unit files were not accepted. {refused}")
+        raise ServerError(f"{reason}, and that was not accepted. {refused}")
 
 
 def _probe_sudo(sudo: Sudo, before: dict[str, InstalledUnit], *, replace: bool,
@@ -388,33 +457,25 @@ def _probe_sudo(sudo: Sudo, before: dict[str, InstalledUnit], *, replace: bool,
             if ask and sudo.needs_password(action, unit):
                 ask = False
                 say("Note: sudo needs a password here. Keep this terminal open until the end. A "
-                    "wait that outlasts sudo's memory of the password ends the update")
+                    "wait that outlasts sudo's memory of the password ends the command")
         except ServerError as error:
             raise ServerError(f"{error}\nThis account must be allowed to start and stop the two "
                               "services. Nothing was changed") from error
 
 
-def _idle(home: Path, minutes: int) -> None:
-    try:
-        wait_until_idle(home, minutes)
-    except ServerError as error:
-        advice = "Nothing was changed. Run the command again later"
-        raise ServerError(f"{error}\n{advice}" + (
-            "" if minutes else ", or let it wait with --wait <minutes>")) from error
-
-
-def _report(layout: Layout, deployment: Deployment, release: Release, source: str,
-            backup: str) -> int:
-    """Say what runs now, and which project images are older than it."""
+def _report(layout: Layout, deployment: Deployment, release: Release, change: Change) -> int:
+    """Say what runs now, and which project images do not fit to it."""
     say(f"\n{release.title} runs at {deployment.settings.url}\n"
-        f"Previous release: {source}\nDatabase before the update: "
-        f"{layout.backups / backup / 'web.db'}")
+        f"Previous release: {change.source}. Return to it with: adore-server rollback")
+    if change.restore:
+        say(f"Restored database: {layout.backups / change.restore / 'web.db'}")
+    say(f"Database before the {change.kind}: {layout.backups / change.backup / 'web.db'}")
     try:
-        outdated = [line for line in read_images(deployment.settings.home, release.pi_version)
-                    if "OUTDATED" in line]
+        other = [line for line in read_images(deployment.settings.home, release.pi_version)
+                 if "OUTDATED" in line or "NEWER" in line]
     except (OSError, ValueError, RuntimeError) as error:
-        outdated = [f"cannot be read ({error})"]
-    if outdated:
-        say("Outdated project images; the update changes none, rebuild them in ADORE:\n  "
-            + "\n  ".join(outdated))
+        other = [f"cannot be read ({error})"]
+    if other:
+        say("Project images with another Pi. Nothing was rebuilt; do that in ADORE if needed:\n  "
+            + "\n  ".join(other))
     return 0

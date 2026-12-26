@@ -89,8 +89,16 @@ class Layout:
 
     @property
     def unfinished(self) -> Path:
-        """Exists only while a command moves `current` from one release to another."""
+        """Exists only while an update or a rollback is at work or was interrupted."""
         return self.root / "unfinished.json"
+
+    @property
+    def restoring(self) -> Path:
+        """
+        Exists only while the database and `current` are replaced together.
+        Both units refuse to start then, so that no build ever runs with the other's database.
+        """
+        return self.root / "restoring"
 
     @property
     def scratch(self) -> Path:
