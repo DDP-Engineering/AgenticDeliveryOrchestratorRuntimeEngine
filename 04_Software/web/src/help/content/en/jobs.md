@@ -43,7 +43,7 @@ Direct **Implementation** uses the `build` override in `workflow.stage_timeout_o
 
 ## AI review {#verification}
 
-With **AI review** on in [Settings](/help/settings#groups), a second model session reviews each version that ADORE publishes on the PR/MR, as another developer would. It compares the change with the ticket, for AEGIS and for direct jobs. The session can read and search the files, but not change or run anything. ADORE runs no repository tests.
+With **AI review** on in [Settings](/help/settings#groups), a second model session reviews each version that ADORE publishes on the PR/MR, as another developer would. It compares the change with the ticket and with the [answers](#clarification) that ADORE passed to the agent, for AEGIS and for direct jobs. The session can read and search the files, but not change or run anything. ADORE runs no repository tests.
 
 The review starts after publication, never before approval. When no place is free, it waits. ADORE writes the result as one comment on the PR/MR and shows it on the job page.
 
@@ -72,7 +72,7 @@ After requested changes the panel says whether the agent corrects them, works on
 
 ### Cost and choice of the model {#verification-cost}
 
-Each AI review is one more launch and a complete model session. It reads the ticket, the change and files of the repository, so a large change uses more tokens. It counts toward the launches, active time and cost of the job, and the model provider may charge for it. Each correction costs as much as any other revision.
+Each AI review is one more launch and a complete model session. It reads the ticket, the answers, the change and files of the repository, so a large change uses more tokens. It counts toward the launches, active time and cost of the job, and the model provider may charge for it. Each correction costs as much as any other revision.
 
 | Course of the job | Direct job | AEGIS job |
 |---|---|---|

@@ -43,7 +43,7 @@ La liste et le détail affichent **Workflow** : **AEGIS** ou **Direct**, selon l
 
 ## Revue IA {#verification}
 
-Avec **Revue IA** activée dans les [Paramètres](/help/settings#groups), une seconde session de modèle examine chaque version publiée par ADORE sur la PR/MR, comme le ferait un autre développeur. Elle compare la modification au ticket, pour les travaux AEGIS et directs. Elle peut lire et chercher dans les fichiers, mais ne peut rien modifier ni exécuter. ADORE n’exécute aucun test du dépôt.
+Avec **Revue IA** activée dans les [Paramètres](/help/settings#groups), une seconde session de modèle examine chaque version publiée par ADORE sur la PR/MR, comme le ferait un autre développeur. Elle compare la modification au ticket et aux [réponses](#clarification) qu’ADORE a transmises à l’agent, pour les travaux AEGIS et directs. Elle peut lire et chercher dans les fichiers, mais ne peut rien modifier ni exécuter. ADORE n’exécute aucun test du dépôt.
 
 La revue commence après la publication, jamais avant l’approbation. Sans place libre, elle attend. ADORE écrit le résultat dans un seul commentaire de la PR/MR et l’affiche sur la page du travail.
 
@@ -72,7 +72,7 @@ Après une demande de modifications, le panneau dit si l’agent va les corriger
 
 ### Coût et choix du modèle {#verification-cost}
 
-Chaque revue IA est un lancement de plus et une session de modèle complète. Elle lit le ticket, la modification et des fichiers du dépôt ; une grande modification consomme donc plus de jetons. Elle compte dans les lancements, le temps actif et le coût du travail, et le fournisseur du modèle peut la facturer. Chaque correction coûte autant que toute autre révision.
+Chaque revue IA est un lancement de plus et une session de modèle complète. Elle lit le ticket, les réponses, la modification et des fichiers du dépôt ; une grande modification consomme donc plus de jetons. Elle compte dans les lancements, le temps actif et le coût du travail, et le fournisseur du modèle peut la facturer. Chaque correction coûte autant que toute autre révision.
 
 | Déroulement du travail | Travail direct | Travail AEGIS |
 |---|---|---|

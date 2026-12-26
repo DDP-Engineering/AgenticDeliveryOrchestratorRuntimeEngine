@@ -345,7 +345,8 @@ timeout_seconds = 900
 ```
 
 A second model session reviews each version that ADORE publishes, on the open PR/MR, as another developer
-would. It compares the change with its ticket, in AEGIS and Direct jobs. The session can read and search the
+would. It compares the change with its ticket and with the answers that people gave to the agent's questions, in
+AEGIS and Direct jobs. The session can read and search the
 job's files, but cannot change or run anything, and ADORE runs no repository tests. The change goes to the
 project's model provider, which may charge for the session.
 
@@ -364,8 +365,8 @@ follows.
 | Not completed | Nothing. The comment gives the reason, and this version is not reviewed again. |
 
 Not completed means a time limit, a provider error, a used-up budget, an answer that is not exactly the
-expected verdict, an environment that could not start, job files that are no longer the published version, or
-an ADORE that was stopped during the review. ADORE never counts it as passed. A network or rate-limit error is
+expected verdict, an environment that could not start, job files that are no longer the published version, saved
+answers that are missing or damaged, or an ADORE that was stopped during the review. ADORE never counts it as passed. A network or rate-limit error is
 tried once more, after the first delay of `retry_backoff_seconds`.
 
 `[review] max_review_rounds` limits the corrections, together with the revisions that people request and
@@ -397,8 +398,8 @@ those of [Failure diagnosis](#failure-diagnosis).
 | One correction, then passed | 3 more launches | about 7 more launches |
 
 An AEGIS job works through all stages of a new task for a correction. A repeated session adds one more launch.
-Check `[budgets] max_iterations` before you turn the option on. A session reads the ticket, the change and files
-of the repository, so a large change uses more tokens. Set `model` to another model than the one that implements:
+Check `[budgets] max_iterations` before you turn the option on. A session reads the ticket, at most 32,000
+characters of the agent's questions and their answers, the change and files of the repository, so a large change uses more tokens. Set `model` to another model than the one that implements:
 the same model easily misses its own mistakes a second time.
 
 The [job page](Web_Interface.md#job-details) shows a waiting or running AI review and its result, also after the

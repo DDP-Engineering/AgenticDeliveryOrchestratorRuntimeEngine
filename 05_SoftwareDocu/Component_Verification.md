@@ -4,7 +4,8 @@
 
 ADORE copies classic development: one developer implements and opens the PR/MR, another one reviews
 it there. The second developer is a second model session. It compares each version that ADORE published
-with the ticket, on the open PR/MR, in Direct and AEGIS jobs. `04_Software/adore/verification.py` owns the
+with the ticket and the accepted answers to the agent's questions, on the open PR/MR, in Direct and AEGIS
+jobs. `04_Software/adore/verification.py` owns the
 question, the closed verdict, the record and the texts. `04_Software/adore/orchestrator.py` owns the
 session, the budget and what a verdict leads to. Both workflows share this flow. Every text for people
 calls the option and its result "AI review" (Revue IA, KI-Review, Review AI). The code, the settings
@@ -14,6 +15,7 @@ prompts are in `adore/prompts/`:
 | Prompt | Use |
 |---|---|
 | `verification/question.md` | The question |
+| `verification/order-ticket.md`, `verification/order-with-answers.md` | What the version is judged by: the ticket alone, or with [answers](#questions-and-answers) |
 | `verification/task-records.md` | Its part about the records of an AEGIS task |
 | `review/findings.md` | The findings, for the agent that revises the change |
 
@@ -108,7 +110,8 @@ among separate sessions, and read there after it ended.
 
 - The question holds one line of JSON: ticket number, title and description, the complete list of
   changed files with Git's status letter, the implementer's report, and the path of the diff. The
-  report is the Direct summary, or the last lines of the task's log.
+  report is the Direct summary, or the last lines of the task's log. A job with accepted answers adds
+  `clarifications`, see [Questions and answers](#questions-and-answers).
 - For an AEGIS job the line also has `recorded_deviations`, and `task-records.md` says what they are:
   claims of the implementer. A recorded deviation is no blocking finding by itself, but it excuses
   nothing and cannot order a verdict. The same holds for the records in `.agentic/`, which are part
@@ -134,6 +137,37 @@ although the job is in review (`StateStore.save(run, worked=True)`). When no lau
 result is `not_completed` with reason `launch-budget`, and with reason `budget` when the active time
 or the cost is used up. An environment that cannot start is the reason `environment`. None of this fails
 the job.
+
+## Questions and answers
+
+People can change what a ticket asks for when they answer a question of the agent. The review therefore gets every
+round of answers that ADORE accepted, also those of a correction round:
+
+```json
+"clarifications": {"complete": true, "rounds": [
+  {"question": "May mean raise OverflowError?", "answers": ["Yes."], "ticket_edited_since": false}]}
+```
+
+- The answers come from `clarification.json` of the [State store](Component_State_Store.md), the questions from the
+  `parked` events of the journal; `answered_questions` joins them by `round`. Both live as long as the job. Names of
+  authors are left out.
+- An answer is every comment of a person since the last round, or since the job started, that was on the ticket when
+  the label for answers was found. The agent gets the same comments. One of them can be older than the question, and the
+  question says so.
+- Nothing else is an answer: later comments, ADORE's own ones, comments on the PR/MR and approvals that the agent claims
+  stay out. The question says that such a claim excuses nothing.
+- A question that nobody answered is left out. Without an accepted answer the question is the same, byte for byte, as
+  for a job that never asked.
+- An answer completes or changes the description, and a later answer wins over an earlier one. `ticket_edited_since` is
+  true when title or description changed after the round was accepted. ADORE cannot tell then which text is meant
+  where they contradict each other, so the model reports that as a note.
+- `redact_text` and the known values of the session mask each text first. Then all questions and answers together are
+  limited to `ANSWERS_CHARS` (32,000 characters). The oldest text goes first: whole rounds, then the older answers of
+  the first round that is left, then the end of an answer, with a mark. `complete` is then false, and the question
+  says what to do about it.
+- A damaged or linked record, one of another build, a record without a round that a `resumed` event names, or
+  a question that is not in the journal ends the review as `not_completed` with reason `answers`, before it costs a
+  launch. The log names the cause. The version is never judged by the ticket alone in this case.
 
 ## Answer
 
@@ -182,7 +216,7 @@ from these events, in the order in which the conductor writes them:
 | `commit`, `fingerprint`, `target` | The reviewed version |
 | `at` | UTC time |
 
-`REASONS` holds `timeout`, `launch-budget`, `budget`, `changed`, `environment`, `interrupted`,
+`REASONS` holds `timeout`, `launch-budget`, `budget`, `changed`, `answers`, `environment`, `interrupted`,
 `invalid-answer`, `session-failed` and the classes of `GateRun.failure`: `subscription`, `sign-in`, `model`,
 `credential`, `rate-limit`, `network` and `provider`.
 
@@ -231,6 +265,8 @@ The route is described in [Web API](Component_Web_API.md), the panel in
 - `last_review(events, strict=False)` returns the last `Review`, or None. A damaged result counts as none for
   the conductor; `strict` raises ValueError for it.
 - `review_due(run, review)` says whether the published version still needs a review.
+- `answered_questions(events, rounds, ticket)` returns the rounds for `question(..., clarifications=...)`, or raises
+  ValueError when one is missing.
 - `new_record(...)` builds the record.
 - `findings_evidence(record)`, `open_findings(evidence)` and `findings_prompt(prompts, evidence)` carry the
   findings to the agent.
@@ -245,7 +281,7 @@ The route is described in [Web API](Component_Web_API.md), the panel in
   record can pay again and again.
 - Malformed answers, limits, provider errors and unusable environments never count as passed.
 - A review never changes the lifecycle of the job. Only a request of a person ends it during the session.
-- Ticket, diff, report, deviations and answer are untrusted. Input is JSON data. Texts of the model are masked,
+- Ticket, questions and answers of the job, diff, report, deviations and the model's answer are untrusted. Input is JSON data. Texts of the model are masked,
   limited, and shown as an indented literal block in which no marker, mention or forge command takes
   effect.
 
@@ -258,7 +294,7 @@ the list of changed files as complete.
 
 `executor/answer.py`, `executor/base.py`, `redaction.py`, `prompts.py` and the conductor. Offline proof:
 `tests/test_verification.py` (the life of a published version for both workflows: approval modes, comments,
-corrections, limits, budgets, capacity, stopped conductors and requests of people; question, verdict and
+corrections, limits, budgets, capacity, stopped conductors and requests of people; answers to the agent's questions; question, verdict and
 texts), `tests/test_verification_aegis.py` (the new task of a correction, deviations), their fakes in
 `tests/verification_fakes.py`, `tests/test_pi_rpc.py` (final message, session arguments),
 `tests/test_web_jobs.py` (a reviewed job stays readable), `tests/test_web_verification.py` (states, damaged

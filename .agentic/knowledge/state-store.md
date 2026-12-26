@@ -84,6 +84,8 @@ Native ownership/auth route to `local-execution.md`; focused proof is
 - `REQ-FUNC-1a2c56fe` - append-only journal persistence and torn-tail recovery.
 - `REQ-FUNC-f9946b6b` - authorized cancellation signals an active run through
   a bounded marker.
+- `REQ-DATA-2194d80f` - `clarification.json` keeps every accepted round of answers; the last one is pending until the
+  comment cursor reaches its `through`. Any damage raises StateError.
 - `REQ-REL-23b91b82` - `save_diagnosis` needs no job lock and never recreates a deleted job;
   `delete_run` tries again when a diagnosis was saved meanwhile. Fields: `failure-diagnosis.md`.
 - `REQ-REL-94e653aa` - checkpoint evidence and exact handoff requests survive

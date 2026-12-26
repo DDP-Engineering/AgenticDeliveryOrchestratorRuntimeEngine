@@ -1022,3 +1022,65 @@ def test_diagnosis_save_follows_the_write_fence(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="authority lost"):
         store.save_diagnosis("a-run", {"text": "x"})
     assert store.load_diagnosis("a-run") is None and _leftovers(store) == []
+
+
+# The answers to the agent's questions
+
+
+def answered_run(store) -> RunState:
+    """A job that asked twice and got both answers; the second is not delivered yet."""
+    run = RunState("run-1", 7, execution=execution_record(), last_seen_comment_id=10,
+                   clarification_rounds=1)
+    store.save_clarification(run, through=12, ticket="a" * 64, edited=False,
+                             answers=[{"author": "Ana", "text": "Keep v1"}])
+    run.last_seen_comment_id, run.clarification_rounds = 12, 2
+    store.save_clarification(run, through=15, ticket="b" * 64, edited=True,
+                             answers=[{"author": "", "text": "ț"}, {"author": "Bo", "text": ""}])
+    return run
+
+
+def test_every_accepted_round_of_answers_is_kept(tmp_path):
+    """A new round leaves the earlier ones; only the last can still wait for delivery."""
+    store = StateStore(tmp_path, "slug")
+    run = answered_run(store)
+    first, second = StateStore(tmp_path, "slug").clarifications(run)
+    assert first == {"round": 1, "after": 10, "through": 12, "ticket": "a" * 64, "edited": False,
+                     "answers": [{"author": "Ana", "text": "Keep v1"}]}
+    assert (second["after"], second["through"], second["edited"]) == (12, 15, True)
+    assert store.pending_clarification(run) == second
+    run.last_seen_comment_id = 15
+    assert store.pending_clarification(run) is None and len(store.clarifications(run)) == 2
+    with pytest.raises(StateError, match="clarification"):
+        store.save_clarification(run, through=20, ticket="c" * 64, edited=False,
+                                 answers=[{"author": "", "text": "Again"}])
+    assert store.clarifications(RunState("run-2", 8, execution=execution_record())) == []
+
+
+@pytest.mark.parametrize("damage", [
+    lambda data: data.update(run_id="run-2"), lambda data: data.update(extra=1),
+    lambda data: data.update(rounds={}), lambda data: data.update(rounds=[]),
+    lambda data: data["rounds"].reverse(), lambda data: data["rounds"].pop(),
+    lambda data: data["rounds"][1].update(after=13),
+    lambda data: data["rounds"][0].update(after=12),
+    lambda data: data["rounds"][1].pop("ticket"), lambda data: data["rounds"][1].update(round=3),
+    lambda data: data["rounds"][1].update(round=True),
+    lambda data: data["rounds"][1].update(ticket="b"),
+    lambda data: data["rounds"][1].update(edited=1),
+    lambda data: data["rounds"][1].update(answers=[]),
+    lambda data: data["rounds"][1]["answers"].append("text"),
+    lambda data: data["rounds"][1]["answers"][0].update(text=None),
+    lambda data: data["rounds"][1]["answers"][0].update(text="\ud800"),
+    lambda data: data["rounds"][1]["answers"][0].update(text="x" * 65537),
+])
+def test_damaged_answers_are_refused_with_their_path(tmp_path, damage):
+    """Nothing is repaired: a lost answer would change what the job has to do."""
+    store = StateStore(tmp_path, "slug")
+    run = answered_run(store)
+    run.last_seen_comment_id = 15
+    path = store.run_dir(run.run_id) / "clarification.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    damage(data)
+    path.write_text(json.dumps(data), encoding="utf-8")
+    for read in (store.clarifications, store.pending_clarification):
+        with pytest.raises(StateError, match=r"inspect or delete .*clarification\.json"):
+            read(run)

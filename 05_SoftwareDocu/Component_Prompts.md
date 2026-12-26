@@ -40,13 +40,14 @@ The caller remains responsible for context sanitization and paragraph joins.
 | system | Internet-off container and native-server notices |
 | live | Authenticated user's instruction wrapper |
 | diagnosis | The one question about a failed job, with its evidence as data |
-| verification | The question to the second model about a published version, with its input as data, and what the records of an AEGIS task count for |
+| verification | The question to the second model about a published version, with its input as data, what the version is judged by, and what the records of an AEGIS task count for |
 
 Direct uses implementation.md. There are no fragments for a verification command,
 because ADORE runs none. The agent chooses repository checks for either
 workflow. The full exact filename list is `FRAGMENTS`, not a second prose inventory.
 
-Forge comments enter a prompt through `review/discussion.md` only. Each comment
+Forge comments enter a prompt of the agent through `review/discussion.md` only; an AI review gets accepted
+answers as [JSON data](Component_Verification.md#questions-and-answers). Each comment
 gets a heading that names its author and every line of it is quoted, so text
 inside one comment can pass neither for another person's comment nor for an
 ADORE instruction. The fragment introduces them as discussion written by people.

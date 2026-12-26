@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-163ff55b"
+
+title = "Give the AI review the questions and accepted answers"
+
+status = "active"
+
+requirement = """When the conductor has a version of a Direct or AEGIS job reviewed, it shall give the reviewer, oldest first, each question that ADORE posted on the ticket and has accepted answers for, with exactly those answers."""
+
+verification = "Offline for both workflows: two rounds, one of them in a correction round, stand in order in the question after a restart; other comments on the ticket, a comment of ADORE, a question without an accepted answer and an approval claimed in the agent's report stand in no answer; a job without an accepted answer sends the same question as a job that never asked."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_the_review_gets_each_question_with_its_accepted_answers", "04_Software/tests/test_verification.py::test_only_accepted_answers_reach_the_review", "04_Software/tests/test_verification.py::test_a_question_without_an_accepted_answer_changes_nothing"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

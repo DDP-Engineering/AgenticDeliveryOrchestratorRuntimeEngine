@@ -142,10 +142,12 @@ Progress checkpoint publication is independently configurable. It is lease-bound
 to the owned ticket branch and never opens a review by itself. Foreign/replaced
 refs refuse publication; target branches are never progress-pushed.
 
-Before resuming, save the quoted clarification under the admission lock. Advance
-the comment cursor on a successful launch result or a follow-up question. A retry
-before acknowledgment replays the saved text, so delivery is at least once.
-Over 64 KiB of input or quoted UTF-8 text stays parked under the original deadline.
+A question is journaled as `parked` with its round before it is posted, so a post that succeeds
+only later cannot lose it. Before resuming, add the accepted answers to the saved rounds and journal `resumed` with
+their round, both under the admission lock. Advance the comment cursor on a successful launch result or a follow-up question. A retry
+before acknowledgment replays the saved answers, so delivery is at least once. An
+[AI review](Component_Verification.md#questions-and-answers) reads all rounds.
+Over 64 KiB of saved or quoted UTF-8 text stays parked under the original deadline.
 Settled clarification waits and unchanged review observations do not rewrite activity.
 The last allowed launch may finish validation. Revalidation requires another available launch.
 File measurement retries only Git reads under the infrastructure limit. An unavailable

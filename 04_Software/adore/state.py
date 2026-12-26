@@ -33,6 +33,8 @@ from adore.util import (
 
 STATE_FILE = "state.json"
 TICKET_FILE = "ticket.json"
+CLARIFICATION_FILE = "clarification.json"
+#: Limit of one round of answers.
 CLARIFICATION_BYTES = 64 * 1024
 DIAGNOSIS_FILE = "diagnosis.json"
 #: Larger than any record whose answer passed its length limits.
@@ -507,6 +509,39 @@ def content_hash(title: str, description: str) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+def _check_clarifications(value: Any, run: RunState) -> None:
+    """Require the closed record of all accepted rounds; else ValueError or TypeError."""
+    if (not isinstance(value, dict) or set(value) != {"run_id", "rounds"}
+            or value["run_id"] != run.run_id
+            or not isinstance(value["rounds"], list) or not value["rounds"]):
+        raise ValueError("invalid clarification record")
+    number, cursor = -1, None
+    for item in value["rounds"]:
+        if (not isinstance(item, dict)
+                or set(item) != {"round", "after", "through", "ticket", "edited", "answers"}
+                or any(type(item[name]) is not int for name in ("round", "after", "through"))
+                or not number < item["round"] <= run.clarification_rounds
+                or not 0 <= item["after"] < item["through"]
+                or cursor not in (None, item["after"])
+                or not isinstance(item["ticket"], str)
+                or not re.fullmatch(r"[0-9a-f]{64}", item["ticket"])
+                or type(item["edited"]) is not bool
+                or not isinstance(item["answers"], list) or not item["answers"]):
+            raise ValueError("invalid clarification round")
+        size = 0
+        for answer in item["answers"]:
+            if (not isinstance(answer, dict) or set(answer) != {"author", "text"}
+                    or not all(isinstance(text, str) for text in answer.values())):
+                raise ValueError("invalid answer")
+            size += sum(len(text.encode("utf-8")) for text in answer.values())
+        if size > CLARIFICATION_BYTES:
+            raise ValueError("answers above their limit")
+        number, cursor = item["round"], item["through"]
+    last = value["rounds"][-1]
+    if (run.last_seen_comment_id or 0) not in (last["after"], last["through"]):
+        raise ValueError("answers do not fit the comment cursor")
+
+
 class StateStore:
     """
     Read/write access to the `.adore/` run state tree.
@@ -924,42 +959,56 @@ class StateStore:
             ) from exc
         return value
 
-    def pending_clarification(self, run: RunState) -> tuple[int, str] | None:
-        """Recover the last unacknowledged answer batch from the private run directory."""
-        path = self.run_dir(run.run_id) / "clarification.json"
-        cursor = run.last_seen_comment_id or 0
+    def clarifications(self, run: RunState) -> list[dict[str, Any]]:
+        """
+        Read every round of answers that this job accepted.
+        run: Its saved comment cursor and number of rounds must fit the record.
+        Returns: The rounds, oldest first, as `save_clarification` wrote them; [] without any.
+        Raises StateError: A damaged, linked or foreign record. Nothing of it is used: a lost
+                    answer would change what the job has to do.
+        """
+        path = self.run_dir(run.run_id) / CLARIFICATION_FILE
+        # JSON quoting can turn one input byte into a six-byte escape.
+        limit = (run.clarification_rounds + 1) * (6 * CLARIFICATION_BYTES + 1024)
         try:
-            # JSON quoting can turn one input byte into a six-byte escape.
-            raw = read_agent_file(path, 6 * CLARIFICATION_BYTES + 1024)
+            raw = read_agent_file(path, limit)
             if raw is None:
-                return None
+                return []
             value = strict_json_loads(raw.decode("utf-8"))
-            if (not isinstance(value, dict)
-                    or set(value) != {"run_id", "after", "through", "thread"}
-                    or value["run_id"] != run.run_id
-                    or type(value["after"]) is not int or type(value["through"]) is not int
-                    or not 0 <= value["after"] < value["through"]
-                    or cursor not in (value["after"], value["through"])
-                    or not isinstance(value["thread"], str) or not value["thread"].strip()
-                    or len(value["thread"].encode("utf-8")) > CLARIFICATION_BYTES):
-                raise ValueError("invalid delivery record")
-        except (OSError, ValueError, RecursionError) as exc:
+            _check_clarifications(value, run)
+        except (OSError, ValueError, TypeError, RecursionError) as exc:
             raise StateError(
                 f"invalid clarification for {run.run_id}; inspect or delete {path}"
             ) from exc
-        if cursor == value["through"]:
-            return None
-        return value["through"], value["thread"]
+        return value["rounds"]
 
-    def save_clarification(self, run: RunState, through: int, thread: str) -> None:
-        """Publish the complete answer batch before changing the parked lifecycle."""
-        after = run.last_seen_comment_id or 0
-        if (type(through) is not int or through <= after or not thread.strip()
-                or len(thread.encode("utf-8")) > CLARIFICATION_BYTES):
-            raise StateError("invalid clarification batch")
-        self._write_json(self.run_dir(run.run_id) / "clarification.json",
-                         {"run_id": run.run_id, "after": after, "through": through,
-                          "thread": thread})
+    def pending_clarification(self, run: RunState) -> dict[str, Any] | None:
+        """The last accepted round while no session of the agent has responded to it."""
+        rounds = self.clarifications(run)
+        if not rounds or rounds[-1]["through"] == (run.last_seen_comment_id or 0):
+            return None
+        return rounds[-1]
+
+    def save_clarification(self, run: RunState, *, through: int, ticket: str, edited: bool,
+                           answers: list[dict[str, str]]) -> dict[str, Any]:
+        """
+        Add the answers to the open question before the parked lifecycle changes.
+        through: Last comment that belongs to them.
+        ticket: `content_hash` of the ticket when they were accepted.
+        edited: Whether the agent knows an older ticket.
+        answers: `author` and `text` of each comment, oldest first.
+        Returns: The saved round.
+        Raises StateError: Answers that do not follow the saved ones, or a damaged record.
+        """
+        batch = {"round": run.clarification_rounds, "after": run.last_seen_comment_id or 0,
+                 "through": through, "ticket": ticket, "edited": edited, "answers": answers}
+        value = {"run_id": run.run_id, "rounds": [*self.clarifications(run), batch]}
+        try:
+            _check_clarifications(value, run)
+        except (ValueError, TypeError) as exc:
+            raise StateError("invalid clarification batch") from exc
+        self._write_json(self.run_dir(run.run_id) / CLARIFICATION_FILE, value)
+        return batch
 
     def save_ticket(self, run_id: str, ticket: dict[str, Any]) -> None:
         """

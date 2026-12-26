@@ -60,10 +60,16 @@ publication that reached review.
 Writes use temporary-file replacement. JSONL is append-only; a torn trailing
 line may be skipped because `state.json`, not the log, drives decisions.
 
-An optional private `clarification.json` contains exactly run_id, after, through
-and thread. Its UTF-8 discussion is bounded to 64 KiB. The saved cursor equals
-after while pending and through once acknowledged. Reject malformed, linked,
-oversized or mismatched records. The next batch atomically replaces the last.
+An optional private `clarification.json` contains exactly run_id and `rounds`: every
+round of answers that the job accepted, oldest first, until the job is deleted. A round has
+`round` (the value of `clarification_rounds`), `after` and `through` (comment cursors),
+`ticket` (`content_hash` when it was accepted), `edited` (the agent knew an older ticket)
+and `answers` (`author` and `text`, together at most 64 KiB UTF-8). Each `after` is the
+`through` of the round before. The saved cursor equals `after` of the last round while it is
+pending and `through` once acknowledged. `save_clarification` adds a round and replaces the
+file atomically. `clarifications` returns all rounds and `pending_clarification` the last one
+while it is pending. Malformed, linked, oversized or mismatched records raise `StateError`.
+The questions are not repeated here: the journal event `parked` has them with the same `round`.
 
 An optional `diagnosis.json` holds the last
 [failure diagnosis](Component_Failure_Diagnosis.md). `save_diagnosis` needs no job

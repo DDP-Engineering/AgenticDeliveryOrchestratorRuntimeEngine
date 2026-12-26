@@ -6,13 +6,13 @@ title = "Keep candidate content from instructing the verifier"
 
 status = "active"
 
-requirement = """ADORE shall give the verifier the ticket, the complete list of changed files, the implementer's checks and the diff only as data, and shall start its session without the context files, settings and extensions of the worktree."""
+requirement = """ADORE shall give the verifier the ticket, the questions of the agent with their accepted answers, the complete list of changed files, the implementer's checks and the diff only as data, and shall start its session without the context files, settings and extensions of the worktree."""
 
-verification = "Offline: ticket and diff texts that ask for a pass appear only inside the JSON data line and the diff file; the diff is cut at 1 MiB with a mark while the list stays complete; a replaced Git object, a false history, a diff driver or an ignored submodule hides nothing; what others merged into the target meanwhile is not listed; a separate session has `--no-context-files` and a job stage has not."
+verification = "Offline: ticket, question, answer and diff texts that ask for a pass appear only inside the JSON data line and the diff file; the diff is cut at 1 MiB with a mark while the list stays complete; a replaced Git object, a false history, a diff driver or an ignored submodule hides nothing; what others merged into the target meanwhile is not listed; a separate session has `--no-context-files` and a job stage has not."
 
-affected_paths = ["04_Software/adore/verification.py", "04_Software/adore/executor/launcher.py", "04_Software/adore/isolation.py", "04_Software/adore/prompts/verification/question.md"]
+affected_paths = ["04_Software/adore/verification.py", "04_Software/adore/executor/launcher.py", "04_Software/adore/isolation.py", "04_Software/adore/prompts/verification/question.md", "04_Software/adore/prompts/verification/order-with-answers.md"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_the_question_holds_all_input_as_one_line_of_data", "04_Software/tests/test_verification.py::test_ticket_and_diff_texts_cannot_answer_for_the_reviewer", "04_Software/tests/test_verification.py::test_a_large_diff_is_cut_with_a_mark", "04_Software/tests/test_verification.py::test_a_planted_link_at_the_diff_file_is_not_followed", "04_Software/tests/test_verification.py::test_the_changes_are_read_without_the_configuration_of_the_repository", "04_Software/tests/test_verification.py::test_what_others_merged_meanwhile_is_no_change_of_the_candidate", "04_Software/tests/test_verification.py::test_a_history_without_one_certain_common_commit_hides_nothing", "04_Software/tests/test_pi_rpc.py::test_separate_session_leaves_the_job_conversation_unchanged", "04_Software/tests/test_local_execution.py::test_native_command_line_is_fixed_and_own_tools_replace_the_windows_list"]
+linked_tests = ["04_Software/tests/test_verification.py::test_questions_and_answers_are_data_with_masked_credentials", "04_Software/tests/test_verification.py::test_the_question_holds_all_input_as_one_line_of_data", "04_Software/tests/test_verification.py::test_ticket_and_diff_texts_cannot_answer_for_the_reviewer", "04_Software/tests/test_verification.py::test_a_large_diff_is_cut_with_a_mark", "04_Software/tests/test_verification.py::test_a_planted_link_at_the_diff_file_is_not_followed", "04_Software/tests/test_verification.py::test_the_changes_are_read_without_the_configuration_of_the_repository", "04_Software/tests/test_verification.py::test_what_others_merged_meanwhile_is_no_change_of_the_candidate", "04_Software/tests/test_verification.py::test_a_history_without_one_certain_common_commit_hides_nothing", "04_Software/tests/test_pi_rpc.py::test_separate_session_leaves_the_job_conversation_unchanged", "04_Software/tests/test_local_execution.py::test_native_command_line_is_fixed_and_own_tools_replace_the_windows_list"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-25
+updated = 2026-12-26

@@ -10,7 +10,7 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Explain a failed job with a model. With Failure diagnosis on (`[diagnosis] enabled`, off by default) the project's worker asks once after each new failure, and the job page shows the checked answer as a suggestion. Diagnose again starts one more run. The model gets a bounded packet of job evidence without known credentials; the job stays unchanged and can be retried meanwhile.
 - Start a diagnosis by hand with `adore diagnose <run-id>`, also while the setting is off or without the web worker.
 - Choose the model, reasoning effort and time limit of a diagnosis in `[diagnosis]` or under Failure diagnosis in Settings.
-- Let a second model review the open PR/MR of an AEGIS or Direct job, as another developer would. With AI review on (`[verifier] enabled`, off by default) each version that ADORE publishes is compared with its ticket once, in a separate session that can only read. One comment on the PR/MR names the reviewed commit, the verdict and the findings. The verdict is advice: it never holds back, closes, approves or merges anything, and ADORE runs no repository tests.
+- Let a second model review the open PR/MR of an AEGIS or Direct job, as another developer would. With AI review on (`[verifier] enabled`, off by default) each version that ADORE publishes is compared once with its ticket and the accepted answers to the agent's questions, in a separate session that can only read. One comment on the PR/MR names the reviewed commit, the verdict and the findings. The verdict is advice: it never holds back, closes, approves or merges anything, and ADORE runs no repository tests.
 - Correct requested changes on the same PR/MR. The agent gets the findings as data, the new version follows your approval setting and is reviewed again, until the review passes or `[review] max_review_rounds` is reached. A failed pipeline and an AI review of the same version start one correction. Each review and each correction costs model usage and counts toward the job's budgets.
 - Show the AI review under Job details: waiting, running, passed, changes requested or not completed with the reason, the reviewed commit, and the findings with file and line.
 - Follow an AI review live in Agent sessions and read it afterwards. The reviewing model takes no messages.
@@ -32,12 +32,14 @@ This project follows Keep a Changelog and Semantic Versioning.
 - Show on the job page when the forge refuses a comment that the job waits for, with the time and the reason. It stood only in the log.
 - Shorten the descriptions of settings. They no longer repeat the default value, which stands next to the setting.
 - Leave ADORE's own comments out of the discussion that a revision gets.
+- Keep all accepted answers of a job in `clarification.json`, not only the last ones. Before you start this build, finish the jobs that asked a question under an earlier one, or delete this file from their folders; their AI review is then not completed.
 - Build packages only from a Git checkout without uncommitted source changes. `--allow-dirty` includes them and marks the package. A `git archive` copy is refused; use a local clone.
 - Explain a refused start of `adore-web` in one line and exit with code 2, also when the address is in use or the ADORE home cannot be opened.
 - End a job when its PR/MR is merged or closed while a revision waits for approval. It waited until somebody approved or cancelled it.
 
 ### Fixed
 
+- Record a question of the agent also when the forge takes its comment only at a later try. The job page did not show it.
 - Mask signed access tokens (JWT), the value after `Authorization: token`, `Digest` or `ApiKey`, and passwords in escaped JSON in job views too. Long unbroken text no longer slows this masking down.
 - Skip a journal line that a crash tore inside a character, as other damaged lines are skipped.
 - Name a used-up ChatGPT plan as a reached usage limit in the AI connection check.

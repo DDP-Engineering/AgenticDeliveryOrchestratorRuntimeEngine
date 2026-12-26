@@ -2553,7 +2553,9 @@ def test_park_removes_persisted_questions_handoff(tmp_path: Path) -> None:
     engine._park(run, "Choose a backend")
 
     assert engine.store.load(run.run_id).lifecycle == "parked-clarification"
-    assert engine.store.read_journal(run.run_id)[-1]["questions"] == "Choose a backend"
+    parked, = [event for event in engine.store.read_journal(run.run_id)
+               if event["event"] == "parked"]
+    assert (parked["round"], parked["questions"]) == (1, "Choose a backend")
     assert not questions.exists()
 
 
@@ -5770,9 +5772,40 @@ def test_clarification_replay(tmp_path, monkeypatch, failure):
     assert "Keep API v1" in executor.prompts[-1]
 
 
-def test_large_clarification_waits(tmp_path, monkeypatch):
+@pytest.mark.parametrize("saved", [False, True])
+def test_a_stopped_conductor_saves_accepted_answers_once(tmp_path, monkeypatch, saved):
+    """The round is on disk before the job resumes, whichever write came last."""
+    engine, forge, executor = answered_direct(tmp_path, monkeypatch, "Keep API v1")
+    store, run_id = engine.store, "github-owner-repo-7"
+
+    class Stopped(BaseException):
+        pass
+
+    def stop(*args, **kwargs):
+        raise Stopped
+
+    with monkeypatch.context() as crash:
+        crash.setattr(store, "save" if saved else "save_clarification", stop)
+        with pytest.raises(Stopped):
+            engine.poll_once()
+    parked = store.load(run_id)
+    assert parked.lifecycle == "parked-clarification"
+    assert len(store.clarifications(parked)) == saved
+    forge.ticket_comments[200] = "Keep API v2"
+    assert engine.poll_once()["resumed"] == 1
+    kept, = store.clarifications(store.load(run_id))
+    text = "Keep API v1" if saved else "Keep API v2"
+    assert kept["round"] == 1 and [item["text"] for item in kept["answers"]] == [text]
+    assert text in executor.prompts[-1]
+
+
+@pytest.mark.parametrize("answer", [
+    "ț" * 32768,
+    # Quoting drops trailing spaces, so only the saved text is above the limit.
+    ("ț" * 100 + " " * 20 + "\n") * 310], ids=["quoted", "saved"])
+def test_large_clarification_waits(tmp_path, monkeypatch, answer):
     """The quoted UTF-8 prompt is bounded without silently dropping replies."""
-    engine, forge, executor = answered_direct(tmp_path, monkeypatch, "ț" * 32768)
+    engine, forge, executor = answered_direct(tmp_path, monkeypatch, answer)
     run_id = "github-owner-repo-7"
     before = engine.store.load(run_id).last_seen_comment_id
     assert engine.poll_once()["resumed"] == 0

@@ -569,16 +569,23 @@ class Orchestrator:
             yield
 
     def _reserve_execution(
-        self, run: RunState, *, clarification: tuple[int, str] | None = None,
+        self, run: RunState, *, answers: dict[str, Any] | None = None,
     ) -> bool:
-        """Reserve a resumed executor place before any execution-side effects."""
+        """
+        Reserve a resumed executor place before any execution-side effects.
+        answers: Newly accepted answers for `StateStore.save_clarification`.
+        """
         with self.store.admission_lock():
             if self.admission_guard is not None:
                 self.admission_guard()
             if not self._has_capacity(excluding=run.run_id):
                 return False
-            if clarification:
-                self.store.save_clarification(run, *clarification)
+            if answers:
+                self.store.save_clarification(run, **answers)
+            if run.lifecycle == "parked-clarification":
+                # Before the state: a review finds out from it that a saved round got lost. A
+                # conductor that stops here writes it once more for the same round.
+                self.store.journal(run.run_id, "resumed", round=run.clarification_rounds)
             run.lifecycle = "working"
             self.store.save(run)
             return True
@@ -2052,7 +2059,7 @@ class Orchestrator:
             raise _CheckpointHalted("human handoff requested")
         pending = self.store.pending_clarification(run)
         if pending:
-            thread = pending[1]
+            thread = self._clarification_thread(pending)
         execute = self._execute(run)
         io_dir = self._io_dir(run.run_id)
         io_dir.mkdir(parents=True, exist_ok=True)
@@ -2105,7 +2112,7 @@ class Orchestrator:
             )
         if result.ok and not result.timed_out:
             if pending:
-                run.last_seen_comment_id = pending[0]
+                run.last_seen_comment_id = pending["through"]
             # The conversation has the findings of an AI review now.
             if run.validation_evidence.pop(verification.FINDINGS, None) or pending:
                 self.store.save(run)
@@ -3498,7 +3505,7 @@ class Orchestrator:
         # A question file is a response even if Pi exited with a nonzero code.
         pending = self.store.pending_clarification(run)
         if pending:
-            run.last_seen_comment_id = pending[0]
+            run.last_seen_comment_id = pending["through"]
         clean = _sanitize(questions)
         run.clarification_rounds += 1
         if run.clarification_rounds > self.config.clarification.max_rounds:
@@ -3521,11 +3528,14 @@ class Orchestrator:
         run.lifecycle = "parked-clarification"
         run.parked_at = utc_now_iso()
         run.parked_polls = 0
+        # First of all: the post can succeed at a later poll or after a restart, and a review
+        # needs the question that the answers belong to.
+        self.store.journal(run.run_id, "parked", round=run.clarification_rounds,
+                           questions=clean)
         comment_id = self._required_comment(run, "question", body, force_ticket=True)
         if comment_id is None:
             return
         self.store.save(run)
-        self.store.journal(run.run_id, "parked", questions=clean)
         if self._settle_parked(run):
             self._status(run)
 
@@ -3571,36 +3581,37 @@ class Orchestrator:
             and not self.identity.is_own_comment(item.body)
         ]
         answered = self.config.labels.lifecycle.answered in ticket.labels
-        pending = self.store.pending_clarification(run)
+        pending, accepted = self.store.pending_clarification(run), None
         if not pending and answers and answered:
-            # Bound formatting work before allocating per-line quotation prefixes.
-            size = sum(len(item.author) + len(item.body) + 1 for item in answers)
-            if size <= CLARIFICATION_BYTES:
-                thread = self._render_thread(answers, limit=None)
-                if content_hash(ticket.title, ticket.description) != run.content_hash:
-                    note = self.prompts.render("review/ticket-content-changed.md")
-                    thread = f"{thread}\n\n{note}".strip()
-                if len(thread.encode("utf-8")) <= CLARIFICATION_BYTES:
-                    pending = max(item.id for item in answers), thread
-            if not pending:
+            # Bound formatting work before allocating per-line quotation prefixes. The saved text
+            # can be longer than the quoted one, which drops trailing spaces.
+            size = sum(len(text.encode("utf-8"))
+                       for item in answers for text in (item.author, item.body))
+            current = content_hash(ticket.title, ticket.description)
+            batch = {"through": max(item.id for item in answers), "ticket": current,
+                     "edited": current != run.content_hash,
+                     "answers": [{"author": item.author, "text": item.body} for item in answers]}
+            if (size <= CLARIFICATION_BYTES and len(
+                    self._clarification_thread(batch).encode("utf-8")) <= CLARIFICATION_BYTES):
+                pending = accepted = batch
+            else:
                 self.log(f"{run.run_id}: clarification exceeds {CLARIFICATION_BYTES} bytes; "
                          "shorten the answers before the clarification deadline")
         if pending:
-            if not self._reserve_execution(run, clarification=pending):
+            if not self._reserve_execution(run, answers=accepted):
                 return
             self._refresh_ticket_snapshot(run, ticket, context="clarification-resume")
             run.lifecycle = "working"
             run.parked_at = ""
             run.parked_polls = 0
             self.store.save(run)
-            self.store.journal(run.run_id, "resumed")
             with contextlib.suppress(ForgeError):
                 self.forge.remove_labels(
                     run.ticket_iid,
                     [self.config.labels.lifecycle.answered, self.config.labels.lifecycle.clarify],
                 )
             summary["resumed"] += 1
-            self._conduct(run, ticket, pending[1])
+            self._conduct(run, ticket, self._clarification_thread(pending))
             return
         parked = iso_to_datetime(run.parked_at)
         now = iso_to_datetime(utc_now_iso())
@@ -3846,6 +3857,13 @@ class Orchestrator:
         """
         if not self._is_published_version(run):
             return "changed", None, ""
+        try:
+            clarifications = verification.answered_questions(
+                self.store.read_journal(run.run_id), self.store.clarifications(run),
+                content_hash(ticket.title, ticket.description))
+        except (StateError, ValueError) as exc:
+            self.log(f"{run.run_id}: AI review without the answers of the job: {exc}")
+            return "answers", None, ""
         reason, verdict, model = "", None, ""
         for delay in (None, self.config.recovery.retry_backoff_seconds[0]):
             if self._budget_exceeded(run, measured=0):
@@ -3860,7 +3878,7 @@ class Orchestrator:
                     if not self._review_wanted(run):
                         return reason, None, model
                 self._halt_on_request(run)
-                result, redact = self._launch_reviewer(run, ticket)
+                result, redact = self._launch_reviewer(run, ticket, clarifications)
             except _CheckpointHalted:
                 raise
             except IsolationError as exc:
@@ -3902,10 +3920,12 @@ class Orchestrator:
         if self._handoff_at_boundary(run) or self._cancel_if_requested(run):
             raise _CheckpointHalted("the job was handed over or cancelled")
 
-    def _launch_reviewer(self, run: RunState,
-                         ticket: Ticket) -> tuple[GateRun, Callable[[str], str]]:
+    def _launch_reviewer(
+        self, run: RunState, ticket: Ticket, clarifications: list[dict[str, Any]],
+    ) -> tuple[GateRun, Callable[[str], str]]:
         """
         Run one review session outside the job's conversation.
+        clarifications: The agent's questions with the accepted answers.
         Returns: Its result, and what masks the credentials of this session in a text. A
                     session that could not get its input or credentials failed.
         Raises ExecutionRecoveryError: The job's environment is not usable.
@@ -3941,6 +3961,7 @@ class Orchestrator:
             prompt = verification.question(
                 self.prompts, iid=ticket.iid, title=ticket.title,
                 description=ticket.description, files=files,
+                clarifications=clarifications, redact=redact,
                 report=evidence.get("summary" if direct else "reported_checks", ""), cut=cut,
                 diff=f"{getattr(execute, 'paths', ExecutionPaths()).io}/{diff.name}",
                 deviations=None if direct else [
@@ -4270,6 +4291,16 @@ class Orchestrator:
             quoted = "\n".join(f"> {line}".rstrip() for line in lines)
             blocks.append(f"Comment {number} of {len(kept)}, by {author}:\n{quoted}")
         return self.prompts.render("review/discussion.md", comments="\n\n".join(blocks))
+
+    def _clarification_thread(self, batch: dict[str, Any]) -> str:
+        """Frame one round of answers of `StateStore.save_clarification` for the agent."""
+        thread = self._render_thread(
+            [Comment(id=0, body=item["text"], author=item["author"])
+             for item in batch["answers"]], limit=None)
+        if batch["edited"]:
+            note = self.prompts.render("review/ticket-content-changed.md")
+            thread = f"{thread}\n\n{note}".strip()
+        return thread
 
     def _read_questions(self, run: RunState) -> str:
         """Read and remove the executor question handoff file."""

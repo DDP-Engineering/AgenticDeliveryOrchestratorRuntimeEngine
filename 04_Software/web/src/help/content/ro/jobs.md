@@ -43,7 +43,7 @@ Lista și pagina lucrării arată **Flux de lucru**: **AEGIS** sau **Direct**, c
 
 ## Review AI {#verification}
 
-Cu **Review AI** activat în [Setări](/help/settings#groups), o a doua sesiune de model analizează pe PR/MR fiecare versiune publicată de ADORE, așa cum ar face-o alt dezvoltator. Compară modificarea cu tichetul, la lucrările AEGIS și la cele directe. Sesiunea poate citi fișiere și căuta în ele, dar nu poate modifica sau rula nimic. ADORE nu rulează testele repository-ului.
+Cu **Review AI** activat în [Setări](/help/settings#groups), o a doua sesiune de model analizează pe PR/MR fiecare versiune publicată de ADORE, așa cum ar face-o alt dezvoltator. Compară modificarea cu tichetul și cu [răspunsurile](#clarification) pe care ADORE le-a transmis agentului, la lucrările AEGIS și la cele directe. Sesiunea poate citi fișiere și căuta în ele, dar nu poate modifica sau rula nimic. ADORE nu rulează testele repository-ului.
 
 Review-ul începe după publicare, niciodată înainte de aprobare. Când nu este niciun loc liber, așteaptă. ADORE scrie rezultatul într-un singur comentariu pe PR/MR și îl arată pe pagina lucrării.
 
@@ -72,7 +72,7 @@ După modificări cerute, panoul spune dacă agentul le corectează, dacă lucre
 
 ### Costul și alegerea modelului {#verification-cost}
 
-Fiecare review AI este încă o lansare și o sesiune completă de model. El citește tichetul, modificarea și fișiere din repository, deci o modificare mare consumă mai multe tokenuri. Se adună la lansările, timpul activ și costul lucrării, iar furnizorul modelului îl poate taxa. Fiecare corectare costă cât orice altă revizie.
+Fiecare review AI este încă o lansare și o sesiune completă de model. El citește tichetul, răspunsurile, modificarea și fișiere din repository, deci o modificare mare consumă mai multe tokenuri. Se adună la lansările, timpul activ și costul lucrării, iar furnizorul modelului îl poate taxa. Fiecare corectare costă cât orice altă revizie.
 
 | Desfășurarea lucrării | Lucrare directă | Lucrare AEGIS |
 |---|---|---|

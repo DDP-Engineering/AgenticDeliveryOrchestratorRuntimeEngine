@@ -33,6 +33,9 @@ advice. It never delays approval or publication and never ends, closes, approves
 - The findings reach the agent only through `review/findings.md`; own comments are left out of the discussion.
 - The answer comes from `GateRun.final_message`, never from the agent-writable recording. Parse first,
   then mask each text: redaction of serialized JSON breaks valid answers.
+- The order is the ticket plus every accepted round of answers: answers from `clarification.json`, questions from the
+  `parked` events, joined by `round` (`answered_questions`). A missing or damaged one ends the review as `answers`
+  before a launch. Without a round the question keeps its bytes. Mask first, then cut the oldest text.
 - `verification_findings` alone does not make a task closed; use `_task_closed`, not the truth value of the evidence.
 - The session gets `READ_ONLY_TOOLS`, `--no-context-files` and all input as one JSON line.
 - Each session is a launch of the job, journal stage and context `verify`, and holds an execution slot.
@@ -45,6 +48,7 @@ advice. It never delays approval or publication and never ends, closes, approves
 | Session, repeat, budget, capacity | `_review_version`, `_run_review`, `_launch_reviewer` | network, budget, capacity, cancel cases |
 | Stopped conductor | `_last_review`, `_post_once` | stopped-conductor cases |
 | Answer fields or limits | `check_verdict`, `prompts/verification/question.md` | verdict cases, `test_prompts.py` |
+| Questions and answers, their limit | `answered_questions`, `_bounded_rounds`, `prompts/verification/order-with-answers.md`, `state.py::clarifications` | answers cases, `test_state.py` rounds |
 | Record | `new_record`, `_check_record` | damaged-record cases |
 | Comments | `comment_text`, `_review_next_step`, `_announce_correction` | literal-text and size cases |
 | Job page tolerance | `web/jobs.py::_event_stage`, `_job_history` | `test_web_jobs.py` reviewed job |
@@ -63,6 +67,8 @@ advice. It never delays approval or publication and never ends, closes, approves
 - `REQ-SEC-aa7d3fd9`, `REQ-SEC-b6fc2422`, `REQ-SEC-12d4d7e8`, `REQ-SEC-55436df8`, `REQ-SEC-eb84c20f`,
   `REQ-SEC-80445dfa`, `REQ-SEC-eeacf2c8` - deviations are claims, strict answer, binding, input as data, trusted
   source, literal texts, own comments are no wish of a person.
+- `REQ-FUNC-163ff55b`, `REQ-FUNC-d91b4596`, `REQ-DATA-59b9942d`, `REQ-REL-5293a824`, `REQ-SEC-9d65c589` - accepted
+  answers in the question, their wording, limit, damage and masking.
 - `REQ-DATA-bb52f67f`, `REQ-UX-a4d7fecf` - usage and record; the job page stays readable.
 - `REQ-UX-98dadfd5`, `REQ-UX-1b0de242`, `REQ-UX-cace6f88`, `REQ-UX-7084fb4b`, `REQ-UX-4f74f98e`,
   `REQ-REL-0bfcab4b` - panel states, correction, earlier version, hint, absence, abandoned review.

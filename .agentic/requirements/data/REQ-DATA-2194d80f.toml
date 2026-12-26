@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-DATA-2194d80f"
+
+title = "Keep every accepted round of answers of a job"
+
+status = "active"
+
+requirement = """When the conductor accepts answers to a question, it shall add them to the saved rounds of the job in one atomic write before the job resumes and keep all rounds until the job is deleted."""
+
+verification = "Offline: a second round leaves the first unchanged; a conductor stopped before or after the write saves the round once; a changed order, field, cursor or size is refused with the path of the file."
+
+affected_paths = ["04_Software/adore/state.py", "04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_state.py::test_every_accepted_round_of_answers_is_kept", "04_Software/tests/test_state.py::test_damaged_answers_are_refused_with_their_path", "04_Software/tests/test_orchestrator.py::test_a_stopped_conductor_saves_accepted_answers_once"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

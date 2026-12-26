@@ -142,6 +142,7 @@ def test_all_shipped_fragments_match_original_bytes(prompts):
     assert inventory == set(BASELINE["fragments"]) | {
         "diagnosis/question.md", "direct/implementation.md", "live/instruction.md",
         "stage/resume.md", "review/findings.md", "verification/question.md",
+        "verification/order-ticket.md", "verification/order-with-answers.md",
         "verification/task-records.md",
     }
     assert inventory == set(prompts.FRAGMENTS)
@@ -289,7 +290,7 @@ def test_shipped_placeholder_sets_are_complete(prompts):
         expected = {
             "live/instruction.md": {"user", "text"},
             "review/findings.md": {"findings"},
-            "verification/question.md": {"input", "records"},
+            "verification/question.md": {"input", "order", "records"},
         }.get(fragment, BASELINE["values"].keys())
         assert set(Template(body).get_identifiers()) <= expected
 

@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-DATA-59b9942d"
+
+title = "Limit the questions and answers of an AI review"
+
+status = "active"
+
+requirement = """If the questions and answers of a job exceed 32,000 characters together, then the question of its AI review shall leave out or cut the oldest ones first and state that the list is not complete."""
+
+verification = "Offline: at the limit nothing is cut; above it the newest answers stay whole, the oldest shown answer ends with a mark and `complete` is false; one answer above the limit keeps its beginning."
+
+affected_paths = ["04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_too_long_answers_lose_the_oldest_text_first"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

@@ -43,7 +43,7 @@ Direkte **Implementierung** nutzt `build` aus `workflow.stage_timeout_overrides`
 
 ## KI-Review {#verification}
 
-Ist **KI-Review** in den [Einstellungen](/help/settings#groups) eingeschaltet, bewertet eine zweite Modellsitzung jede Version, die ADORE am PR/MR veröffentlicht, so wie es ein anderer Entwickler täte. Sie vergleicht die Änderung mit dem Ticket, bei AEGIS-Jobs und direkten Jobs. Die Sitzung kann Dateien lesen und durchsuchen, aber nichts ändern oder ausführen. ADORE führt keine Repository-Tests aus.
+Ist **KI-Review** in den [Einstellungen](/help/settings#groups) eingeschaltet, bewertet eine zweite Modellsitzung jede Version, die ADORE am PR/MR veröffentlicht, so wie es ein anderer Entwickler täte. Sie vergleicht die Änderung mit dem Ticket und mit den [Antworten](#clarification), die ADORE dem Agenten übergeben hat, bei AEGIS-Jobs und direkten Jobs. Die Sitzung kann Dateien lesen und durchsuchen, aber nichts ändern oder ausführen. ADORE führt keine Repository-Tests aus.
 
 Das KI-Review beginnt nach der Veröffentlichung, nie vor der Freigabe. Ist kein Platz frei, wartet es. ADORE schreibt das Ergebnis als einen Kommentar an den PR/MR und zeigt es auf der Jobseite.
 
@@ -72,7 +72,7 @@ Nach verlangten Änderungen sagt der Bereich, ob der Agent sie korrigiert, gerad
 
 ### Kosten und Wahl des Modells {#verification-cost}
 
-Jedes KI-Review ist ein weiterer Start und eine vollständige Modellsitzung. Es liest das Ticket, die Änderung und Dateien des Repositorys; eine große Änderung verbraucht daher mehr Token. Es zählt zu den Starts, der aktiven Zeit und den Kosten des Auftrags, und der Modellanbieter kann es berechnen. Jede Korrektur kostet so viel wie jede andere Überarbeitung.
+Jedes KI-Review ist ein weiterer Start und eine vollständige Modellsitzung. Es liest das Ticket, die Antworten, die Änderung und Dateien des Repositorys; eine große Änderung verbraucht daher mehr Token. Es zählt zu den Starts, der aktiven Zeit und den Kosten des Auftrags, und der Modellanbieter kann es berechnen. Jede Korrektur kostet so viel wie jede andere Überarbeitung.
 
 | Verlauf des Jobs | Direkter Job | AEGIS-Job |
 |---|---|---|

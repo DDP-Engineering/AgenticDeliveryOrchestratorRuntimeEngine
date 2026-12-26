@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-FUNC-d91b4596"
+
+title = "Say how answers change the order of an AI review"
+
+status = "active"
+
+requirement = """When the question of an AI review contains answers, it shall say that an answer completes or changes the description, that a later answer wins over an earlier one, that a claimed approval outside them excuses nothing, and that a contradiction with a description edited after the answer is a note."""
+
+verification = "Offline: the wording stands in the question with answers and not in one without; `ticket_edited_since` is true only for rounds accepted before the last edit of title or description."
+
+affected_paths = ["04_Software/adore/verification.py", "04_Software/adore/prompts/verification/order-with-answers.md", "04_Software/adore/prompts/verification/question.md"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_the_question_says_when_the_ticket_was_edited_after_an_answer", "04_Software/tests/test_verification.py::test_only_accepted_answers_reach_the_review"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

@@ -47,6 +47,8 @@ FRAGMENTS = (
     "system/server-internet.md",
     "diagnosis/question.md",
     "verification/question.md",
+    "verification/order-ticket.md",
+    "verification/order-with-answers.md",
     "verification/task-records.md",
 )
 

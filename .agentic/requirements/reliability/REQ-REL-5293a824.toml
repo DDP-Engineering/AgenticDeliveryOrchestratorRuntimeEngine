@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-5293a824"
+
+title = "Refuse an AI review without readable answers"
+
+status = "active"
+
+requirement = """If a question or an accepted answer of the job is missing or its record is damaged, then the conductor shall start no review session and record the review as not completed with the reason `answers`."""
+
+verification = "Offline: a damaged, linked, older or deleted answer record and a lost question event give no session, no launch and one comment with the reason; the job stays in review."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py", "04_Software/adore/state.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_unreadable_answers_start_no_review", "04_Software/tests/test_verification.py::test_a_question_is_saved_before_it_is_posted", "04_Software/tests/test_verification.py::test_a_conductor_that_stops_at_the_answers_hides_no_loss"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

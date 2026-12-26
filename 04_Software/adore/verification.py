@@ -27,6 +27,8 @@ CONTEXT = "verify"
 #: Name of the diff in the run's exchange folder while a reviewer runs, and its size limit.
 DIFF_FILE = "verify.diff"
 DIFF_BYTES = 1024 * 1024
+#: Longest questions and answers of a job in the question of its review, together, in characters.
+ANSWERS_CHARS = 32_000
 PASS, CHANGES, NOT_COMPLETED = "pass", "changes_requested", "not_completed"
 #: Why a review is not completed, as people read it. The last seven are the failure classes of
 #: `GateRun.failure`.
@@ -35,6 +37,7 @@ REASONS = {
     "launch-budget": "launch budget reached",
     "budget": "active time or cost budget reached",
     "changed": "the job's files are no longer the published version",
+    "answers": "the saved answers to the agent's questions are missing or damaged",
     "environment": "the environment of the job could not start",
     "interrupted": "ADORE was stopped during the review",
     "invalid-answer": "the model gave no valid verdict",
@@ -63,6 +66,7 @@ _IDENTITY = ("commit", "fingerprint", "target")
 LABEL_ANSWER = "revision-limit"
 _LINE_LIMIT = 2**31 - 1
 _NOT_TEXT = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff]")
+_TEXT_CUT = "\n[ADORE cut the text here]"
 _CUT_MARK = b"\n[ADORE cut the diff here; the list of changed files is complete]\n"
 _SHORTENED = "    [shortened; the complete verdict is saved with the job]"
 _WRAP = 100
@@ -73,7 +77,9 @@ _WRAP = 100
 
 def question(prompts: PromptCatalog, *, iid: int, title: str, description: str,
              files: list[dict[str, str]], report: str, diff: str, cut: bool,
-             deviations: list[str] | None = None) -> str:
+             deviations: list[str] | None = None,
+             clarifications: list[dict[str, Any]] | None = None,
+             redact: Callable[[str], str] = str) -> str:
     """
     Ask for a verdict about one published version.
     prompts: Loaded prompt catalog.
@@ -84,16 +90,75 @@ def question(prompts: PromptCatalog, *, iid: int, title: str, description: str,
     cut: Whether that file lacks the end of the diff.
     deviations: What the implementer recorded in its AEGIS task as a departure from the plan;
                 None for a job without a task.
+    clarifications: Rounds of `answered_questions`; without any the ticket alone is the order.
+    redact: Masks the credential values that this session could know, in these rounds.
     Returns: The prompt; all input is one line of JSON inside it.
     """
-    data = {"ticket": {"number": iid, "title": title, "description": description},
-            "changed_files": files, "diff": {"file": diff, "complete": not cut},
-            "implementer_report": report}
+    data: dict[str, Any] = {
+        "ticket": {"number": iid, "title": title, "description": description}}
+    order = prompts.render("verification/order-ticket.md")
+    if clarifications:
+        data["clarifications"] = _bounded_rounds(
+            clarifications, lambda text: redact_text(redact(text)))
+        order = prompts.render("verification/order-with-answers.md")
+    data |= {"changed_files": files, "diff": {"file": diff, "complete": not cut},
+             "implementer_report": report}
     records = ""
     if deviations is not None:
         data["recorded_deviations"] = deviations
         records = prompts.render("verification/task-records.md")
-    return prompts.render("verification/question.md", input=_json_line(data), records=records)
+    return prompts.render("verification/question.md", input=_json_line(data), order=order,
+                          records=records)
+
+
+def answered_questions(events: Iterable[dict[str, Any]], rounds: list[dict[str, Any]],
+                       ticket: str) -> list[dict[str, Any]]:
+    """
+    Join the agent's questions with the answers that ADORE accepted for them.
+    events: Journal of the job. `parked` holds a question, `resumed` names an accepted round.
+    rounds: `StateStore.clarifications` of the job.
+    ticket: `content_hash` of the ticket as it is now.
+    Returns: `question`, `answers` and `ticket_edited_since` of each round, oldest first. A
+                question that nobody answered is not part of the order.
+    Raises ValueError: A question or a whole round is missing.
+    """
+    questions, resumed = {}, set()
+    for event in events:
+        name, number = event.get("event"), event.get("round")
+        if name == "parked" and type(number) is int:
+            questions[number] = event.get("questions")
+        elif name == "resumed" and type(number) is int:
+            resumed.add(number)
+    lost = resumed - {item["round"] for item in rounds}
+    if lost:
+        raise ValueError(f"the answers to question {min(lost)} are not saved")
+    for item in rounds:
+        if not isinstance(questions.get(item["round"]), str):
+            raise ValueError(f"the journal lacks question {item['round']}")
+    return [{"question": questions[item["round"]],
+             "answers": [answer["text"] for answer in item["answers"]],
+             "ticket_edited_since": item["ticket"] != ticket} for item in rounds]
+
+
+def _bounded_rounds(rounds: list[dict[str, Any]], mask: Callable[[str], str]) -> dict[str, Any]:
+    """Keep the newest text within ANSWERS_CHARS; it is masked before anything is cut."""
+    kept, left, complete = [], ANSWERS_CHARS, True
+    for item in reversed(rounds):
+        asked, answers = mask(item["question"]), []
+        left -= len(asked)
+        for text in map(mask, reversed(item["answers"])):
+            if len(text) > left:
+                complete = False
+                if left > len(_TEXT_CUT):
+                    answers.append(text[:left - len(_TEXT_CUT)] + _TEXT_CUT)
+                break
+            answers.append(text)
+            left -= len(text)
+        if answers:
+            kept.append({**item, "question": asked, "answers": answers[::-1]})
+        if not complete:
+            break
+    return {"complete": complete, "rounds": kept[::-1]}
 
 
 def bounded_patch(patch: bytes) -> tuple[bytes, bool]:

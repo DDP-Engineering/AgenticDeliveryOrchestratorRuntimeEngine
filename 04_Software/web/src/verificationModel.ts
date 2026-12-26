@@ -1,6 +1,6 @@
 import {invalid,object,oneOf,text,timestamp} from "./diagnosisModel.ts";
 
-export const verificationReasons=["timeout","launch-budget","budget","changed","environment","interrupted","invalid-answer","session-failed","subscription","sign-in","model","credential","rate-limit","network","provider"] as const;
+export const verificationReasons=["timeout","launch-budget","budget","changed","answers","environment","interrupted","invalid-answer","session-failed","subscription","sign-in","model","credential","rate-limit","network","provider"] as const;
 export type VerificationReason=typeof verificationReasons[number];
 export type VerificationFinding={severity:"blocking"|"note";file:string;line:number;problem:string;expected:string};
 /** `round` counts the revisions made before this review; `follow_up` says what its request leads to. */

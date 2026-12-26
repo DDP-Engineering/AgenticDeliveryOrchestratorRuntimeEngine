@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-SEC-9d65c589"
+
+title = "Mask credentials in the questions and answers of an AI review"
+
+status = "active"
+
+requirement = """ADORE shall mask recognizable credentials and the known values of the session in each question and answer before it limits them and gives them to the reviewer."""
+
+verification = "Offline: a token and a known value in an answer are masked in the question, also when the limit would cut the token."
+
+affected_paths = ["04_Software/adore/verification.py", "04_Software/adore/orchestrator.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_questions_and_answers_are_data_with_masked_credentials", "04_Software/tests/test_verification.py::test_too_long_answers_lose_the_oldest_text_first"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

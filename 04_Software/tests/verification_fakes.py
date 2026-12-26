@@ -130,6 +130,23 @@ class Job:
         assert self.run.lifecycle == "in-review", self.run.outcome
         return self.run
 
+    def asks(self, text):
+        """An attempt of the agent that ends with a question."""
+        self.executor.attempts.append(
+            lambda _root: GateRun(exit_code=1, has_questions=True, questions=text))
+
+    def comment(self, text) -> int:
+        """Somebody comments on the ticket."""
+        return self.forge.post_comment(self.forge.ticket.iid, text)
+
+    def answer(self, *texts) -> RunState:
+        """People answer the open question and say so with the label; the job goes on."""
+        assert self.run.lifecycle == "parked-clarification", self.run.outcome
+        for text in texts:
+            self.comment(text)
+        self.forge.ticket.labels.append(self.engine.config.labels.lifecycle.answered)
+        return self.poll()
+
     def poll(self, times=1) -> RunState:
         for _ in range(times):
             self.engine.poll_once()
