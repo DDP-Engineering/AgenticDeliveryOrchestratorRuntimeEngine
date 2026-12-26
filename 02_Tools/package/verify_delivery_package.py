@@ -151,7 +151,8 @@ def test_archive(argv: list[str] | None, resources: ExitStack) -> int:
     check(result.returncode == 0, "included CLI runs with no installed Python")
     if not WINDOWS:
         result = run("adore-server.sh", ["--help"])
-        check(result.returncode == 0 and "install" in result.stdout and "status" in result.stdout,
+        check(result.returncode == 0 and all(
+                  name in result.stdout for name in ("install", "update", "status")),
               "included server command runs with no installed Python")
     result = subprocess.run([str(python), "-I", "-c",
                              "import adore.web.commands, sys; print(sys.dont_write_bytecode)"],

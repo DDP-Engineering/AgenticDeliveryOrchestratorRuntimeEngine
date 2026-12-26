@@ -33,6 +33,26 @@ def say(text: str = "") -> None:
             os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
+def sync_folder(folder: Path) -> None:
+    """Make renamed and new names in a folder survive a power loss."""
+    descriptor = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def write_record(path: Path, data: dict) -> None:
+    """Replace one JSON file in one step that survives a power loss."""
+    temporary = path.with_name(f".{path.name}.new")
+    with temporary.open("w", encoding="utf-8") as stream:
+        stream.write(json.dumps(data, indent=2) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temporary, path)
+    sync_folder(path.parent)
+
+
 @dataclass(frozen=True)
 class Account:
     """The account that runs this command and the services."""
@@ -67,6 +87,16 @@ class Layout:
     def backups(self) -> Path:
         return self.root / "backups"
 
+    @property
+    def unfinished(self) -> Path:
+        """Exists only while a command moves `current` from one release to another."""
+        return self.root / "unfinished.json"
+
+    @property
+    def scratch(self) -> Path:
+        """Private copies for a check; removed after it, and by the next command."""
+        return self.root / ".check"
+
     def current_name(self) -> str | None:
         """
         Name the release behind `current`, also when its folder is missing.
@@ -89,6 +119,7 @@ class Layout:
         temporary.unlink(missing_ok=True)
         temporary.symlink_to(Path("releases") / name)
         os.replace(temporary, self.current)
+        sync_folder(self.root)
 
 
 @dataclass(frozen=True)
@@ -116,6 +147,11 @@ class Release:
         return f"ADORE {self.version}, commit {self.commit[:8]}{', dirty' if self.dirty else ''}"
 
 
+#: The name of a release folder, see Release.name.
+RELEASE_NAME = re.compile(r"\d+\.\d+\.\d+-[0-9a-f]{8}(-dirty-[0-9a-f]{8})?")
+MAX_MANIFEST_BYTES = 16 * 1024 * 1024
+
+
 def read_release(folder: Path) -> Release:
     """
     Read the identity of a package without checking its files.
@@ -124,8 +160,20 @@ def read_release(folder: Path) -> Release:
     path = folder / "manifest.json"
     try:
         with path.open("rb") as stream:
-            content = stream.read(16 * 1024 * 1024 + 1)
-        manifest = json.loads(content) if len(content) <= 16 * 1024 * 1024 else None
+            content = stream.read(MAX_MANIFEST_BYTES + 1)
+    except OSError as error:
+        raise ServerError(f"cannot read the package manifest {path}: {error}") from error
+    return parse_release(folder, content)
+
+
+def parse_release(folder: Path, content: bytes) -> Release:
+    """
+    Take the identity of a package from its manifest.
+    folder: Where the package is or will be.
+    Raises ServerError: The manifest does not name version and commit.
+    """
+    try:
+        manifest = json.loads(content) if len(content) <= MAX_MANIFEST_BYTES else None
         tools = manifest["native_tools"]
         release = Release(folder, manifest["version"], manifest["commit"], manifest["dirty"],
                           tools.get("pi", ""), content)
@@ -134,8 +182,9 @@ def read_release(folder: Path) -> Release:
                 or not isinstance(release.dirty, bool) or not isinstance(release.pi_version, str)):
             raise ValueError("version or commit is malformed")
         return release
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as error:
-        raise ServerError(f"cannot read the package manifest {path}: {error}") from error
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError) as error:
+        raise ServerError(f"cannot read the package manifest {folder / 'manifest.json'}: {error}"
+                          ) from error
 
 
 @dataclass(frozen=True)
@@ -200,15 +249,10 @@ def read_deployment(layout: Layout) -> Deployment | None:
 
 def write_deployment(layout: Layout, deployment: Deployment) -> None:
     """Replace deployment.json in one step."""
-    data = {"schema": 1, "current": deployment.current, "previous": deployment.previous,
-            "time": deployment.time, "result": deployment.result,
-            "settings": deployment.settings.record()}
-    temporary = layout.root / ".deployment.json.new"
-    with temporary.open("w", encoding="utf-8") as stream:
-        stream.write(json.dumps(data, indent=2) + "\n")
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(temporary, layout.record)
+    write_record(layout.record, {
+        "schema": 1, "current": deployment.current, "previous": deployment.previous,
+        "time": deployment.time, "result": deployment.result,
+        "settings": deployment.settings.record()})
 
 
 def now() -> str:

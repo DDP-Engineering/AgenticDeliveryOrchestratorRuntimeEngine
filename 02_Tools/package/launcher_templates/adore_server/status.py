@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import re
-import sqlite3
 
 from .checks import default_root, service_account
 from .layout import (
@@ -36,70 +34,10 @@ from .services import (
     run,
     service_log,
 )
+from .switch import read_change
+from .work import own_pauses, read_active_work
 
-#: Job states in which ADORE itself works on the job. In the others it waits for a person.
-ACTIVE_LIFECYCLES = ("working", "publishing", "handoff-pending")
 PI_PACKAGE_FILE = "/opt/pi/lib/node_modules/@earendil-works/pi-coding-agent/package.json"
-
-
-@dataclass
-class ActiveWork:
-    """Jobs and operations in progress, and what could not be read."""
-
-    jobs: list[str] = field(default_factory=list)
-    running: int = 0
-    waiting: int = 0
-    problems: list[str] = field(default_factory=list)
-
-
-def read_active_work(home: Path) -> ActiveWork:
-    """
-    Find active jobs and operations; reads only and takes no lock of a job.
-    home: ADORE data folder.
-    Returns: The findings; every unreadable part is a problem, never "no work".
-    """
-    from adore.profiles import ProfileStore
-    from adore.state import StateError, StateStore
-    from adore.web.ownership import WebStoreError, process_birth
-
-    work = ActiveWork()
-    profiles = ProfileStore(home)
-    projects = {item.project_id: item for item in profiles.list_profiles()}
-    work.problems += [f"project {name}" for name in profiles.invalid_profiles()]
-    conducted: set[tuple[str, str]] = set()
-    database = home / "web.db"
-    if not database.exists():
-        work.problems.append(f"the database {database} (it is missing)")
-    else:
-        try:
-            connection = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True, timeout=5)
-            try:
-                owners = connection.execute(
-                    "SELECT o.project_id, o.run_id, p.pid, p.birth FROM worker_owners o "
-                    "JOIN worker_processes p ON p.owner_id = o.id "
-                    "WHERE o.status = 'active' AND o.role = 'run'").fetchall()
-                counts = dict(connection.execute(
-                    "SELECT status, COUNT(*) FROM operations "
-                    "WHERE status IN ('pending', 'running') GROUP BY status").fetchall())
-            finally:
-                connection.close()
-            work.running, work.waiting = counts.get("running", 0), counts.get("pending", 0)
-            conducted = {(project, run_id) for project, run_id, pid, birth in owners
-                         if process_birth(pid) == birth}
-        except (sqlite3.Error, WebStoreError) as error:
-            work.problems.append(f"the database {database} ({error})")
-    for project_id, profile in projects.items():
-        root = profile.store_root or profiles.default_store_root(profile.name)
-        try:
-            runs, invalid = StateStore(root).run_inventory()
-        except (StateError, OSError) as error:
-            work.problems.append(f"the jobs of {profile.name} ({error})")
-            continue
-        work.problems += [f"job {run_id} of {profile.name}" for run_id in invalid]
-        for item in runs:
-            if item.lifecycle in ACTIVE_LIFECYCLES or (project_id, item.run_id) in conducted:
-                work.jobs.append(f"{profile.name}: {item.run_id} ({item.lifecycle})")
-    return work
 
 
 def image_pi_version(runtime: list[str], image: str) -> tuple[str, str]:
@@ -242,6 +180,10 @@ def status(args: argparse.Namespace) -> int:
         elif deployment.current != name:
             problems.append(f"{layout.record} names the release {deployment.current}, but "
                             f"{layout.current} points to {name}")
+        if change := read_change(layout):
+            problems.append(f"the update from {change.source} to {change.target} was interrupted, "
+                            "or is at work now. Finish it with: "
+                            f"{layout.releases / change.target / 'adore-server.sh'} update")
     except ServerError as error:
         deployment = None
         problems.append(str(error))
@@ -307,6 +249,12 @@ def show_work(home: Path, pi_version: str) -> None:
             lines.append(f"operations: {work.running} running, {work.waiting} waiting")
     except (OSError, ValueError, RuntimeError) as error:
         lines = [f"cannot be read ({error})"]
+    try:
+        if paused := own_pauses(home):
+            lines.append(f"ticket pickup paused by an update: {', '.join(paused)}. If none is at "
+                         "work, resume it with: adore-server update")
+    except (OSError, ValueError, RuntimeError) as error:
+        lines.append(f"pauses cannot be read ({error})")
     say(f"Active jobs:  {lines[0]}")
     for line in lines[1:]:
         say(f"{'':<13} {line}")

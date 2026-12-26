@@ -145,16 +145,20 @@ Linux can use `python3` for these tooling commands. User startup is
 
 `adore-server.sh` starts the folder `adore_server/` with the package's Python. Its modules:
 `layout.py` (folders, `deployment.json`, release identity), `services.py` (units, sudo, health),
-`checks.py`, `install.py`, `status.py` and the templates in `units/`. Only the offline Linux x64
-package with systemd is supported. Commands: `install` and `status`; options are in the
-package README.
+`checks.py`, `guard.py` (one command at a time, stop signals), `work.py` (active work, pauses),
+`install.py`, `status.py`, the templates in `units/`, and for the update `archive.py`, `data.py`
+(data test, database copy), `switch.py` and `update.py`. Only the offline Linux x64 package with
+systemd is supported. Commands: `install`, `update` and `status`; options are in the package
+README.
 
 ```text
 <root>/                        default ~/apps/adore, mode 0700
   releases/<version>-<commit>/ one package, never changed; a copy in progress is .incoming-*
   current -> releases/...      the only program path in the units
   deployment.json              schema 1: current, previous, time, result, settings
-  backups/<time>/              unit files that --replace-units replaced
+  backups/<time>/              web.db before an update, and replaced unit files
+  unfinished.json              only while an update is at work or was interrupted
+  .check/                      private copies in progress, mode 0700; deleted afterwards
 ```
 
 - `<commit>` has the eight characters that About shows. A dirty build gets
@@ -183,10 +187,70 @@ such as Test AI, and the worker runs them. Only the web service has `NoNewPrivil
 image without network. A part that cannot be read is named as such. A job counts as active in the
 states working, publishing and handoff-pending, or while a process conducts it.
 
-Reuse for update and rollback: `Layout.switch`, `read_release`, `check_release`, `render_units`,
-`check_units`, `write_unit`, `Sudo.systemctl`, `wait_until_running`, `read_active_work` and
-`read_images`. The printed optional sudo rule allows exactly `systemctl start` and `stop` for one
-unit per call, so these calls must keep that form.
+The printed optional sudo rule allows exactly `systemctl start` and `stop` for one unit per call,
+so these calls must keep that form.
+
+### Update
+
+`adore-server update <archive>` replaces the release and never converts, repairs or deletes user
+data. The new release controls its own start, so two commands share the work:
+
+1. The installed command checks the archive and extracts it to `releases/`. It needs the
+   `.sha256` file beside the archive. Every entry must be a plain file or folder below one top
+   folder, within limits for number and size. The full package verification follows; only then
+   does the folder get its final name. The checksum proves that the archive is complete, not who
+   made it: take archives only from a trusted source.
+2. It replaces itself (`exec`) by `take-over` of the new release, which inherits the lock. The
+   number in `adore_server/take-over` is the version of this interface. A package without the file
+   or with another number is refused. Change the number when the options of `take-over` change in
+   an incompatible way.
+
+`take-over` first checks everything while the old release runs:
+
+- **Data test**: this build opens a private copy of `web.db` and loads all projects,
+  configurations and job states with the loaders of the product. It starts nothing. What it
+  refuses stops the update with the message of the product.
+- **Active work**: jobs in the states of the table, operations, busy workers and running job
+  containers. The installed command checks this too, before it extracts anything. When the worker
+  service is stopped, only live processes and containers count, so that a release whose worker
+  fails can be replaced; the next worker continues its jobs.
+- **Units and sudo**: the difference of changed unit files needs a yes or `--replace-units`.
+  Without a change, only `start` and `stop` are used.
+
+| Job state | Effect on an update |
+| --- | --- |
+| working, publishing, handoff-pending | stops it, or `--wait` waits for the end |
+| in-review, awaiting-approval, parked-clarification | may stay: the container is stopped and the next worker continues from the saved state |
+| done, failed, cancelled, stale, handed-off | none |
+
+Every update pauses ticket pickup until the new release is accepted; `--wait <minutes>` also waits
+that long for active jobs. The pause is the normal pause file of each project that is not paused,
+with a mark in its content, which ADORE does not read. The update takes back only marked files,
+so the pause or resume of an operator stays. After a killed command `status` names the marked
+pauses, and the next `adore-server update` removes them, also without an archive.
+
+The switch, in this order: `unfinished.json`, stop the web interface, wait until the worker does
+nothing, stop it, save the database, `current`, changed unit files, start and check the web
+interface, start the worker, wait for readiness, `deployment.json`, delete `unfinished.json`. The
+web interface is accepted only when the process runs from the new release and serves the pages
+and version of that release.
+
+- A failure or a stop signal before the last check returns to the old release: old unit files,
+  `current`, and only the services that ran before. `deployment.json` then has the result
+  `returned`. The database is not put back, because that would lose what was written since; the
+  copy stays in `backups/`, and the message names it if the return fails.
+- After a kill or a power loss `current` always names a complete release. `adore-server update`
+  without an archive finishes the update when `current` is the new release, otherwise it returns.
+  `status` shows the state as a problem with the command to run, and `install` refuses.
+- A waiting job can continue in the new release before that is accepted. If it then fails, the
+  return interrupts this job, says so, and the old release continues it.
+- The extracted release of a refused update stays in `releases/`; the next try uses it again.
+- `sudo` that needs a password cannot ask again when the terminal is lost or after a long wait. A
+  lost terminal in the switch can leave ADORE stopped until `adore-server update` runs again. Use
+  the printed rule for long waits and unstable connections.
+
+For a rollback, reuse `Change`, `Switch`, `check_data`, `wait_until_idle`, `pause_pickups` and
+`restore_pickups`.
 
 There is no uninstall command. To remove an installation, stop and disable both units, delete
 their files in `/etc/systemd/system`, run `systemctl daemon-reload`, then delete `<root>` and

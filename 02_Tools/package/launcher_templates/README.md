@@ -40,6 +40,7 @@ with the server. Run it as the account that will run ADORE, not as root. It asks
 
 ```sh
 ./adore-server.sh install --listen 192.0.2.10:18443 --tls-cert <file> --tls-key <file>
+adore-server update <new archive>.tar.gz
 adore-server status
 ```
 
@@ -52,6 +53,15 @@ adore-server status
   leave out keep their values.
 - A unit file with other content stops the installation and is shown. `--replace-units`
   saves such a file in `<root>/backups/` and replaces it; stop its service first.
+- `update` replaces the release by the one in an offline Linux archive; its `.sha256` file must be
+  beside it. It tests first whether the new build reads your data, and it never converts data. If
+  the new release does not work, the old one runs again. The database as it was before is saved in
+  `<root>/backups/`.
+- An active job stops the update before anything changes. `--wait <minutes>` pauses the pickup of
+  new tickets and waits. Jobs that wait for a person can stay. Afterwards each project is paused
+  or not, as before.
+- `update --dry-run` only checks. `--replace-units` accepts changed unit files without a question.
+  After an interruption run `adore-server update` without an archive.
 - `status` needs no `sudo`. It ends with code 0 only when both services run and are ready.
 - Do not use the start and stop scripts for the data folder of the services.
 

@@ -63,13 +63,14 @@ class Sudo:
         except OSError:
             self.options = ["-n"]
 
-    def check(self) -> None:
+    def check(self, *, ask: bool = True) -> None:
         """
         Let sudo ask for the password now, before anything is changed.
+        ask: Otherwise only a password that sudo still remembers counts.
         Raises ServerError: sudo is missing or refuses.
         """
         try:
-            code = subprocess.Popen(["sudo", *self.options, "true"]).wait()
+            code = subprocess.Popen(["sudo", *(self.options if ask else ["-n"]), "true"]).wait()
         except OSError as error:
             raise ServerError("sudo is not available; it is needed to install the services. "
                               "Nothing was changed") from error
@@ -79,14 +80,16 @@ class Sudo:
             raise ServerError(f"sudo refused; it is needed to install the services.{hint} "
                               "Nothing was changed")
 
-    def __call__(self, *argv: str, timeout: float = 120) -> str:
+    def __call__(self, *argv: str, timeout: float = 120, ask: bool = True) -> str:
         """
         Run one command as root.
+        ask: sudo may ask for a password when there is a terminal.
         A stop signal waits for the command, so that the cleanup finds a clear state.
         Raises ServerError: The command failed; the message has its last line.
         """
         try:
-            process = subprocess.Popen(["sudo", *self.options, *argv], env=_environment(),
+            options = self.options if ask else ["-n"]
+            process = subprocess.Popen(["sudo", *options, *argv], env=_environment(),
                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                        stderr=subprocess.PIPE, encoding="utf-8", errors="replace")
         except OSError as error:
@@ -105,9 +108,14 @@ class Sudo:
             raise ServerError(f"sudo {' '.join(argv)} failed: {lines[-1]}")
         return output
 
-    def systemctl(self, action: str, *units: str) -> None:
+    def systemctl(self, action: str, *units: str, ask: bool = True) -> None:
         """Run systemctl exactly as the optional sudo rule allows it."""
-        self(system_command("systemctl"), action, *units)
+        self(system_command("systemctl"), action, *units, ask=ask)
+
+    def needs_password(self, action: str, unit: str) -> bool:
+        """Whether sudo runs this call only because it still remembers a password."""
+        return bool(run(["sudo", "-k", "-n", system_command("systemctl"), action,
+                         unit]).returncode)
 
 
 _PROPERTIES = ("LoadState", "ActiveState", "SubState", "Result", "ExecMainStatus", "MainPID",
@@ -205,7 +213,10 @@ def service_log(service: Service, *, sudo: Sudo | None = None) -> list[str]:
     argv = [system_command("journalctl"), "--no-pager", "--quiet", "--output=cat", "--lines=40",
             f"_SYSTEMD_INVOCATION_ID={invocation}"]
     try:
-        text = sudo(*argv) if sudo else run(argv).stdout
+        text = run(argv).stdout
+        if sudo and not text.strip():
+            # Never wait for a password here: an account may only be allowed to start and stop.
+            text = sudo(*argv, ask=False)
     except ServerError:
         return []
     # The web server also logs every request; that never explains an end.
@@ -231,9 +242,11 @@ def check_unit_path(path: Path, name: str) -> None:
                           "Use a path of letters, digits and / . _ - + @ ~ , =")
 
 
-def render_units(layout: Layout, settings: Settings, account: Account) -> dict[str, str]:
+def render_units(layout: Layout, settings: Settings, account: Account,
+                 templates: Path = _TEMPLATES) -> dict[str, str]:
     """
     Fill the unit templates of this package.
+    templates: Folder with the templates, for those of another release.
     Returns: Complete text by unit name; every program path goes through `current`.
     Raises ServerError: A value cannot be written into a unit.
     """
@@ -257,7 +270,7 @@ def render_units(layout: Layout, settings: Settings, account: Account) -> dict[s
                                    account.home / ".local/bin", _SYSTEM_PATH))),
     }
     return {unit: re.sub(r"@([A-Z_]+)@", lambda match: values[match[1]],
-                         (_TEMPLATES / unit).read_text(encoding="utf-8"))
+                         (templates / unit).read_text(encoding="utf-8"))
             for unit in UNITS}
 
 
@@ -301,10 +314,11 @@ def read_unit(unit: str) -> InstalledUnit:
     return InstalledUnit(unit, text, service, access)
 
 
-def unit_difference(installed: InstalledUnit, expected: str) -> str:
+def unit_difference(installed: InstalledUnit, expected: str, *, own: bool = False) -> str:
     """
     Show how the installed unit file differs.
     A foreign file can hold any secret, so only the names of its directives are shown.
+    own: The installed file is an unchanged one of ADORE and is shown completely.
     """
     def name(line: str) -> str:
         found = re.match(r"-(\[\w+\]$|[A-Za-z]+\s*=)", line)
@@ -313,6 +327,8 @@ def unit_difference(installed: InstalledUnit, expected: str) -> str:
     head, *lines = difflib.unified_diff(
         (installed.text or "").splitlines(), expected.splitlines(),
         f"installed {installed.unit}", f"new {installed.unit}", lineterm="", n=0)
+    if own:
+        return "\n".join([head, *lines])
     return "\n".join([head, *map(name, lines), f"Show the installed file with: systemctl cat "
                       f"{installed.unit}"])
 
@@ -335,10 +351,11 @@ def write_unit(sudo: Sudo, unit: str, text: str,
         raise ServerError(f"{target} has not the expected content")
 
 
-def fetch(settings: Settings, path: str) -> tuple[int, dict]:
+def fetch(settings: Settings, path: str, limit: int = 8192) -> tuple[int, bytes]:
     """
-    Read one public JSON answer of the web interface.
-    Raises OSError or ValueError: No answer, or not one of ADORE.
+    Read one public answer of the web interface.
+    limit: Bytes to read at most.
+    Raises OSError or ValueError: No answer, or not one of a web server.
     """
     host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(settings.host, settings.host)
     if settings.cert:
@@ -352,20 +369,29 @@ def fetch(settings: Settings, path: str) -> tuple[int, dict]:
     try:
         connection.request("GET", path)
         response = connection.getresponse()
-        answer = json.loads(response.read(8192))
-        if not isinstance(answer, dict):
-            raise ValueError("unexpected answer")
-        return response.status, answer
+        return response.status, response.read(limit)
     except http.client.HTTPException as error:
         raise ValueError(f"unexpected answer: {type(error).__name__}") from error
     finally:
         connection.close()
 
 
+def fetch_json(settings: Settings, path: str, limit: int = 8192) -> tuple[int, dict]:
+    """
+    Read one public JSON answer of the web interface.
+    Raises OSError or ValueError: No answer, or not one of ADORE.
+    """
+    status, content = fetch(settings, path, limit)
+    answer = json.loads(content)
+    if not isinstance(answer, dict):
+        raise ValueError("unexpected answer")
+    return status, answer
+
+
 def health(settings: Settings) -> str:
     """Return "alive", or why the web interface does not answer."""
     try:
-        status, answer = fetch(settings, "/api/v1/health")
+        status, answer = fetch_json(settings, "/api/v1/health")
     except (OSError, ValueError) as error:
         return f"no answer ({getattr(error, 'strerror', None) or error})"
     return "alive" if status == 200 and answer.get("status") == "alive" else f"HTTP {status}"
@@ -374,7 +400,7 @@ def health(settings: Settings) -> str:
 def readiness(settings: Settings) -> str:
     """Return "ready", or what the web interface still misses."""
     try:
-        status, answer = fetch(settings, "/api/v1/ready")
+        status, answer = fetch_json(settings, "/api/v1/ready")
     except (OSError, ValueError) as error:
         return f"no answer ({getattr(error, 'strerror', None) or error})"
     if status == 200 and answer.get("status") == "ready":
@@ -387,14 +413,34 @@ def readiness(settings: Settings) -> str:
     return f"HTTP {status}{f' ({code})' if isinstance(code, str) else ''}"
 
 
-def wait_until_running(release: Release, settings: Settings, sudo: Sudo) -> None:
+def check_served(release: Release, settings: Settings) -> None:
     """
-    Wait until both services run from this release, answer and are ready.
+    Check that the web interface serves the pages and the version of this release.
+    The commit is shown only after sign-in. It comes from the manifest of the folder that the
+    process runs from, and wait_until_running has checked that folder.
+    Raises ServerError: It serves something else.
+    """
+    page = release.folder / "python/lib/python3.12/site-packages/adore/web/static/index.html"
+    try:
+        expected = page.read_bytes()
+        status, served = fetch(settings, "/", len(expected) + 1)
+        _, about = fetch_json(settings, "/api/v1/about", 16 * 1024 * 1024)
+    except (OSError, ValueError) as error:
+        raise ServerError(f"the web interface cannot be checked: {error}") from error
+    if status != 200 or served != expected or about.get("version") != release.version:
+        raise ServerError(f"the web interface at {settings.url} does not serve {release.title}")
+
+
+def wait_until_running(release: Release, settings: Settings, sudo: Sudo,
+                       units: tuple[str, ...] = UNITS) -> None:
+    """
+    Wait until the services run from this release, answer and are ready.
+    units: Only the web service, or both; without the worker ADORE is not ready.
     Raises ServerError: A process ended or the time is over; the message has the cause.
     """
     deadline = time.monotonic() + START_SECONDS
     while True:
-        services = [read_service(unit) for unit in UNITS]
+        services = [read_service(unit) for unit in units]
         for service in services:
             if service.crashed:
                 raise ServerError(start_failure(service, sudo))
@@ -403,10 +449,10 @@ def wait_until_running(release: Release, settings: Settings, sudo: Sudo) -> None
         missing += [f"{service.unit} runs from {service.release_folder() or 'an unknown folder'}"
                     for service in services
                     if service.running and service.release_folder() != release.folder]
-        if not missing:
-            missing = [text for text, good in ((f"health: {health(settings)}", "health: alive"),
-                                               (f"readiness: {readiness(settings)}",
-                                                "readiness: ready")) if text != good]
+        if not missing and (answer := health(settings)) != "alive":
+            missing = [f"health: {answer}"]
+        if not missing and WORKER in units and (answer := readiness(settings)) != "ready":
+            missing = [f"readiness: {answer}"]
         if not missing:
             return
         if time.monotonic() >= deadline:

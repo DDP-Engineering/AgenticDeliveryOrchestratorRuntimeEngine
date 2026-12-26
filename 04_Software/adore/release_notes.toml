@@ -39,7 +39,7 @@ text = { en = "About shows the commit of the installed package, to tell builds o
 [[release.entry]]
 category = "new"
 topic = { en = "Linux server", fr = "Serveur Linux", de = "Linux-Server", ro = "Server Linux" }
-text = { en = "One command installs ADORE as services on a Linux server; another shows their state.", fr = "Une commande installe ADORE comme services sur un serveur Linux ; une autre montre leur état.", de = "Ein Befehl installiert ADORE als Dienste auf einem Linux-Server, ein anderer zeigt den Zustand.", ro = "O comandă instalează ADORE ca servicii pe un server Linux; alta le arată starea." }
+text = { en = "Commands install, update and check ADORE; if an update fails, the old version runs again.", fr = "Des commandes installent, mettent à jour et vérifient ADORE ; un échec rétablit l'ancienne version.", de = "Befehle installieren, aktualisieren und prüfen ADORE; nach einem Fehler läuft die alte Version.", ro = "Comenzile instalează, actualizează și verifică ADORE; după o eroare rulează versiunea veche." }
 
 [[release.entry]]
 category = "improved"

@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager, suppress
+from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-import fcntl
 import os
 import shutil
 import signal
@@ -27,6 +26,7 @@ from .checks import (
     service_account,
     verify_package,
 )
+from .guard import ignore_stops, only_one, orderly_stop
 from .layout import (
     BUNDLE,
     Account,
@@ -54,6 +54,7 @@ from .services import (
     wait_until_running,
     write_unit,
 )
+from .switch import read_change
 
 
 @dataclass
@@ -107,7 +108,11 @@ def prepare(args: argparse.Namespace) -> Plan:
     current = layout.current_name() or (deployment.current if deployment else None)
     if current is not None and current != source.name:
         raise ServerError(f"{layout.root} already has the release {current}; this package is "
-                          f"{source.name}. Install repairs a release, it does not replace one")
+                          f"{source.name}. Install repairs a release; to replace it, use: "
+                          "adore-server update <archive>")
+    if (change := read_change(layout)) and (layout.releases / change.target).is_dir():
+        raise ServerError("an update was interrupted. Finish it first: "
+                          f"{layout.releases / change.target / 'adore-server.sh'} update")
     settings = choose_settings(args, deployment)
     units = render_units(layout, settings, account)
     check_folders(layout, settings, account)
@@ -133,47 +138,6 @@ def prepare(args: argparse.Namespace) -> Plan:
     if plan.copy:
         check_space(layout.root, package_size(BUNDLE))
     return plan
-
-
-@contextmanager
-def only_one() -> Iterator[None]:
-    """
-    Let one adore-server change this host at a time; the lock leaves no file.
-    Raises ServerError: Another one is at work.
-    """
-    descriptor = os.open(UNIT_FOLDER, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        try:
-            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise ServerError("another adore-server command is at work on this host") from None
-        yield
-    finally:
-        os.close(descriptor)
-
-
-_STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
-
-
-def ignore_stops(*signals: signal.Signals) -> None:
-    """Ignore these signals here and in the commands started from now on."""
-    for item in signals or _STOP_SIGNALS:
-        signal.signal(item, signal.SIG_IGN)
-
-
-@contextmanager
-def orderly_stop() -> Iterator[None]:
-    """Turn a stop signal into an exception, so that a half-done step is undone."""
-    def stop(number: int, _frame: object) -> None:
-        ignore_stops()
-        raise Interrupted(signal.Signals(number).name)
-
-    previous = {item: signal.signal(item, stop) for item in _STOP_SIGNALS}
-    try:
-        yield
-    finally:
-        for item, handler in previous.items():
-            signal.signal(item, handler)
 
 
 def copy_release(plan: Plan) -> None:
@@ -203,12 +167,12 @@ def copy_release(plan: Plan) -> None:
         shutil.rmtree(incoming, ignore_errors=True)
 
 
-def check_unchanged(plan: Plan) -> None:
+def check_unchanged(units: dict[str, InstalledUnit]) -> None:
     """
     Check the units again, because checking and copying the package takes time.
     Raises ServerError: Somebody changed, started or stopped one meanwhile.
     """
-    for unit, before in plan.before.items():
+    for unit, before in units.items():
         present = read_unit(unit)
         if (present.text, present.service.active) != (before.text, before.service.active):
             raise ServerError(f"{unit} was changed by somebody else during this command. The "
@@ -353,7 +317,7 @@ def apply(plan: Plan) -> None:
     if plan.copy:
         say(f"Copying the package to {plan.release.folder}")
         copy_release(plan)
-    check_unchanged(plan)
+    check_unchanged(plan.before)
     save_units(plan)
     # Without its terminal sudo cannot ask again: finishing is safer than returning.
     ignore_stops(signal.SIGHUP)
@@ -370,6 +334,7 @@ def apply(plan: Plan) -> None:
             previous = plan.deployment.previous if plan.deployment else None
             write_deployment(layout, Deployment(plan.source.name, previous, now(), "installed",
                                                 settings))
+        layout.unfinished.unlink(missing_ok=True)  # Its new release is gone, see prepare.
     except (Exception, Interrupted) as error:
         ignore_stops()
         cause = f"stopped by {error}" if isinstance(error, Interrupted) else str(error)

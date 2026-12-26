@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install ADORE as systemd services on a Linux server and show their state.
+# Install and update ADORE as systemd services on a Linux server and show their state.
 set -eu
 fail() {
     printf 'adore-server: error: %s\n' "$1" >&2

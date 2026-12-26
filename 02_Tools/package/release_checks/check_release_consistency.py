@@ -55,7 +55,9 @@ EXPECTED_IMAGE_ARTIFACTS = {
 SERVER_FILES = {
     "adore-server.sh",
     *(f"adore_server/{name}.py" for name in (
-        "__init__", "__main__", "checks", "install", "layout", "services", "status")),
+        "__init__", "__main__", "archive", "checks", "data", "guard", "install", "layout",
+        "services", "status", "switch", "update", "work")),
+    "adore_server/take-over",
     *(f"adore_server/units/{name}.service" for name in ("adore-web", "adore-web-worker")),
 }
 TEXT_SUFFIXES = {

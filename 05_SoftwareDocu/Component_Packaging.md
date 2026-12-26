@@ -50,7 +50,7 @@ for the included launcher and runtime contracts.
   shipped Start/Stop/CLI wrappers and launcher. Existing distribution-contract
   tests live in `package/tests/`.
 - `package/launcher_templates/adore-server.sh` with the folder `adore_server/` installs an
-  extracted Linux package as systemd services, see
+  extracted Linux package as systemd services and updates it, see
   [Server installation](Component_Portable_Distribution.md#server-installation). The builder copies
   both into the Linux package only. `check_release_consistency.py` lists the files in
   `SERVER_FILES`; a missing, additional or misplaced one makes an archive invalid. A new file
