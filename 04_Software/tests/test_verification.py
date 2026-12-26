@@ -745,7 +745,7 @@ def test_an_environment_that_never_stops_does_not_hold_the_job(direct):
 
 def test_the_time_of_a_session_counts_as_work_of_the_job(direct, monkeypatch):
     """The job waits for people meanwhile, but its reviewer works."""
-    clock = [datetime(2026, 12, 25, 10, tzinfo=UTC)]
+    clock = [datetime.now(UTC)]
     monkeypatch.setattr(state_module, "utc_now_iso", lambda: clock[0].isoformat())
 
     def later(minutes):
