@@ -359,6 +359,8 @@ Tickets and PRs/MRs do not go back. Compare them with the jobs after a restore.
 | `cannot listen on ...: Permission denied` | Use a port from 1024 up. |
 | `another ADORE already uses ...`, `started with start-adore.sh` | Stop that ADORE first; only one may use the data folder. |
 | `... exists with other content` | The unit file is not the one that this command would write. If it is your own older service, stop it and add `--replace-units`; the old file is saved. |
+| `has override files` | `install` does not save these files. Copy them, move their folder away, for example to `/etc/systemd/system/adore-web.service.d.old`, run `sudo systemctl daemon-reload` and repeat the command. |
+| `owned by another account` | Run the `chown` command from the message, or move the named files out of the folder. |
 | `Web:` or `Worker: failed` in `status` | The reason is below it. Correct it; systemd starts the service again. |
 | `no answer`, `not ready` | ADORE has just started: repeat `status` after a few seconds. Otherwise see the lines `Web:` and `Worker:` and the log. |
 | `does not start with the server`, `not installed`, `stopped` | Run `adore-server install`. |
