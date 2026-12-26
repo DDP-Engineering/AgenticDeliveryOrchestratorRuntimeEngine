@@ -149,7 +149,9 @@ Linux can use `python3` for these tooling commands. User startup is
 `install.py`, `status.py`, `prune.py`, the templates in `units/`, and for a change of the release
 `archive.py`, `data.py` (data test, database copies), `switch.py`, `update.py` and `rollback.py`.
 Only the offline Linux x64 package with systemd is supported. Commands: `install`, `update`,
-`rollback`, `prune` and `status`; options are in the package README.
+`rollback`, `prune` and `status`. The
+[Administrator Guide](../01_Documentation/Administrator_Guide.md#linux-server) is the one
+description for operators; this section holds the contracts behind it.
 
 ```text
 <root>/                        default ~/apps/adore, mode 0700
@@ -333,9 +335,7 @@ deleted one never looks complete. The next `prune` removes such a leftover. File
 hard links count as freed only when all their names go. Backups are never deleted: they hold
 password hashes, keep mode 0600 in folders with mode 0700 and must be removed by hand.
 
-There is no uninstall command. To remove an installation, stop and disable both units, delete
-their files in `/etc/systemd/system`, run `systemctl daemon-reload`, then delete `<root>` and
-`~/.local/bin/adore-server`. The data folder is separate.
+There is no uninstall command; the Administrator Guide has the steps.
 
 Deployment scripts have no automated tests; they are checked live on an Ubuntu 24.04 with systemd.
 

@@ -103,7 +103,7 @@ Exécutez `adore pi install` et `adore pi verify` sur le serveur ADORE sous son 
 
 Relancez `adore pi install` lorsqu’une nouvelle version d’ADORE fixe une autre version de Pi. Aucun Pi global n’est nécessaire ; les réglages et extensions personnels sont ignorés.
 
-Windows utilise l’outil PowerShell ; sous Linux, l’administrateur du serveur configure une racine cgroup v2 déléguée. Pi ne demande pas d’autorisation. Utilisez un compte système dédié.
+Windows utilise l’outil PowerShell ; sous Linux, il faut une racine cgroup v2 déléguée ; `adore-server` la configure, sinon l’administrateur du serveur. Pi ne demande pas d’autorisation. Utilisez un compte système dédié.
 
 ## Image du projet {#project-image}
 

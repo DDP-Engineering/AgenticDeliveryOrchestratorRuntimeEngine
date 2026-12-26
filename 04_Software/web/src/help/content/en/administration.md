@@ -64,3 +64,16 @@ Change history is kept indefinitely unless you set limits under [System status](
 Storage status and the measured free/total capacity are grouped together below Workers. A shared physical volume is shown once; separate volumes appear in the table.
 
 Audit retention limits administrative events. Job history has no automatic expiry; explicit job deletion is separate.
+
+## ADORE on a Linux server {#linux-server}
+
+An administrator installs and updates ADORE in the shell of the server with the command `adore-server`, not in the web interface. The Administrator Guide in the `Documentation` folder of the package describes every step.
+
+- `adore-server status` shows the version, both services, active jobs, project images and problems.
+- `adore-server update` replaces ADORE with a new version. It refuses the update while a job is at work, or when the new version cannot read the present data. If the new version does not work, the old one runs again.
+- `adore-server rollback` returns to the previous version and keeps the present data. With `--restore-data` it also restores a saved database: everything saved in the web interface since then is lost, and accounts disabled since then are active again. Check [Users](/admin/users) afterwards.
+- `adore-server prune` deletes old versions. Backups stay.
+
+During an update or rollback, ticket pickup is paused in every project. Afterwards each project is paused or not, as before.
+
+> The backups of `adore-server` contain the database, but no projects, job files, credentials or images. An update does not rebuild project images; `status` marks outdated ones.

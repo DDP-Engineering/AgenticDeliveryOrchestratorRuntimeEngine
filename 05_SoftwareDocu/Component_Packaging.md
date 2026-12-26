@@ -157,8 +157,7 @@ Commands, flags and OS prerequisites live in the
 For the web application, the package launcher supervises one API and exactly one
 adore-web-worker for the same absolute home/account. That supervisor owns project
 workers and configuration work. Never run an additional standalone CLI poller for
-a profile managed by the web supervisor. Custom service supervision follows the
-same pair/ownership boundary. See [Web worker](Component_Web_Worker.md) and
+a profile managed by the web supervisor. See [Web worker](Component_Web_Worker.md) and
 [Portable distribution](Component_Portable_Distribution.md). On a Linux server,
 `adore-server` of the package installs this pair as services.
 

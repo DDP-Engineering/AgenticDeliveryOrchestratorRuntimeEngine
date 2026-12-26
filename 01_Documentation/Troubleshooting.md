@@ -2,6 +2,10 @@
 
 ## The interface does not open
 
+On a Linux server run `adore-server status` first; it names the cause. See
+[Common failures](Administrator_Guide.md#common-failures). The rest of this section is
+about the portable start command.
+
 Keep the start window visible and read its error. Check `logs/launcher.log` in
 the ADORE data directory. The package-root README gives the default data paths.
 
@@ -26,7 +30,7 @@ and rerun the check. Unverified means there is no current evidence of success.
 | Forge CLI or authentication | The selected tea/gh/glab or Azure CLI with azure-devops is available and authenticated for the intended scope. The Gitea tea login field is a saved login name. |
 | Container runtime | The selected Docker/Podman runtime is available to that account and the chosen image already exists locally. |
 | Executor | The selected native installation or image contains the agent and required project tools. |
-| Local Linux process control | `ADORE_LOCAL_CGROUP_ROOT` in the service environment names a writable, delegated cgroup v2 root with `cgroup.kill`. |
+| Local Linux process control | `ADORE_LOCAL_CGROUP_ROOT` in the service environment names a writable, delegated cgroup v2 root with `cgroup.kill`. `adore-server` sets this up. |
 | AEGIS or target branch | The selected branch exists. With AEGIS requires a usable installation; Without AEGIS bypasses it even when installed. |
 | Model connection | The model ID, existing executor sign-in or configured provider credentials and endpoint are correct. Use the separate connection test when required. |
 

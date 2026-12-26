@@ -66,8 +66,8 @@ their existing processes. The launcher identity is also an ancestor fence.
 
 ## 8. Usage
 
-`adore-web-worker --home <absolute-home>`; portable Start/Stop remains the one
-application control. Internal fixed-role entries live in `web.supervisor`.
+`adore-web-worker --home <absolute-home>`; started by the portable launcher or, on a
+Linux server, as a service of `adore-server`. Internal fixed-role entries live in `web.supervisor`.
 Automatic checks use PollCadence after completion; quiet skips retain backoff.
 Invalid config/state blocks dispatch and is rechecked after a bounded delay.
 A failing project never delays another project's polling cadence.

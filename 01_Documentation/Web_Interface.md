@@ -296,11 +296,13 @@ Clients read the returned operation ID to obtain the confirmed status/body.
 
 The API and supervisor use one service account and the same absolute ADORE home.
 Run one supervisor per home, without another CLI loop over those profiles. The
-portable application's Start/Stop manages the process tree. Service-host setup is
-in [deployment tools](../02_Tools/setup/README.md).
+portable application's Start/Stop manages the process tree. On a Linux server,
+`adore-server` runs both as services: see
+[Linux server](Administrator_Guide.md#linux-server).
 
 Use HTTPS for access from other computers: with ADORE's own certificate options or
-through a TLS proxy, see [Administration](Administrator_Guide.md#access-and-advanced-commands).
+through a TLS proxy, see
+[Access from other computers](Administrator_Guide.md#access-from-other-computers).
 Protect the home, logs,
 backups, TLS material and credentials with the service account's permissions.
 Do not expose session recordings or raw exports as public files.

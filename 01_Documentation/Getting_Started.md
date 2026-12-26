@@ -17,6 +17,8 @@ logs. Prepare Git/forge/executor/container tools when configuring projects.
 Normal start and stop do not hash the installation. Use `Start-ADORE.cmd --verify`
 or `./start-adore.sh --verify` separately for complete integrity/dependency
 verification after extraction or when diagnosing damaged media.
+On a Linux server for several people, install the offline package with `adore-server`;
+see [Linux server](Administrator_Guide.md#linux-server).
 The following sections describe source/CLI setup.
 
 ADORE selects eligible GitHub, GitLab, Gitea or Azure DevOps Services tickets, conducts either the
@@ -234,10 +236,10 @@ uv run --extra web adore-web-worker --home <ADORE_HOME>
 ```
 
 Open the default `http://127.0.0.1:8765`. Only a fresh identity store gets the
-initial admin/admin account; change its password in My account. Serve remote
-access over HTTPS and protect the home with the service account's permissions.
-Do not add a standalone CLI loop over web-managed profiles. See
-[Web interface](Web_Interface.md) and [deployment tools](../02_Tools/setup/README.md).
+initial admin/admin account; change its password in My account.
+Do not add a standalone CLI loop over web-managed profiles. A server runs the package,
+not a checkout: see [Linux server](Administrator_Guide.md#linux-server) and
+[Web interface](Web_Interface.md).
 
 For container projects, prepare the runtime and images externally; see
 [Project executor images](Project_Executor_Images.md). For server execution,

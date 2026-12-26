@@ -78,7 +78,8 @@ maximum timeout of 3000 seconds. ADORE inside WSL2 uses the Linux setup,
 its own service account and tools, and a delegated cgroup.
 
 The operator supplies the project's tools, SDKs and libraries. Windows uses
-Pi's PowerShell tool and an owned Job Object. On Linux, set the service's
+Pi's PowerShell tool and an owned Job Object. On a Linux server, `adore-server` sets up
+what follows. With another start method, set the service's
 `ADORE_LOCAL_CGROUP_ROOT` to an absolute, writable, delegated cgroup v2 root.
 The service must itself run inside that delegated subtree and be able to create
 child cgroups and use `cgroup.kill`. Setting the root path alone does not grant

@@ -64,3 +64,16 @@ Istoricul modificărilor se păstrează nelimitat, cu excepția cazului în care
 Starea stocării și capacitatea liberă/totală măsurată sunt grupate sub lista workerelor. Un volum fizic comun apare o singură dată; volumele separate apar în tabel.
 
 Retenția auditului limitează evenimentele administrative. Istoricul lucrărilor nu expiră automat; ștergerea sa este o acțiune separată.
+
+## ADORE pe un server Linux {#linux-server}
+
+Un administrator instalează și actualizează ADORE în terminalul serverului, cu comanda `adore-server`, nu în interfața web. Ghidul de administrare (Administrator Guide) din dosarul `Documentation` al pachetului descrie fiecare pas.
+
+- `adore-server status` arată versiunea, cele două servicii, lucrările active, imaginile proiectelor și problemele.
+- `adore-server update` înlocuiește ADORE cu o versiune nouă. Comanda refuză actualizarea cât timp o lucrare este în curs sau dacă versiunea nouă nu poate citi datele actuale. Dacă versiunea nouă nu funcționează, rulează din nou cea veche.
+- `adore-server rollback` revine la versiunea anterioară și păstrează datele actuale. Cu `--restore-data`, comanda restaurează și o bază de date salvată: tot ce s-a salvat de atunci în interfața web se pierde, iar conturile dezactivate de atunci sunt din nou active. Verificați apoi [Utilizatori](/admin/users).
+- `adore-server prune` șterge versiunile vechi. Copiile de siguranță rămân.
+
+În timpul unei actualizări sau al unei reveniri, preluarea tichetelor este în pauză în toate proiectele. Apoi fiecare proiect este în pauză sau nu, ca înainte.
+
+> Copiile de siguranță ale `adore-server` conțin baza de date, dar nu proiecte, fișiere ale lucrărilor, credențiale sau imagini. O actualizare nu reconstruiește imaginile proiectelor; `status` le marchează pe cele învechite.

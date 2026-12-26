@@ -23,8 +23,10 @@ toolchain, then save the matching image definition in ADORE.
 
 ADORE never replaces an existing `adore-executor-base:1.0.0`, also when a new ADORE
 version pins another Pi. Rebuild the base explicitly on the execution server, with no
-active container jobs, then rebuild the project images that start from it. For Docker,
-from the source checkout:
+active container jobs, then rebuild the project images that start from it. On a server
+with the package, see
+[Project images after an update](Administrator_Guide.md#project-images-after-an-update).
+For Docker, from the source checkout:
 
 ```sh
 docker build --file 04_Software/docker/Dockerfile.executor-base \

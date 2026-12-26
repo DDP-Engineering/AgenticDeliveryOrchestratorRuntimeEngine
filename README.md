@@ -93,7 +93,9 @@ For the packaged web application, extract the platform-specific archive from
 or run `./start-adore.sh` on Linux. Python and the web dependencies are included;
 the launcher starts both services and opens the ready interface. See the
 package README for first sign-in, stopping, data and logs. Project tools and
-credentials are configured separately through the interface.
+credentials are configured separately through the interface. On a Linux server,
+`adore-server` runs the offline package as services: see
+[Linux server](01_Documentation/Administrator_Guide.md#linux-server).
 
 For source/CLI operation:
 
@@ -114,8 +116,8 @@ Web enrollment and CLI setup both accept repositories with or without AEGIS.
 Label a small ticket
 `agent-ready` with a priority such as `P2`, run one supervised poll, review the
 presented evidence, add `agent-approved`, and poll again to see the draft MR/PR
-open. Unattended operation on Ubuntu (systemd) or Windows 11 (Task Scheduler)
-is set up by the scripts in `02_Tools/setup/`.
+open. Unattended command-line polling on Ubuntu (systemd) or Windows 11 (Task
+Scheduler), without the web interface, is set up by the scripts in `02_Tools/setup/`.
 
 ## Documentation
 

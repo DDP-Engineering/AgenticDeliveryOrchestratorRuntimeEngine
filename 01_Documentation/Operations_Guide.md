@@ -304,14 +304,13 @@ single-run processes. Each process checks durable ownership and ancestor identit
 A blocked project does not consume another project's configuration/execution lane.
 
 The API and worker must use the same account and absolute ADORE home. Stop the
-whole supervisor only when its owned jobs can safely stop. For deployment, preserve
-active workers until a validated rollout can retain their running processes.
+whole supervisor only when its owned jobs can safely stop.
 The portable Start/Stop controls own the complete application tree.
 
 Interrupted effects retain uncertain ownership until process death is proved.
 They are not silently replayed. Inspect durable operation outcomes and job evidence
-before resubmitting a command. Service setup is in
-[deployment tools](../02_Tools/setup/README.md).
+before resubmitting a command. On a Linux server, `adore-server` installs and updates
+both services: see [Linux server](Administrator_Guide.md#linux-server).
 
 ## Data, backup and maintenance
 
@@ -319,6 +318,8 @@ Back up the ADORE home, profile configuration and protected credentials, web
 identity database, state, image definitions and any externally configured state
 roots. Keep backups private. A stopped copy avoids races; a live SQLite backup
 must use SQLite's backup mechanism, not a lone copy of a changing database file.
+For a server, follow
+[Back up and restore the server](Administrator_Guide.md#back-up-and-restore-the-server).
 An active filesystem/log snapshot is not an atomic application-wide backup.
 
 Each stored format has one current schema. Unsupported data is refused with

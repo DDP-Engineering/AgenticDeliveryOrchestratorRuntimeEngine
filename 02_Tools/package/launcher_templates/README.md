@@ -29,8 +29,7 @@ Extract the TAR.GZ, enter its folder and run:
 
 On a desktop, ADORE opens the browser. On a server, open the displayed address
 in a browser on that machine. Press Ctrl+C or run `./stop-adore.sh` to stop.
-The server listens only on loopback. The administrator guide describes HTTPS
-access from other machines.
+ADORE listens only on loopback then. For access from other machines, use the services below.
 
 ## Linux server with systemd
 
@@ -40,44 +39,15 @@ with the server. Run it as the account that will run ADORE, not as root. It asks
 
 ```sh
 ./adore-server.sh install --listen 192.0.2.10:18443 --tls-cert <file> --tls-key <file>
+adore-server status
 adore-server update <new archive>.tar.gz
 adore-server rollback
 adore-server prune
-adore-server status
 ```
 
-- Without `--listen`, ADORE listens on `127.0.0.1:8765`. Another address needs a certificate.
-- `--dry-run` checks everything, shows the steps and both unit files, and changes nothing.
-- `--root <folder>` selects the installation folder (default `~/apps/adore`),
-  `--home <folder>` the data folder. Paths must not contain spaces, quotes, `%` or backslashes.
-- The package is copied; you can delete the extracted folder afterwards.
-- The same command again repairs missing parts, also after an interruption. Options that you
-  leave out keep their values.
-- A unit file with other content stops the installation and is shown. `--replace-units`
-  saves such a file in `<root>/backups/` and replaces it; stop its service first.
-- `update` replaces the release by the one in an offline Linux archive; its `.sha256` file must be
-  beside it. It tests first whether the new build reads your data, and it never converts data. If
-  the new release does not work, the old one runs again. The database as it was before is saved in
-  `<root>/backups/`.
-- An active job stops the update before anything changes. `--wait <minutes>` pauses the pickup of
-  new tickets and waits. Jobs that wait for a person can stay. Afterwards each project is paused
-  or not, as before.
-- `update --dry-run` only checks. `--replace-units` accepts changed unit files without a question.
-- `rollback` returns to the previous release with the present data, with the same checks, `--wait`,
-  `--dry-run` and `--replace-units` as `update`. It is refused when that release cannot read the
-  data. A second `rollback` returns to the newer release.
-- `rollback --restore-data <backup>` also restores a database from `<root>/backups/`; `<backup>` is
-  the name of its folder. Everything saved in the web interface since then is lost: accounts,
-  passwords, project access, prices, requests and the audit log. Disabled accounts and old
-  passwords can work again, so check the accounts afterwards. Projects and jobs stay as they are.
-  The present database is saved first. The command asks; `--discard-new-data` answers yes.
-- After an interruption run `adore-server status`, then the command that it shows. It finishes or
-  undoes the change.
-- `prune` lists the releases that are neither current nor previous, asks, and deletes them; `--yes`
-  answers yes. Releases in use, other files and all backups stay. Backups hold password hashes:
-  keep them private, and delete by hand what you no longer need.
-- `status` needs no `sudo`. It ends with code 0 only when both services run and are ready.
-- Do not use the start and stop scripts for the data folder of the services.
+The [Administrator Guide](Documentation/Administrator_Guide.md#linux-server) describes
+requirements, every command, messages, rollback, backups and certificate renewal.
+Do not use the start and stop scripts for the data folder of the services.
 
 ## Package verification
 
@@ -138,16 +108,17 @@ AI/model and remote repository access still require their configured network.
 
 Data stays outside this application folder: `%APPDATA%\adore` on Windows,
 or `$XDG_CONFIG_HOME/adore` (normally `~/.config/adore`) on Linux.
-`ADORE_HOME` overrides the location. Existing ADORE data is reused; back it up
-before upgrading. Do not delete the database's initialization marker.
+`ADORE_HOME` overrides the location. ADORE uses the data in this folder if its
+formats are current; otherwise it refuses it. Back it up before you replace ADORE.
+Do not delete the database's initialization marker.
 
 Logs are in `logs/launcher.log` under the data folder. Four rotating log files
 use at most approximately 8 MiB. Startup failures show an error and the log
 location. Starting again opens the existing instance for that data folder.
 An unrelated program occupying the port produces an error.
 
-To replace the application, stop ADORE, back up its data and extract into a
-new folder. Each build accepts only its current stored formats; a refused store
+On a Linux server, `adore-server update` replaces the application. Otherwise stop
+ADORE, back up its data and extract into a new folder. Each build accepts only its current stored formats; a refused store
 names the database/marker or run directory to delete for a fresh start. Never
 delete live ownership evidence. You can move the application folder while stopped.
 

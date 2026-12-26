@@ -16,6 +16,7 @@ with Docker/Podman before selecting them.
 
 - Windows: double-click **Start-ADORE.cmd**.
 - Linux: run **./start-adore.sh** from the extracted folder.
+- Linux server for several people: see [Linux server](Administrator_Guide.md#linux-server).
 
 Normal start and stop do not scan all installation files. For a complete integrity
 check after extraction or when diagnosing corruption, run **Start-ADORE.cmd --verify**
@@ -68,7 +69,7 @@ short starting point; the in-app help describes each screen and setting.
 Git, a signed-in forge CLI, the managed Pi runtime and project tools belong on the
 computer running ADORE. A native local executor uses a new process under the
 ADORE account; it does not attach to a terminal session. Linux native execution
-also requires administrator-prepared cgroup delegation.
+also requires cgroup delegation, which `adore-server` sets up on a server.
 
 ## Work with projects and jobs
 
@@ -90,12 +91,13 @@ and **New job** connect the executions. A failed job's **Retry** keeps its work;
 ## Stop and update
 
 Stop with **Stop-ADORE.cmd**, **./stop-adore.sh** or Ctrl+C in the launch window.
-Before updating, stop ADORE, back up its data and extract the new package into a
+On a Linux server use `adore-server update` instead, see
+[Update](Administrator_Guide.md#update). Before updating a portable package, stop ADORE, back up its data and extract the new package into a
 new folder. Accounts, projects and history live outside the application folder.
 **About** shows the version and commit that run now.
 The package-root README lists the data locations and startup options.
 
-- [Administration](Administrator_Guide.md): host prerequisites, credentials and backups.
+- [Administration](Administrator_Guide.md): Linux server, host prerequisites, credentials and backups.
 - [Troubleshooting](Troubleshooting.md): failed checks, startup and recovery.
 
 ## Choose how a job works

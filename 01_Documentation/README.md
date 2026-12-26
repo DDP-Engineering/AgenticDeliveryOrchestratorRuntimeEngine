@@ -11,7 +11,7 @@ These guides describe the current implementation. Source code and the CLI's
 | Guide | Purpose |
 |---|---|
 | [User guide](User_Guide.md) | Start the packaged application and follow normal work. |
-| [Administrator guide](Administrator_Guide.md) | Prepare the application host, accounts and backups. |
+| [Administrator guide](Administrator_Guide.md) | Install, update, roll back and back up a Linux server; prepare the host and accounts. |
 | [Troubleshooting](Troubleshooting.md) | Resolve startup, prerequisite and job problems. |
 
 These three source files sit beside the technical guides. Portable distributions
@@ -44,5 +44,5 @@ repository documentation.
 | [Azure DevOps Services](Azure_DevOps_Services.md) | Azure CLI authentication, repository-owned Boards scope, tags and PR labels. |
 
 [Operator quick reference](Operator_Quick_Reference.md) provides task-oriented
-reminders and the five current presentations. [Deployment tools](../02_Tools/setup/README.md)
-document service installation; source automation belongs under 02_Tools.
+reminders and the five current presentations. [Setup tools](../02_Tools/setup/README.md)
+prepare a source checkout and its optional command-line poller.

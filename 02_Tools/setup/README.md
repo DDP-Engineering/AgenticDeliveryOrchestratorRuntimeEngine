@@ -12,7 +12,8 @@ dependencies and Chromium, and runs no tests or services. See the
 `install_linux_service.sh` and `install_windows_service.ps1` prepare the sibling
 `04_Software/` source checkout, validate its configuration and optionally register
 the standalone CLI poller. They are separate from ordinary packaged Start/Stop.
-They do not install the web application's API and worker pair.
+They do not install the web application. For a Linux server with the web interface, use
+[`adore-server`](../../01_Documentation/Administrator_Guide.md#linux-server) of the package.
 
 Before installation, prepare `04_Software/config.toml`, authenticate the host
 forge CLI and Git, and supply the required provider credentials outside source
@@ -62,13 +63,10 @@ the service/task and retains application state, worktrees and containers.
 
 ## Web operation
 
-Use the package Start/Stop commands for the complete web application. A custom
-service installation must supervise the API and exactly one `adore-web-worker`
-under the same account and absolute home. The supervisor owns project workers,
-configuration work and bounded job pools. Do not register standalone CLI polling
-for profiles already managed by that supervisor. See
-[Web interface](../../01_Documentation/Web_Interface.md) and
-[source-service boundaries](../../05_SoftwareDocu/Component_Packaging.md#source-services).
+These scripts do not run the web application.
+[Ways to run ADORE](../../01_Documentation/Administrator_Guide.md#ways-to-run-adore)
+compares the start methods. Do not register the poller for profiles that the web
+application manages.
 
 ## Container application sandbox support
 

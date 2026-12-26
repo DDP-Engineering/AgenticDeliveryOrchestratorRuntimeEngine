@@ -64,3 +64,16 @@ L’historique des changements est conservé indéfiniment, sauf si vous défini
 L’état du stockage et les capacités libre/totale mesurées sont regroupés sous les workers. Un volume physique partagé est affiché une seule fois ; les volumes distincts figurent dans le tableau.
 
 La rétention d’audit limite les événements administratifs. L’historique des travaux n’expire pas automatiquement ; sa suppression est une action distincte.
+
+## ADORE sur un serveur Linux {#linux-server}
+
+Un administrateur installe et met à jour ADORE dans le terminal du serveur avec la commande `adore-server`, pas dans l’interface web. Le guide d’administration (Administrator Guide), dans le dossier `Documentation` du paquet, décrit chaque étape.
+
+- `adore-server status` affiche la version, les deux services, les tâches actives, les images des projets et les problèmes.
+- `adore-server update` remplace ADORE par une nouvelle version. La commande refuse la mise à jour tant qu’une tâche est en cours, ou si la nouvelle version ne peut pas lire les données actuelles. Si la nouvelle version ne fonctionne pas, l’ancienne est relancée.
+- `adore-server rollback` revient à la version précédente et garde les données actuelles. Avec `--restore-data`, la commande restaure aussi une base sauvegardée : tout ce qui a été enregistré depuis dans l’interface web est perdu, et les comptes désactivés depuis sont de nouveau actifs. Vérifiez ensuite les [Utilisateurs](/admin/users).
+- `adore-server prune` supprime les anciennes versions. Les sauvegardes restent.
+
+Pendant une mise à jour ou un retour en arrière, la prise en charge des tickets est en pause dans tous les projets. Ensuite, chaque projet est en pause ou non, comme avant.
+
+> Les sauvegardes d’`adore-server` contiennent la base de données, mais ni projets, ni fichiers de tâches, ni identifiants, ni images. Une mise à jour ne reconstruit pas les images des projets ; `status` signale celles qui sont dépassées.

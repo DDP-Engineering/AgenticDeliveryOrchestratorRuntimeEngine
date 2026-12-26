@@ -8,7 +8,9 @@ its official `azure-devops` extension. See [Azure DevOps Services](Azure_DevOps_
 for the complete example, authentication, process mappings and safe first poll.
 
 The ADORE command-line interface is available as `adore` after installation or
-as `python -m adore` in a Python environment that contains the package.
+as `python -m adore` in a Python environment that contains the package. `adore-server`,
+which installs and updates ADORE on a Linux server, is a separate command: see
+[Linux server](Administrator_Guide.md#linux-server).
 
 ```text
 adore [--version] [-c FILE | --profile NAME] <command> [options]

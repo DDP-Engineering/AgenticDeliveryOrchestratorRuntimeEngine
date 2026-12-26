@@ -103,7 +103,7 @@ Run `adore pi install` and `adore pi verify` on the ADORE server as its service 
 
 Run `adore pi install` again when a new ADORE build pins a different Pi version. No global Pi is needed; personal settings and extensions are ignored.
 
-Windows uses the PowerShell tool; Linux needs a delegated cgroup v2 root configured by the server administrator. Pi has no permission prompts. Use a dedicated OS account.
+Windows uses the PowerShell tool; Linux needs a delegated cgroup v2 root; `adore-server` sets it up, otherwise the server administrator does. Pi has no permission prompts. Use a dedicated OS account.
 
 ## Project image {#project-image}
 

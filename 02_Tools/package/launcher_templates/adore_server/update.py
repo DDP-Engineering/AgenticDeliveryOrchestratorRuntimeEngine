@@ -476,6 +476,7 @@ def _report(layout: Layout, deployment: Deployment, release: Release, change: Ch
     except (OSError, ValueError, RuntimeError) as error:
         other = [f"cannot be read ({error})"]
     if other:
-        say("Project images with another Pi. Nothing was rebuilt; do that in ADORE if needed:\n  "
+        say("Project images with another Pi. Nothing was rebuilt; see \"Project images after an "
+            "update\" in the Administrator Guide:\n  "
             + "\n  ".join(other))
     return 0

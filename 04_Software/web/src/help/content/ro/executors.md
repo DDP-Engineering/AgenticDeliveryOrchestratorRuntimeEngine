@@ -103,7 +103,7 @@ Rulați `adore pi install` și `adore pi verify` pe serverul ADORE sub contul se
 
 Rulați din nou `adore pi install` când o versiune ADORE cere altă versiune Pi. Nu este nevoie de Pi global; setările și extensiile personale sunt ignorate.
 
-Windows folosește unealta PowerShell; în Linux administratorul serverului configurează o rădăcină cgroup v2 delegată. Pi nu cere permisiuni. Folosiți un cont de sistem dedicat.
+Windows folosește unealta PowerShell; în Linux este necesară o rădăcină cgroup v2 delegată; o configurează `adore-server`, altfel administratorul serverului. Pi nu cere permisiuni. Folosiți un cont de sistem dedicat.
 
 ## Imaginea proiectului {#project-image}
 

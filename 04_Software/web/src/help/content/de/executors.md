@@ -103,7 +103,7 @@ Führen Sie `adore pi install` und `adore pi verify` als ADORE-Dienstkonto auf d
 
 Führen Sie `adore pi install` erneut aus, sobald eine neue ADORE-Version eine andere Pi-Version festlegt. Globales Pi wird nicht benötigt; persönliche Einstellungen und Erweiterungen werden ignoriert.
 
-Windows nutzt das PowerShell-Werkzeug; unter Linux richtet die Serveradministration einen delegierten cgroup-v2-Pfad ein. Pi fragt nicht nach Berechtigungen. Verwenden Sie ein eigenes Systemkonto.
+Windows nutzt das PowerShell-Werkzeug; unter Linux ist ein delegierter cgroup-v2-Pfad nötig; `adore-server` richtet ihn ein, sonst die Serveradministration. Pi fragt nicht nach Berechtigungen. Verwenden Sie ein eigenes Systemkonto.
 
 ## Projekt-Image {#project-image}
 

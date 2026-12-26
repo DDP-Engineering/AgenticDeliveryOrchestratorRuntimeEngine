@@ -64,3 +64,16 @@ Der Änderungsverlauf wird unbegrenzt aufbewahrt, sofern Sie unter [Systemstatus
 Speicherstatus und gemessene freie/Gesamtkapazität stehen gemeinsam unter den Workern. Ein gemeinsam genutzter Datenträger wird einmal angezeigt; getrennte Datenträger stehen in der Tabelle.
 
 Audit-Aufbewahrung begrenzt administrative Ereignisse. Der Jobverlauf läuft nicht automatisch ab; seine Löschung ist eine separate Aktion.
+
+## ADORE auf einem Linux-Server {#linux-server}
+
+Ein Administrator installiert und aktualisiert ADORE in der Shell des Servers mit dem Befehl `adore-server`, nicht in der Weboberfläche. Der Administrator Guide im Ordner `Documentation` des Pakets beschreibt jeden Schritt.
+
+- `adore-server status` zeigt die Version, beide Dienste, aktive Aufträge, Projekt-Images und Probleme.
+- `adore-server update` ersetzt ADORE durch eine neue Version. Der Befehl lehnt die Aktualisierung ab, solange ein Auftrag arbeitet oder wenn die neue Version die vorhandenen Daten nicht lesen kann. Funktioniert die neue Version nicht, läuft wieder die alte.
+- `adore-server rollback` kehrt zur vorigen Version zurück und behält die vorhandenen Daten. Mit `--restore-data` stellt der Befehl auch eine gesicherte Datenbank wieder her: Alles, was seitdem in der Weboberfläche gespeichert wurde, geht verloren, und seitdem deaktivierte Konten sind wieder aktiv. Prüfen Sie danach die [Benutzer](/admin/users).
+- `adore-server prune` löscht alte Versionen. Sicherungen bleiben.
+
+Während einer Aktualisierung oder Rückkehr ist die Ticket-Aufnahme in jedem Projekt pausiert. Danach ist jedes Projekt wie vorher pausiert oder nicht.
+
+> Die Sicherungen von `adore-server` enthalten die Datenbank, aber keine Projekte, Auftragsdateien, Zugangsdaten oder Images. Eine Aktualisierung baut Projekt-Images nicht neu; `status` kennzeichnet veraltete.
