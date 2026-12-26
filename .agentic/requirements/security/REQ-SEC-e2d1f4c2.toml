@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-SEC-e2d1f4c2"
+
+title = "Mask and shorten the agent's report on the MR/PR"
+
+status = "active"
+
+requirement = """When ADORE writes the agent's report to the MR/PR as a comment on a revision round, it shall remove control and invisible characters, mask recognizable credentials and the known values of the job, and shorten the text with a mark."""
+
+verification = "Offline: a report with a token, a known value, a token split by a control or invisible character, a summary cut inside a known value and a text above the limit leaves none of the credentials in the comment and ends with the mark."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_report_is_literal_masked_and_short", "04_Software/tests/test_verification.py::test_a_report_that_cannot_be_masked_is_left_out", "04_Software/tests/test_verification.py::test_an_invisible_character_hides_no_credential", "04_Software/tests/test_verification.py::test_a_summary_cut_inside_a_credential_shows_no_part_of_it"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

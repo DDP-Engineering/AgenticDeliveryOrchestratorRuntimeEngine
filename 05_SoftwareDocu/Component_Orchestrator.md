@@ -190,6 +190,10 @@ bounded review-round budget. A human request wins if several occur; otherwise on
 failed pipeline and the review of the same version. AEGIS creates a fresh task before consuming the label;
 Direct revises without a task. Every round returns through completion evidence and the project approval
 policy. `revision-started` records the trigger `revise-label`, `pipeline-failed` or `ai-review`.
+The notice of an automatic round promises no commits; it says that a comment follows when the version stays as it is.
+A stored summary that lacks its beginning says so and starts at a whole word. A round of any kind that
+publishes the version it started from gets [one comment](Component_Verification.md#a-round-without-a-change)
+with the agent's report. A pipeline that stays failed for that version starts further repairs, up to the limit.
 
 A revision label after the last round, or without the budget for a whole revision, gets one comment and is
 removed (`_revision_refusal`, `_refuse_revision`); the job stays in review, and the label works again after

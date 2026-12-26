@@ -6,13 +6,13 @@ title = "Announce an automatic correction on the MR/PR"
 
 status = "active"
 
-requirement = """When the conductor starts a revision because of requested changes or a failed pipeline, it shall say in a comment on the MR/PR why the revision started, which revision round it is and how many there are."""
+requirement = """When the conductor starts a revision because of requested changes or a failed pipeline, it shall say in a comment on the MR/PR why the revision started, which revision round it is, how many there are, and that a comment follows when the version stays as it is."""
 
-verification = "Offline for each cause and for both at once: one comment with the cause and round n/limit; a failed post does not stop the revision."
+verification = "Offline for each cause and for both at once, with and without approval: one comment with the cause, round n/limit and what follows; it names the approval only when the project asks for one; a failed post does not stop the revision."
 
 affected_paths = ["04_Software/adore/orchestrator.py"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_requested_changes_are_corrected_on_the_same_request", "04_Software/tests/test_verification.py::test_a_failed_pipeline_and_requested_changes_start_one_correction", "04_Software/tests/test_verification.py::test_a_pipeline_that_fails_after_a_pass_is_repaired_as_before", "04_Software/tests/test_verification.py::test_a_correction_goes_on_without_its_announcement"]
+linked_tests = ["04_Software/tests/test_verification.py::test_requested_changes_are_corrected_on_the_same_request", "04_Software/tests/test_verification.py::test_a_failed_pipeline_and_requested_changes_start_one_correction", "04_Software/tests/test_verification.py::test_a_pipeline_that_fails_after_a_pass_is_repaired_as_before", "04_Software/tests/test_verification.py::test_a_correction_goes_on_without_its_announcement", "04_Software/tests/test_orchestrator.py::test_failed_pipeline_starts_a_governed_repair_round"]
 
 
 spec = ""
@@ -21,4 +21,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-12-25
-updated = 2026-12-25
+updated = 2026-12-26

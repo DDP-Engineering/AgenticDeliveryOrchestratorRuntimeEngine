@@ -124,6 +124,7 @@ _MAX_QUESTIONS_BYTES = 1024 * 1024
 # Executor stderr shown with NO_STAGE_PROGRESS: the decisive line is usually the last.
 _STDERR_TAIL_LINES = 20
 _STDERR_TAIL_CHARS = 2000
+_SUMMARY_CUT = "[ADORE cut the beginning of this summary]\n"
 # Largest comment about an AI review on the MR/PR.
 _REVIEW_COMMENT = 8000
 # Valid only while the single-conductor lock prevents another process from
@@ -1605,7 +1606,12 @@ class Orchestrator:
         """
         artifact = self.worktrees.read_summary(run.run_id, max_chars=_MAX_EVIDENCE)
         if artifact is not None:
-            run.validation_evidence["summary"] = _sanitize(artifact.text)
+            text = _sanitize(artifact.text, None)
+            if max(len(artifact.text), len(text)) >= _MAX_EVIDENCE:
+                # The cut can stand inside a credential, whose rest no mask would recognize.
+                words = text[len(_SUMMARY_CUT) - _MAX_EVIDENCE:].split(maxsplit=1)[1:]
+                text = _SUMMARY_CUT + "".join(words)
+            run.validation_evidence["summary"] = text
             self.store.save(run)
             self.worktrees.remove_summary(run.run_id, artifact)
 
@@ -3656,8 +3662,9 @@ class Orchestrator:
             self.store.save(run)
         limit = self.config.review.max_review_rounds
         review = self._last_review(run)
-        commented = self._comment_review(run, review)
         requested = self.config.review.revise_label in mr.labels
+        commented = (self._comment_review(run, review)
+                     and self._comment_unchanged(run, review, requested))
         refusal = self._revision_refusal(run) if requested else ""
         if not requested or refusal:
             self._refuse_revision(run, refusal)
@@ -3730,6 +3737,7 @@ class Orchestrator:
             "revision-task-created",
             round=run.review_rounds + 1,
             task=task_id,
+            published=run.published_fingerprint,
         )
         if requested:
             try:
@@ -3753,8 +3761,8 @@ class Orchestrator:
         run.approval_presented_at = ""
         run.approval_label_removed = False
         run.lifecycle = "working"
-        # Clear the surfaced verdict: this revision produces new commits and so
-        # a new pipeline run, whose result must be observed afresh.
+        # Clear the surfaced verdict: new commits get a new pipeline run, whose result must be
+        # observed afresh. A failure that a round without a change left is repaired again.
         run.pipeline_reported = ""
         self.store.save(run)
         self.store.journal(
@@ -4067,6 +4075,64 @@ class Orchestrator:
         return (f"{step} " if step else "") + (
             "The review is advice: the MR/PR stays open, and a person decides about it.")
 
+    def _comment_unchanged(self, run: RunState, review: verification.Review | None,
+                           requested: bool) -> bool:
+        """
+        Say on the MR/PR that the last revision round changed nothing, unless it is said there.
+        requested: Whether a person asks for another round already.
+        Returns: False when the forge did not take it; a later poll tries again.
+        """
+        events = self.store.read_journal(run.run_id)
+        if not verification.unchanged_round(run, events):
+            self._settle_comment(run, verification.UNCHANGED, events)
+            return True
+        text = self._unchanged_text(run, review, requested)
+        # A job that starts again has the same rounds and can adopt the MR/PR of the one before.
+        key = f"{run.review_rounds}-{run.published_fingerprint[:16]}"
+        if not self._post_once(run, verification.UNCHANGED, key, text):
+            return False
+        self.store.journal(run.run_id, verification.UNCHANGED, round=run.review_rounds)
+        return True
+
+    def _unchanged_text(self, run: RunState, review: verification.Review | None,
+                        requested: bool) -> str:
+        """The end of a round without a change: what is open, who decides, the agent's report."""
+        try:
+            target_redact = getattr(self._execute(run), "redact", str)
+            report = verification.agent_report(
+                run, lambda text: redact_output(target_redact(text), self.secrets))
+        except IsolationError as exc:  # It knows some of the values to mask.
+            self.log(f"{run.run_id}: report of the agent left out: {_sanitize(exc, 300)}")
+            report = ""
+        state = []
+        if verification.findings_open(run, review):
+            state.append("The findings of the last AI review are still open.")
+        if review is not None and review.about(run.published_fingerprint, run.candidate_base_ref):
+            state.append("The AI review of this version is not repeated.")
+        refusal = self._revision_refusal(run)
+        repaired = (not refusal and not requested
+                    and self.config.review.on_pipeline_failure == "revise"
+                    and self._observe_pipeline(run) == "failed")
+        if requested and not refusal:
+            state.append(f"`{self.config.review.revise_label}` is set, so another round starts "
+                         "now.")
+        elif self.config.verifier.enabled and verification.review_due(run, review):
+            state.append("The AI review of this version follows.")
+        if repaired:
+            state.append("The pipeline still reports `failed`, so ADORE starts another automatic "
+                         "repair round.")
+        state.append("The MR/PR stays open, and a person decides about it.")
+        if refusal:
+            state.append(f"ADORE starts no other round now: {refusal}")
+        elif not repaired and not requested:
+            state.append("For another round, say in a comment what to change and add "
+                         f"`{self.config.review.revise_label}`.")
+        rounds = f"{run.review_rounds}/{self.config.review.max_review_rounds}"
+        return (f"Revision round {rounds} ended without a change: the agent left this version as "
+                "it is. " + ("Its report stands below; ADORE did not check it." if report else
+                             "There is no report of the agent to show.")
+                + f"\n\n{' '.join(state)}" + (f"\n\n{report}" if report else ""))
+
     def _raise_limit_hint(self) -> str:
         """How people get another revision after the last round."""
         return ("To continue, raise `[review] max_review_rounds` (Maximum revision rounds in "
@@ -4143,13 +4209,21 @@ class Orchestrator:
             " and the forge pipeline reported `failed`" if pipeline else "")
         body = (
             f"{self.identity.tag} {causes}, so ADORE started an automatic correction round "
-            f"({rounds}).\n\nNew commits will appear on this branch once the agent has finished"
-            + (" and a person has approved the new version on the source ticket"
-               if self.config.delivery.require_human_approval else "")
-            + ". ADORE still never merges.\n"
+            f"({rounds}).\n\n{self._new_commits_note()}\n"
             + self.identity.make_marker(run.run_id, "correction", round=str(run.review_rounds)))
         with contextlib.suppress(ForgeError):
             self.forge.post_mr_comment(run.mr_iid, body)
+
+    def _new_commits_note(self) -> str:
+        """
+        What people can expect of a round that they did not ask for.
+        Checkpoints and the task file of an AEGIS job are commits too, so it promises none.
+        """
+        approved = (" and a person has approved the result on the source ticket"
+                    if self.config.delivery.require_human_approval else "")
+        return ("If the agent changes something, new commits appear on this branch. If the version "
+                "stays as it is, a comment here says so at the end of the round. The round ends "
+                f"once the agent has finished{approved}. ADORE still never merges.")
 
     def _announce_pipeline_repair(self, run: RunState) -> None:
         """
@@ -4170,9 +4244,7 @@ class Orchestrator:
         body = (
             f"{self.identity.tag} The forge pipeline reported `failed`, so ADORE "
             f"started an automatic repair round ({run.review_rounds}/{rounds}).\n\n"
-            "New commits will appear on this branch once the agent completes "
-            "its workflow and a human re-approves the candidate on the source "
-            "ticket. ADORE still never merges. Set "
+            f"{self._new_commits_note()} Set "
             "`[review] on_pipeline_failure = \"notify\"` to be asked first "
             f"instead.\n{marker}"
         )

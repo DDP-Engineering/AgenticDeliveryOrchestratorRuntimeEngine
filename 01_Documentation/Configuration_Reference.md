@@ -364,6 +364,9 @@ follows.
 | Changes requested, no round or budget left | Nothing. The comment says why, and the job stays in review. |
 | Not completed | Nothing. The comment gives the reason, and this version is not reviewed again. |
 
+A correction can end without a change. ADORE then writes [one more comment](#delivery-and-review), and that version is not
+reviewed again.
+
 Not completed means a time limit, a provider error, a used-up budget, an answer that is not exactly the
 expected verdict, an environment that could not start, job files that are no longer the published version, saved
 answers that are missing or damaged, or an ADORE that was stopped during the review. ADORE never counts it as passed. A network or rate-limit error is
@@ -506,7 +509,10 @@ the pipeline read. `max_review_rounds` bounds repairs, human-requested revisions
 corrections after an [AI review](#ai-review) together. A revision label after the last round, or without
 the launch, time or cost budget for a whole revision, gets one comment and is removed, and the job stays in
 review; raise the limit that the comment names and add the label again. A repair without that budget does
-not start; one comment says so. Only a changed verdict is a signal, and an
+not start; one comment says so. A round of any kind can end without a change. Then no new commits appear, and
+one comment says so, with the agent's report, the findings of the last AI review that are still open and how to get
+another round. While the pipeline of that version stays failed, `revise` starts the next repair, until the
+limit is reached. Only a changed verdict is a signal, and an
 unreadable verdict is silent. Nobody asked for an automatic repair round, so it
 is not given the comments on the MR/PR. A revision requested with the revise
 label is given the newest 20 that people wrote; ADORE's own comments are left out.

@@ -2,17 +2,17 @@ schema = 1
 
 id = "REQ-SEC-80445dfa"
 
-title = "Show verdict texts as plain text"
+title = "Show texts of a model as plain text"
 
 status = "active"
 
-requirement = """When ADORE writes a reviewer's text to the MR/PR, it shall write it as bounded literal text that can start no Markdown, forge command or ADORE marker, and shall place its own words before it."""
+requirement = """When ADORE writes a reviewer's text or the agent's report of a revision round to the MR/PR as a comment, it shall write it as bounded literal text that can start no Markdown, mention, forge command or ADORE marker, and shall place its own words before it."""
 
-verification = "Offline: Markdown, a slash command, a code fence and an ADORE marker in a finding stay inside the indented block, and the comment's own marker is the one that ADORE reads."
+verification = "Offline: Markdown, a mention, a slash command, a code fence and an ADORE marker in a finding or a report stay inside the indented block, and the comment's own marker is the one that ADORE reads."
 
 affected_paths = ["04_Software/adore/verification.py"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_verdict_texts_are_literal_on_the_forge", "04_Software/tests/test_verification.py::test_a_long_verdict_is_shortened_with_its_blocking_findings_first", "04_Software/tests/test_verification.py::test_credentials_are_masked_in_a_verdict"]
+linked_tests = ["04_Software/tests/test_verification.py::test_verdict_texts_are_literal_on_the_forge", "04_Software/tests/test_verification.py::test_a_long_verdict_is_shortened_with_its_blocking_findings_first", "04_Software/tests/test_verification.py::test_credentials_are_masked_in_a_verdict", "04_Software/tests/test_verification.py::test_a_report_is_literal_masked_and_short"]
 
 spec = ""
 
@@ -20,4 +20,4 @@ priority = "normal"
 rationale = ""
 
 created = 2026-12-24
-updated = 2026-12-25
+updated = 2026-12-26

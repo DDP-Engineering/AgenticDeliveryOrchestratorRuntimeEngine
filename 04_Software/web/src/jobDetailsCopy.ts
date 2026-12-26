@@ -23,7 +23,7 @@ const en = {
     "verification-start": "AI review started", "verification-result": "AI review ended",
     "verification-commented": "AI review commented on the PR/MR",
     "revision-started": "Revision started", "revision-refused": "Revision label answered: no revision started",
-    "revision-label-removed": "Revision label removed",
+    "revision-label-removed": "Revision label removed", "revision-unchanged": "Revision ended without a change",
     "comment-refused": "Comment on the PR/MR refused", "comment-settled": "Refused comment settled" },
 };
 export const jobDetailsCopy: Record<Locale, typeof en> = {
@@ -51,7 +51,7 @@ export const jobDetailsCopy: Record<Locale, typeof en> = {
       "verification-start": "Revue IA démarrée", "verification-result": "Revue IA terminée",
       "verification-commented": "Revue IA publiée sur la PR/MR",
       "revision-started": "Révision démarrée", "revision-refused": "Réponse à l’étiquette de révision : aucune révision démarrée",
-    "revision-label-removed": "Étiquette de révision retirée",
+    "revision-label-removed": "Étiquette de révision retirée", "revision-unchanged": "Révision terminée sans modification",
     "comment-refused": "Commentaire refusé sur la PR/MR", "comment-settled": "Commentaire refusé réglé" },
   },
   de: {
@@ -77,7 +77,7 @@ export const jobDetailsCopy: Record<Locale, typeof en> = {
       "verification-start": "KI-Review gestartet", "verification-result": "KI-Review beendet",
       "verification-commented": "KI-Review am PR/MR kommentiert",
       "revision-started": "Überarbeitung gestartet", "revision-refused": "Überarbeitungslabel beantwortet: keine Überarbeitung gestartet",
-    "revision-label-removed": "Überarbeitungslabel entfernt",
+    "revision-label-removed": "Überarbeitungslabel entfernt", "revision-unchanged": "Überarbeitung ohne Änderung beendet",
     "comment-refused": "Kommentar am PR/MR abgelehnt", "comment-settled": "Abgelehnter Kommentar erledigt" },
   },
   ro: {
@@ -103,7 +103,7 @@ export const jobDetailsCopy: Record<Locale, typeof en> = {
       "verification-start": "A început review-ul AI", "verification-result": "Review-ul AI s-a încheiat",
       "verification-commented": "Review-ul AI a fost publicat pe PR/MR",
       "revision-started": "A început o revizie", "revision-refused": "Răspuns la eticheta de revizie: nu a pornit o revizie",
-    "revision-label-removed": "Etichetă de revizie scoasă",
+    "revision-label-removed": "Etichetă de revizie scoasă", "revision-unchanged": "Revizie încheiată fără modificări",
     "comment-refused": "Comentariu refuzat pe PR/MR", "comment-settled": "Comentariul refuzat a fost rezolvat" },
   },
 };

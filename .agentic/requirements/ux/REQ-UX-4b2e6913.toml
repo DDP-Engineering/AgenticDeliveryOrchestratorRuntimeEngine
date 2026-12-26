@@ -8,11 +8,11 @@ status = "active"
 
 requirement = """While the forge refuses a comment that a job in review waits for, the job page shall say on every tab since when, for what reason and what waits for it."""
 
-verification = "Offline: several refused polls leave one open refusal, which ends when the comment is posted, the label is taken back or its revision starts; the detail masks credentials and shows nothing outside review. Browser: the notice stands on two tabs with the reason as plain text."
+verification = "Offline: several refused polls leave one open refusal, which ends when the comment is posted, the label is taken back or another revision starts; the detail masks credentials and shows nothing outside review. Browser: the notice stands on two tabs with the reason as plain text."
 
 affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py", "04_Software/adore/web/jobs.py", "04_Software/web/src/JobDetails.tsx"]
 
-linked_tests = ["04_Software/tests/test_verification.py::test_a_refused_comment_is_recorded_until_the_forge_takes_it", "04_Software/tests/test_verification.py::test_a_refused_answer_is_settled_when_nobody_waits_for_it", "04_Software/tests/test_web_jobs.py::test_detail_tells_which_comment_the_forge_refuses", "04_Software/web/e2e/jobs.spec.ts"]
+linked_tests = ["04_Software/tests/test_verification.py::test_a_refused_comment_is_recorded_until_the_forge_takes_it", "04_Software/tests/test_verification.py::test_a_refused_answer_is_settled_when_nobody_waits_for_it", "04_Software/tests/test_web_jobs.py::test_detail_tells_which_comment_the_forge_refuses", "04_Software/web/e2e/jobs.spec.ts", "04_Software/tests/test_verification.py::test_a_refused_comment_about_the_round_holds_back_what_would_overtake_it", "04_Software/tests/test_verification.py::test_a_round_that_a_person_starts_ends_an_open_comment"]
 
 
 spec = ""
@@ -21,4 +21,4 @@ priority = "normal"   # low | normal | high
 rationale = ""        # why this behavior exists, if not obvious
 
 created = 2026-12-25
-updated = 2026-12-25
+updated = 2026-12-26

@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-UX-04c30178"
+
+title = "Say on the MR/PR that a revision round changed nothing"
+
+status = "active"
+
+requirement = """When a revision round has published the version that it started from, the conductor shall say in a comment on the MR/PR which round ended without a change, that the findings of the last AI review of this version are open if it requested changes, whether the AI review of this version is not repeated or follows, and what the agent reported or that there is no report."""
+
+verification = "Offline for a round after an AI review, a revision label and a failed pipeline, in Direct and AEGIS jobs with and without approval: one comment with the round and the agent's report of this round; findings are named only when a review of this version requested changes; a round with a new version gets no such comment."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py", "04_Software/adore/web/job_verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_round_without_a_change_is_one_comment", "04_Software/tests/test_verification.py::test_a_round_with_a_change_or_an_error_has_no_such_comment", "04_Software/tests/test_verification.py::test_findings_are_open_whoever_asked_for_the_round", "04_Software/tests/test_verification.py::test_a_version_without_a_review_is_not_called_reviewed", "04_Software/tests/test_verification.py::test_a_round_without_a_report_says_so", "04_Software/tests/test_verification_aegis.py::test_the_report_of_a_round_is_the_end_of_its_own_task_log", "04_Software/tests/test_verification_aegis.py::test_long_entries_do_not_push_the_result_out_of_the_report", "04_Software/tests/test_web_verification.py::test_the_page_and_the_comment_agree_about_a_round"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

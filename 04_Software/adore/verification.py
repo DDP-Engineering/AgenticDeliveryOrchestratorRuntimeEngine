@@ -13,6 +13,7 @@ import json
 import re
 import textwrap
 from typing import Any
+import unicodedata
 
 from adore.executor.answer import AnswerError, final_json_object
 from adore.executor.base import GateRun
@@ -64,11 +65,19 @@ FINDINGS = "verification_findings"
 _IDENTITY = ("commit", "fingerprint", "target")
 #: Kind of the comment that answers a revision label without a revision.
 LABEL_ANSWER = "revision-limit"
+#: Kind of the comment about a revision round that published the version it started from, and
+#: the journal event that this comment is posted.
+UNCHANGED = "revision-unchanged"
+#: Longest report of the agent in that comment, and the entries of a task's log that it shows.
+REPORT_CHARS, REPORT_ENTRIES = 2000, 5
 _LINE_LIMIT = 2**31 - 1
 _NOT_TEXT = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff]")
+#: Unicode categories of controls, format characters, surrogates and separators of lines.
+_INVISIBLE = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
 _TEXT_CUT = "\n[ADORE cut the text here]"
 _CUT_MARK = b"\n[ADORE cut the diff here; the list of changed files is complete]\n"
 _SHORTENED = "    [shortened; the complete verdict is saved with the job]"
+_REPORT_SHORTENED = "    [shortened; the rest is in the agent session of the job]"
 _WRAP = 100
 
 
@@ -322,7 +331,8 @@ def last_review(events: Iterable[dict[str, Any]], *, strict: bool = False) -> Re
 def refused_comments(events: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """
     Find the comments on the MR/PR that the forge refused and ADORE still wants to post.
-    A started revision answers its label, so a refused answer to that label is over with it.
+    A started revision answers its label and has an end of its own, so a refused answer to that
+                label and a refused comment about the round before it are over.
     Returns: The `comment-refused` event by kind of comment, oldest first.
     """
     refused: dict[str, dict[str, Any]] = {}
@@ -334,6 +344,7 @@ def refused_comments(events: Iterable[dict[str, Any]]) -> dict[str, dict[str, An
             refused.pop(kind, None)
         elif name == "revision-started":
             refused.pop(LABEL_ANSWER, None)
+            refused.pop(UNCHANGED, None)
     return refused
 
 
@@ -346,6 +357,32 @@ def review_due(run: RunState, review: Review | None) -> bool:
     return (bool(run.published_fingerprint and run.candidate_base_ref
                  and run.checkpoint_remote_commit)
             and not (review and review.about(run.published_fingerprint, run.candidate_base_ref)))
+
+
+def unchanged_round(run: RunState, events: Iterable[dict[str, Any]]) -> bool:
+    """
+    Whether people have yet to read that the last revision round changed nothing.
+    `revision-task-created` names the version that was `published` when a round began. It is
+                written before the round counts, so a stopped conductor cannot lose it.
+    run: A job in review, so its last round is published.
+    """
+    began = ""
+    for event in events:
+        if event.get("round") != run.review_rounds:
+            continue
+        if event.get("event") == "revision-task-created":
+            began = event.get("published")
+        elif event.get("event") == UNCHANGED:
+            return False
+    return bool(began) and began == run.published_fingerprint
+
+
+def findings_open(run: RunState, review: Review | None) -> bool:
+    """Whether a revision round left the version as it is for which a review asked for changes."""
+    return (review is not None and review.record is not None
+            and review.record["result"] == CHANGES and run.lifecycle == "in-review"
+            and review.fingerprint == run.published_fingerprint
+            and run.review_rounds > review.record["round"])
 
 
 def new_record(reason: str, verdict: dict[str, Any] | None, *, model: str, revisions: int,
@@ -440,12 +477,33 @@ def comment_text(record: dict[str, Any], next_step: str, limit: int) -> str:
     return f"{head}\n\n{literal_block(chr(10).join(parts), limit - len(head) - 2)}"
 
 
-def literal_block(text: str, limit: int) -> str:
+def agent_report(run: RunState, redact: Callable[[str], str]) -> str:
+    """
+    What the agent reported about the last round, as a literal block, or "" without a text.
+    A Direct job has a summary, an AEGIS job the newest entries of its task's log. Both are new
+                in each round.
+    redact: Masks the credential values that the job knows.
+    """
+    direct = run.workflow == "direct"
+    report = run.validation_evidence.get("summary" if direct else "reported_checks")
+    # Before anything is masked: what nobody sees could split a credential.
+    text = "".join(char for char in (report if isinstance(report, str) else "")
+                   if char in "\n\t" or unicodedata.category(char) not in _INVISIBLE).strip()
+    if not direct:
+        entries = text.split("\n")[-REPORT_ENTRIES:]
+        while len(entries) > 1 and sum(map(len, entries)) > REPORT_CHARS * 3 // 4:
+            del entries[0]
+        text = "\n".join(entries)
+    return literal_block(redact_text(redact(text)), REPORT_CHARS, _REPORT_SHORTENED)
+
+
+def literal_block(text: str, limit: int, shortened: str = _SHORTENED) -> str:
     """
     Show untrusted text as an indented Markdown code block.
     Four spaces keep Markdown, mentions and forge commands from taking effect, and a
                 broken comment opening keeps the text from posing as an ADORE marker.
     limit: Largest length of the result.
+    shortened: Last line of a text that was cut.
     """
     lines = []
     for line in text.replace("<!--", "<! --").splitlines():
@@ -454,5 +512,5 @@ def literal_block(text: str, limit: int) -> str:
     block = "\n".join(lines)
     if len(block) <= limit:
         return block
-    kept = block[:limit - len(_SHORTENED) - 1]
-    return f"{kept[:kept.rfind(chr(10))]}\n{_SHORTENED}"
+    kept = block[:limit - len(shortened) - 1]
+    return f"{kept[:kept.rfind(chr(10))]}\n{shortened}"

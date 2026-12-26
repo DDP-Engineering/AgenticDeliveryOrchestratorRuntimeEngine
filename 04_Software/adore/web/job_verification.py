@@ -54,11 +54,11 @@ def _status(run: RunState, review: verification.Review, store: StateStore,
         return "running" if owned else "interrupted"
     if review.fingerprint != run.published_fingerprint:
         return "earlier"
+    if verification.findings_open(run, review):
+        return "unchanged"  # A revision had the findings and published the same version.
     if review.record["result"] == verification.CHANGES:
         if run.lifecycle == "working" and review.followed:
             return "correcting"
-        if run.lifecycle == "in-review" and run.review_rounds > review.record["round"]:
-            return "unchanged"  # A revision had the findings and published the same version.
         if (run.lifecycle == "in-review" and enabled is False
                 and review.record["follow_up"] == verification.CORRECTION):
             return "switched-off"  # The correction starts only while the option is on.

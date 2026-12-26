@@ -52,6 +52,11 @@ topic = { en = "Revision limit", fr = "Limite de révisions", de = "Revisionslim
 text = { en = "Without a round or budget left, the revision label gets a comment; the job stays in review.", fr = "Sans tour ni budget restant, l’étiquette reçoit un commentaire ; la tâche reste en revue.", de = "Ohne Runde oder Budget erhält das Label einen Kommentar; der Auftrag bleibt im Review.", ro = "Fără runde sau buget, eticheta primește un comentariu; lucrarea rămâne în review." }
 
 [[release.entry]]
+category = "improved"
+topic = { en = "Revision without a change", fr = "Révision sans modification", de = "Überarbeitung ohne Änderung", ro = "Revizie fără modificări" }
+text = { en = "A comment on the PR/MR says when a revision changed nothing, why, and how to go on.", fr = "Un commentaire sur la PR/MR dit quand une révision n’a rien changé, pourquoi et comment continuer.", de = "Ein Kommentar am PR/MR sagt, wenn eine Überarbeitung nichts änderte, warum und wie es weitergeht.", ro = "Un comentariu pe PR/MR spune când o revizie nu a schimbat nimic, de ce și cum continui." }
+
+[[release.entry]]
 category = "fixed"
 topic = { en = "Target branch", fr = "Branche cible", de = "Zielbranch", ro = "Branch țintă" }
 text = { en = "A target branch that moved during validation is integrated before approval or publication.", fr = "Une branche cible modifiée pendant la validation est intégrée avant l’approbation ou la publication.", de = "Ein Zielbranch, der sich bei der Validierung änderte, wird vor Freigabe oder PR integriert.", ro = "Un branch țintă schimbat în timpul validării este integrat înainte de aprobare sau publicare." }

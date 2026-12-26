@@ -74,7 +74,10 @@ page about jobs in ADORE explains the AI review.
 When ADORE answers `agent-revise` with a comment instead of a revision, the last revision round is used or the
 job's budget is too small for another one. Raise the limit that the comment names and add the label again.
 
-**ADORE cannot post a comment on the PR/MR** on the job page means that the forge refuses it. Corrections,
+**Revision round n ended without a change** in a comment on the PR/MR means that the agent left the version as it is.
+Read its report there. To insist on a change, say in a comment what you expect and add `agent-revise`.
+
+**ADORE cannot post a comment on the PR/MR** on the job page means that the forge refuses it. AI reviews, corrections,
 pipeline repairs or the answer to the revision label wait until then. Check the reason shown, the sign-in and
 the permissions of ADORE's account on the forge; ADORE tries again at each check.
 

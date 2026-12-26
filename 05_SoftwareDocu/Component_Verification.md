@@ -36,7 +36,8 @@ steps at each poll of a job `in-review`. What people did always comes first.
    stopped and it ends as `interrupted`.
 3. A result that is not on the PR/MR yet is posted as one comment. While the forge refuses it, neither a
    review, a pipeline repair nor a correction starts; a person's label still starts its revision. A comment
-   that such a revision overtook says so and is posted before the next version is reviewed.
+   that such a revision overtook says so and is posted before the next version is reviewed. After it, a
+   [round without a change](#a-round-without-a-change) is commented under the same rule.
 4. A revision label after the last round or without the budget for a revision is [answered](#limit-of-revision-rounds).
 5. Without a revision label, a published version that no review was started for is reviewed. After that the
    poll starts again from the forge, so a label or merge during the session wins over its result.
@@ -61,7 +62,7 @@ the comment denied. The revision label then starts the revision, with the findin
 A correction is a normal revision round: `review_rounds` rises, the event `revision-started` has the trigger
 `ai-review`, a Direct job returns to build and an AEGIS job gets a new task. The new version follows the
 approval setting and is reviewed again after its publication. A comment on the PR/MR says that the
-correction started and which round it is. A merged or closed PR/MR also ends a job whose correction still
+correction started, which round it is, and that a comment follows when the version stays as it is. A merged or closed PR/MR also ends a job whose correction still
 waits for approval.
 
 - When the pipeline of the same version failed too, one revision gets both, with the trigger
@@ -76,6 +77,31 @@ waits for approval.
   says so. Such a revision would fail a job whose version is already published.
 - A result is followed once: `revision-started` or a higher `review_rounds` than in its record ends it.
 
+### A round without a change
+
+A round of any kind can publish the version that it started from. Then one comment on the PR/MR says so, also with
+the option off. It holds, in this order:
+
+1. The round, as `n/limit`, and whether a report of the agent stands below.
+2. That the findings of the last AI review are open, when `findings_open` says so. The page's state `unchanged` uses
+   the same function, so both always agree.
+3. That the AI review of this version is not repeated, when it had one, or that it follows, when it is due. A
+   revision label that is set already starts the next round right after the comment, which then says so.
+4. That another repair starts, when the pipeline still reports `failed` and `on_pipeline_failure = "revise"` has a
+   round and the budget for it. A new repair of the same version is limited only by `max_review_rounds`.
+5. That a person decides, and how to get another round: the revision label, or first the limit to raise.
+6. The agent's report of this round: the summary of a Direct job, the newest entries of the task's log in an AEGIS
+   job, at most 5. `agent_report` removes control and invisible characters, masks the known values of the job and recognizable
+   credentials, and shows at most 2000 characters as a literal block. Without a text, or when the environment that
+   knows the values cannot be bound, the comment says that there is no report to show.
+
+Whether a round changed something follows from saved data, not from an event at the publication. The event
+`revision-task-created`, written before the round counts, has `published`: the fingerprint on the PR/MR when the
+round began. `unchanged_round` compares it with the fingerprint that is published now. A fingerprint includes the commits, so a
+round of an AEGIS job that commits its task file or a newly integrated target is a new version: it has new commits and is reviewed.
+The event `revision-unchanged` with `round` records the comment. A job that leaves its review, or whose next round
+started, gets no comment about the earlier round any more.
+
 ### Limit of revision rounds
 
 `review.max_review_rounds` is shared by revisions of people, after a failed pipeline and after an AI review. A
@@ -86,11 +112,11 @@ with the option off. A label without the budget for a whole revision is answered
 
 ### Refused comments
 
-The result of a review and the answer to a label must be on the PR/MR before ADORE goes on. While the forge
+The result of a review, the end of a round without a change and the answer to a label must be on the PR/MR before ADORE goes on. While the forge
 refuses one, each poll tries again and corrections and pipeline repairs wait. `_post_once` records the first
-refusal as `comment-refused` with `kind` (`ai-review` or `revision-limit`) and `reason`, and `comment-settled`
+refusal as `comment-refused` with `kind` (`ai-review`, `revision-unchanged` or `revision-limit`) and `reason`, and `comment-settled`
 when the comment is posted or nobody waits for it any more. `refused_comments` reads what is still open; a
-started revision also ends the answer to its label. The job page shows it while the job is in review.
+started revision also ends the answer to its label and the comment about the round before it. The job page shows it while the job is in review.
 
 ### Capacity and requests
 
@@ -229,8 +255,10 @@ from these events, in the order in which the conductor writes them:
 | Before the comment | Posts it, without a session |
 | After the comment, before `verification-commented` | Finds the comment by its marker and posts nothing |
 | Before `revision-started` | Starts the correction |
+| After a round published the same version | Posts the comment about it |
+| After that comment, before `revision-unchanged` | Finds the comment by its marker and posts nothing |
 
-The marker of a comment holds a hash of the record. A comment is recognized only when its whole marker is the
+The marker of a comment holds a hash of the record, or the round and the start of the published fingerprint. A comment is recognized only when its whole marker is the
 one that ADORE would write now.
 
 ## Job page
@@ -271,6 +299,8 @@ The route is described in [Web API](Component_Web_API.md), the panel in
 - `findings_evidence(record)`, `open_findings(evidence)` and `findings_prompt(prompts, evidence)` carry the
   findings to the agent.
 - `comment_text(record, next_step, limit)` is the comment.
+- `unchanged_round(run, events)`, `findings_open(run, review)` and `agent_report(run, redact)` belong to a
+  [round without a change](#a-round-without-a-change).
 
 ## Invariants and failures
 
@@ -294,7 +324,7 @@ the list of changed files as complete.
 
 `executor/answer.py`, `executor/base.py`, `redaction.py`, `prompts.py` and the conductor. Offline proof:
 `tests/test_verification.py` (the life of a published version for both workflows: approval modes, comments,
-corrections, limits, budgets, capacity, stopped conductors and requests of people; answers to the agent's questions; question, verdict and
+corrections, rounds without a change, limits, budgets, capacity, stopped conductors and requests of people; answers to the agent's questions; question, verdict and
 texts), `tests/test_verification_aegis.py` (the new task of a correction, deviations), their fakes in
 `tests/verification_fakes.py`, `tests/test_pi_rpc.py` (final message, session arguments),
 `tests/test_web_jobs.py` (a reviewed job stays readable), `tests/test_web_verification.py` (states, damaged

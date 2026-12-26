@@ -176,6 +176,29 @@ def test_a_correction_that_changed_nothing_is_not_announced_again(site):
     assert site.read()["status"] == "current"
 
 
+@pytest.mark.parametrize("changes", [True, False])
+@pytest.mark.parametrize("verdict", [REJECTED, PASSED])
+def test_the_page_and_the_comment_agree_about_a_round(tmp_path, monkeypatch, verdict, changes):
+    """The page says unchanged exactly when the comment calls the findings open."""
+    subject = JOBS["direct"](tmp_path, monkeypatch, verdict, PASSED, approval=False)
+    subject.publish()
+    subject.poll(1 if verdict is PASSED else 0)
+    if changes:
+        subject.script_version(SECOND)
+    else:
+        subject.script_unchanged()
+    if verdict is PASSED:
+        subject.revise()
+    subject.poll(3)
+    store = subject.engine.store
+    raw = (store.run_dir(RUN_ID) / "state.json").read_bytes()
+    shown = read_job_verification(store, RUN_ID, sha256(raw).hexdigest(), enabled=True)
+    comments = subject.comments("revision-unchanged")
+    assert len(comments) == (not changes)
+    told = any("findings of the last AI review are still open" in body for body in comments)
+    assert (shown["status"] == "unchanged") is told is (verdict is REJECTED and not changes)
+
+
 def test_a_review_runs_only_while_a_conductor_owns_the_job(site):
     """One whose conductor was killed is interrupted and does not run for ever."""
     site.begin()

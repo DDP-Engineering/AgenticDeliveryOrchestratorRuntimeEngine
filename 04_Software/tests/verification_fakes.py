@@ -35,6 +35,7 @@ FAILURES = {
     "sign-in": GateRun(exit_code=1, failure="sign-in", model="review-model"),
     "provider": GateRun(exit_code=1, failure="provider", model="review-model"),
 }
+REPORT = "The limit is applied in line 9 already, so nothing needs a change."
 DEVIATION = "build: No mobile layout - the ticket names the desktop only"
 LOG = ("frame: scope agreed", "specify: done", "design: done",
        f"build: DEVIATION {DEVIATION}",
@@ -217,6 +218,15 @@ class DirectJob(Job):
             return edit(root)
         self.executor.attempts.append(attempt)
 
+    def script_unchanged(self, report=REPORT):
+        """A revision that only reports; None for one that reports nothing."""
+        def attempt(root):
+            self.worktrees.retained_product_changes = True  # Those of the published version.
+            if report is not None:
+                (root / "ADORE_SUMMARY.md").write_text(report, encoding="utf-8")
+            return GateRun(exit_code=0)
+        self.executor.attempts.append(attempt)
+
     def start(self) -> RunState:
         self.engine.poll_once(ticket_iid=7)
         return self.run
@@ -271,9 +281,18 @@ class AegisJob(Job):
     def script_version(self, fingerprint):
         """Close the first task, or work through the task of a revision."""
         if fingerprint != FIRST:
-            self.script(*(self.goes(stage, f"{stage} reached")
-                          for stage in ("specify", "design", "build", "validate")))
+            self.script_stages()
         self.script(self.closes(fingerprint))
+
+    def script_stages(self, logged=True):
+        """Work through the task of a revision until validate."""
+        self.script(*(self.goes(stage, f"{stage} reached" if logged else None)
+                      for stage in ("specify", "design", "build", "validate")))
+
+    def script_unchanged(self, report=REPORT):
+        """A revision that only reports, where Git ignores the file of its task."""
+        self.script_stages(logged=any(map(str.isalnum, report or "")))
+        self.script(self.closes(FIRST, report))
 
     def goes(self, stage, log=None):
         """Only the journal moves."""

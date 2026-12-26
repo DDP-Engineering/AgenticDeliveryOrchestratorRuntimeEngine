@@ -3837,6 +3837,7 @@ def test_failed_pipeline_starts_a_governed_repair_round(
     # the reviewer watching the draft is told why commits are about to arrive
     announced = "\n".join(forge.mr_comments.values())
     assert "automatic repair round (1/5)" in announced
+    assert "stays as it is, a comment here says so" in announced and "approved" in announced
     # the verdict is cleared so the NEXT pipeline run is judged on its own
     assert saved.pipeline_reported == ""
     # no label was involved, so none was removed

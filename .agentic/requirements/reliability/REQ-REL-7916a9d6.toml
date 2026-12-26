@@ -1,0 +1,24 @@
+schema = 1
+
+id = "REQ-REL-7916a9d6"
+
+title = "Post the comment of an unchanged round once"
+
+status = "active"
+
+requirement = """If the conductor could not post the comment of a revision round without a change or stopped before it recorded the post, then a later poll shall post that comment only when the MR/PR does not have it, unless another round has started or the job has left its review."""
+
+verification = "Offline: a conductor stopped after the publication, after the post or before its record leaves exactly one comment; a refused post is shown as refused, holds back a pipeline repair and is posted later; a revision label that starts another round, a merge, a close, a cancel and a handoff end it."
+
+affected_paths = ["04_Software/adore/orchestrator.py", "04_Software/adore/verification.py"]
+
+linked_tests = ["04_Software/tests/test_verification.py::test_a_stopped_conductor_tells_once_that_nothing_changed", "04_Software/tests/test_verification.py::test_a_round_that_was_interrupted_at_its_start_still_tells_its_end", "04_Software/tests/test_verification.py::test_a_refused_comment_about_the_round_holds_back_what_would_overtake_it", "04_Software/tests/test_verification.py::test_a_post_that_lost_its_answer_is_not_repeated", "04_Software/tests/test_verification.py::test_a_round_that_a_person_starts_ends_an_open_comment", "04_Software/tests/test_verification.py::test_a_job_that_left_its_review_tells_nothing_about_its_round", "04_Software/tests/test_verification.py::test_a_job_that_returns_to_its_review_repeats_nothing", "04_Software/tests/test_verification.py::test_a_job_that_starts_again_on_the_same_request_is_told_too"]
+
+
+spec = ""
+
+priority = "normal"   # low | normal | high
+rationale = ""        # why this behavior exists, if not obvious
+
+created = 2026-12-26
+updated = 2026-12-26

@@ -11,6 +11,7 @@ from tests.verification_fakes import (
     FIRST,
     PASSED,
     REJECTED,
+    REPORT,
     SECOND,
     AegisJob,
     findings_in,
@@ -48,6 +49,26 @@ def test_a_correction_needs_a_launch_for_each_stage(job):
     run = subject.poll(2)
     assert (run.lifecycle, run.review_rounds, run.iterations) == ("in-review", 1, 7)
     assert subject.records[-1]["reason"] == "launch-budget"
+
+
+def test_the_report_of_a_round_is_the_end_of_its_own_task_log(job):
+    """The last entries tell the result; the log of the first task stays out."""
+    subject = job(REJECTED, approval=False)
+    subject.script_unchanged()
+    subject.publish()
+    subject.poll(2)
+    body, = subject.comments("revision-unchanged")
+    assert f"    validate reached\n    {REPORT}\n" in body and "pytest" not in body
+
+
+def test_long_entries_do_not_push_the_result_out_of_the_report(job):
+    """The newest entries stay; the older ones are the part that may be missing."""
+    subject = job(REJECTED, approval=False)
+    subject.script_unchanged("\n".join([*["old " * 140] * 4, REPORT]))
+    subject.publish()
+    subject.poll(2)
+    body, = subject.comments("revision-unchanged")
+    assert f"    {REPORT}\n" in body and "shortened" not in body and "old old" in body
 
 
 # A closed task whose target or candidate changed
